@@ -1,0 +1,61 @@
+import { CURRENT_SCHEMA_VERSION, ProjectSchema, type Project } from './schema';
+
+export interface Migration {
+  /** Version this migration upgrades from; it produces from + 1. */
+  from: number;
+  description: string;
+  migrate: (doc: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/**
+ * Ordered list of migrations. Add one entry each time CURRENT_SCHEMA_VERSION goes up,
+ * and never edit a released migration.
+ */
+export const MIGRATIONS: Migration[] = [
+  {
+    from: 0,
+    description: 'Pre-release documents had no schemaVersion field.',
+    migrate: (doc) => ({ ...doc, schemaVersion: 1 }),
+  },
+];
+
+export class MigrationError extends Error {}
+
+function versionOf(doc: Record<string, unknown>): number {
+  const v = doc.schemaVersion;
+  if (v === undefined) return 0;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+    throw new MigrationError(`Invalid schemaVersion: ${String(v)}`);
+  }
+  return v;
+}
+
+/** Upgrades a parsed JSON document to the current schema without validating it. */
+export function migrate(json: unknown, migrations: Migration[] = MIGRATIONS): Record<string, unknown> {
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+    throw new MigrationError('A project document must be a JSON object');
+  }
+  let doc = json as Record<string, unknown>;
+  let version = versionOf(doc);
+  if (version > CURRENT_SCHEMA_VERSION) {
+    throw new MigrationError(
+      `This file was made by a newer version of the app (schema ${version}; this app reads up to ${CURRENT_SCHEMA_VERSION}).`,
+    );
+  }
+  while (version < CURRENT_SCHEMA_VERSION) {
+    const step = migrations.find((m) => m.from === version);
+    if (!step) throw new MigrationError(`No migration from schema version ${version}`);
+    doc = step.migrate(doc);
+    const next = versionOf(doc);
+    if (next !== version + 1) {
+      throw new MigrationError(`Migration from ${version} produced version ${next}, expected ${version + 1}`);
+    }
+    version = next;
+  }
+  return doc;
+}
+
+/** Migrates and validates; throws a ZodError or MigrationError on bad input. */
+export function loadProject(json: unknown): Project {
+  return ProjectSchema.parse(migrate(json));
+}
