@@ -1,0 +1,178 @@
+<script lang="ts">
+  import Pipette from '@lucide/svelte/icons/pipette';
+  import IconButton from './IconButton.svelte';
+
+  interface Props {
+    value: string;
+    label: string;
+    swatches?: string[];
+    onchange?: (value: string) => void;
+  }
+
+  const DEFAULT_SWATCHES = [
+    '#17161c',
+    '#ffffff',
+    '#fbf8f2',
+    '#8a8392',
+    '#e2471f',
+    '#f2c14e',
+    '#5fd39a',
+    '#2a6fd4',
+    '#8b5cf6',
+    '#ff7eb6',
+  ];
+
+  let { value = $bindable(), label, swatches = DEFAULT_SWATCHES, onchange }: Props = $props();
+
+  const id = $props.id();
+  let hexDraft = $state<string | null>(null);
+
+  interface EyeDropperResult {
+    sRGBHex: string;
+  }
+  interface EyeDropperCtor {
+    new (): { open(): Promise<EyeDropperResult> };
+  }
+  const EyeDropperApi = (globalThis as unknown as { EyeDropper?: EyeDropperCtor }).EyeDropper;
+
+  function set(v: string) {
+    const norm = v.toLowerCase();
+    if (norm !== value) {
+      value = norm;
+      onchange?.(norm);
+    }
+  }
+
+  function commitHex() {
+    if (hexDraft !== null) {
+      const t = hexDraft.trim().replace(/^#?/, '#');
+      if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t)) {
+        set(t.length === 4 ? `#${t[1]}${t[1]}${t[2]}${t[2]}${t[3]}${t[3]}` : t);
+      }
+    }
+    hexDraft = null;
+  }
+
+  async function pick() {
+    if (!EyeDropperApi) return;
+    try {
+      const result = await new EyeDropperApi().open();
+      set(result.sRGBHex);
+    } catch {
+      // User cancelled.
+    }
+  }
+</script>
+
+<fieldset class="picker">
+  <legend>{label}</legend>
+  <div class="row">
+    <label class="native" style:background={value}>
+      <span class="visually-hidden">{label}: custom color</span>
+      <input type="color" {value} oninput={(e) => set(e.currentTarget.value)} />
+    </label>
+    <label for={id} class="visually-hidden">{label} hex value</label>
+    <input
+      {id}
+      class="hex"
+      type="text"
+      spellcheck="false"
+      value={hexDraft ?? value}
+      oninput={(e) => (hexDraft = e.currentTarget.value)}
+      onblur={commitHex}
+      onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
+    {#if EyeDropperApi}
+      <IconButton icon={Pipette} label="Pick color from screen" size="sm" onclick={pick} />
+    {/if}
+  </div>
+  <div class="swatches" role="group" aria-label="{label} swatches">
+    {#each swatches as s (s)}
+      <button
+        type="button"
+        class="swatch"
+        class:selected={s.toLowerCase() === value.toLowerCase()}
+        style:background={s}
+        aria-label={s}
+        aria-pressed={s.toLowerCase() === value.toLowerCase()}
+        onclick={() => set(s)}
+      ></button>
+    {/each}
+  </div>
+</fieldset>
+
+<style>
+  .picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .native {
+    position: relative;
+    width: var(--control-h-md);
+    height: var(--control-h-md);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-strong);
+    cursor: pointer;
+    flex: none;
+    overflow: hidden;
+  }
+  .native input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .hex {
+    width: 84px;
+    height: var(--control-h-md);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    text-transform: lowercase;
+  }
+  .hex:focus-visible {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .swatch {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border-strong);
+    cursor: pointer;
+    transition: transform var(--duration-fast);
+  }
+  .swatch:hover {
+    transform: scale(1.12);
+  }
+  .swatch.selected {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+</style>
