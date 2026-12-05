@@ -7,6 +7,7 @@ import {
   clonePageWithNewIds,
   createPage,
   newId,
+  normalizeTags,
 } from '../../model';
 import type { PageId } from '../../model';
 import { CommandError, defineCommand } from '../types';
@@ -126,6 +127,19 @@ export const setPageStatus = defineCommand({
   },
 });
 
+export const setPageTags = defineCommand({
+  type: 'page.setTags',
+  payload: z.object({
+    pageId: PageIdSchema,
+    group: z.enum(['characters', 'locations', 'events']),
+    tags: z.array(z.string()),
+  }),
+  label: () => 'Edit tags',
+  apply: (draft, { pageId, group, tags }) => {
+    requirePage(draft, pageId).tags[group] = normalizeTags(tags);
+  },
+});
+
 export const pageCommands = [
   addPage,
   duplicatePages,
@@ -134,4 +148,5 @@ export const pageCommands = [
   setPageTitle,
   setPageNotes,
   setPageStatus,
+  setPageTags,
 ];

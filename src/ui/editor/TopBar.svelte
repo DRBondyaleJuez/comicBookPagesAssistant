@@ -1,5 +1,6 @@
 <script lang="ts">
   import Download from '@lucide/svelte/icons/download';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import Minus from '@lucide/svelte/icons/minus';
   import Moon from '@lucide/svelte/icons/moon';
   import Plus from '@lucide/svelte/icons/plus';
@@ -118,7 +119,16 @@
   </div>
 
   <div class="right">
-    <div class="zoom" role="group" aria-label="Zoom">
+    <IconButton
+      icon={LayoutDashboard}
+      label={editor.view === 'storyboard' ? 'Back to canvas' : 'Storyboard'}
+      active={editor.view === 'storyboard'}
+      onclick={() => {
+        editor.view = editor.view === 'storyboard' ? 'canvas' : 'storyboard';
+        if (editor.view === 'storyboard') editor.inspectorTab = 'page';
+      }}
+    />
+    <div class="zoom" role="group" aria-label="Zoom" hidden={editor.view === 'storyboard'}>
       <IconButton
         icon={Minus}
         label="Zoom out"
@@ -231,6 +241,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
+  }
+  .zoom[hidden] {
+    display: none;
   }
   .zoom-value {
     min-width: 48px;

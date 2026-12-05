@@ -33,12 +33,18 @@
   --color-danger-soft: rgb(255 92 108 / 0.14);
   --color-info: #7ab8ff;
 
-  /* Page status workflow */
-  --color-status-idea: #8f88a0;
-  --color-status-draft: #7ab8ff;
-  --color-status-inked: #c792ff;
-  --color-status-lettered: #f2c14e;
-  --color-status-done: #5fd39a;
+  /* Page status workflow: an ordinal one-hue ramp (validated), idea → done.
+     Marks only; status text always uses text tokens. */
+  --color-status-idea: #1d6b4a;
+  --color-status-draft: #2a8c62;
+  --color-status-inked: #3fae7c;
+  --color-status-lettered: #66cc98;
+  --color-status-done: #9fe6bd;
+
+  /* Story tag groups (categorical, validated; always shown with their text) */
+  --color-tag-characters: #338ced;
+  --color-tag-locations: #d28e05;
+  --color-tag-events: #e24d8b;
 
   /* The comic page itself stays paper-colored in both themes */
   --color-paper: #fbf8f2;
@@ -81,11 +87,15 @@
   --color-danger-soft: rgb(212 42 60 / 0.1);
   --color-info: #2a6fd4;
 
-  --color-status-idea: #8a8392;
-  --color-status-draft: #2a6fd4;
-  --color-status-inked: #8a3fd1;
-  --color-status-lettered: #b8860b;
-  --color-status-done: #1f9a5e;
+  --color-status-idea: #6cbf96;
+  --color-status-draft: #3fa477;
+  --color-status-inked: #23865c;
+  --color-status-lettered: #126843;
+  --color-status-done: #074a2e;
+
+  --color-tag-characters: #257de0;
+  --color-tag-locations: #f2a600;
+  --color-tag-events: #ee7fac;
 
   --color-guide-bleed: rgb(212 42 60 / 0.5);
   --color-guide-live: rgb(42 111 212 / 0.7);

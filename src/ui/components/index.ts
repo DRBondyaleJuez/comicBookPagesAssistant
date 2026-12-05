@@ -9,6 +9,7 @@ export { default as Panel } from './Panel.svelte';
 export { default as Resizer } from './Resizer.svelte';
 export { default as Select } from './Select.svelte';
 export { default as Slider } from './Slider.svelte';
+export { default as TagInput } from './TagInput.svelte';
 export { default as Tabs } from './Tabs.svelte';
 export { default as Toaster } from './Toaster.svelte';
 export { default as Toggle } from './Toggle.svelte';

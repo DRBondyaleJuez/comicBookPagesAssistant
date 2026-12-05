@@ -7,6 +7,7 @@
   import { setSessionContext, type ProjectSession } from '../stores/session.svelte';
   import CanvasArea from './CanvasArea.svelte';
   import Inspector from './Inspector.svelte';
+  import Storyboard from '../story/Storyboard.svelte';
   import PageSorter from './PageSorter.svelte';
   import StatusBar from './StatusBar.svelte';
   import TopBar from './TopBar.svelte';
@@ -53,18 +54,22 @@
 <div class="shell">
   <TopBar />
   <div class="main">
-    <div class="side" style:width="{editor.leftWidth}px">
-      <PageSorter />
-    </div>
-    <Resizer
-      bind:size={editor.leftWidth}
-      side="left"
-      min={180}
-      max={420}
-      label="Resize pages panel"
-      onresize={() => editor.persistLayout()}
-    />
-    <CanvasArea />
+    {#if editor.view === 'storyboard'}
+      <Storyboard />
+    {:else}
+      <div class="side" style:width="{editor.leftWidth}px">
+        <PageSorter />
+      </div>
+      <Resizer
+        bind:size={editor.leftWidth}
+        side="left"
+        min={180}
+        max={420}
+        label="Resize pages panel"
+        onresize={() => editor.persistLayout()}
+      />
+      <CanvasArea />
+    {/if}
     <Resizer
       bind:size={editor.rightWidth}
       side="right"

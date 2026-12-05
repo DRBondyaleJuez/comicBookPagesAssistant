@@ -1,8 +1,8 @@
 <script lang="ts">
   import Layers from '@lucide/svelte/icons/layers';
-  import { setPageNotes, setPageStatus, setPageTitle } from '@core/commands';
-  import { formatLength, liveArea, pageNumber, type PageStatus } from '@core/model';
-  import { Panel, Select, Tabs, Toggle } from '../components';
+  import { formatLength, liveArea } from '@core/model';
+  import { Panel, Tabs, Toggle } from '../components';
+  import PageStoryPanel from '../story/PageStoryPanel.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext, type InspectorTab } from '../stores/editor.svelte';
 
@@ -15,17 +15,8 @@
     { id: 'layers', label: 'Layers' },
   ];
 
-  const statusOptions: { value: PageStatus; label: string }[] = [
-    { value: 'idea', label: 'Idea' },
-    { value: 'draft', label: 'Draft' },
-    { value: 'inked', label: 'Inked' },
-    { value: 'lettered', label: 'Lettered' },
-    { value: 'done', label: 'Done' },
-  ];
-
   const settings = $derived(doc.project.settings);
   const pageId = $derived(editor.currentPageId);
-  const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const live = $derived(liveArea(settings));
   const fmt = (mm: number) => formatLength(mm, settings.unit, settings.dpi);
 </script>
@@ -34,34 +25,8 @@
   <div class="tabs"><Tabs {tabs} bind:value={editor.inspectorTab} label="Inspector sections" /></div>
 
   <div class="scroll">
-    {#if editor.inspectorTab === 'page' && page && pageId}
-      <Panel title="Page {pageNumber(doc.project, pageId)}">
-        <label class="field">
-          <span>Title</span>
-          <input
-            type="text"
-            placeholder="Untitled page"
-            value={page.title}
-            oninput={(e) => doc.run(setPageTitle, { pageId, title: e.currentTarget.value })}
-            onblur={() => doc.store.breakMerge()}
-          />
-        </label>
-        <Select
-          label="Status"
-          value={page.status}
-          options={statusOptions}
-          onchange={(status) => doc.run(setPageStatus, { pageIds: [pageId], status })}
-        />
-        <label class="field">
-          <span>Notes</span>
-          <textarea
-            rows="6"
-            placeholder="What happens on this page?"
-            value={page.notes}
-            oninput={(e) => doc.run(setPageNotes, { pageId, notes: e.currentTarget.value })}
-            onblur={() => doc.store.breakMerge()}></textarea>
-        </label>
-      </Panel>
+    {#if editor.inspectorTab === 'page' && pageId}
+      {#key pageId}<PageStoryPanel {pageId} />{/key}
     {:else if editor.inspectorTab === 'design'}
       <Panel title="Page format">
         <dl class="facts">
@@ -124,32 +89,6 @@
   .scroll {
     flex: 1;
     overflow: auto;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-  .field input,
-  .field textarea {
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-2);
-    color: var(--color-text);
-    font-size: var(--text-md);
-    resize: vertical;
-  }
-  .field input {
-    height: var(--control-h-md);
-  }
-  .field input:focus,
-  .field textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-soft);
   }
   .facts {
     display: grid;

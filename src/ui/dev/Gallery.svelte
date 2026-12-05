@@ -8,6 +8,7 @@
   import {
     Button,
     ColorPicker,
+    TagInput,
     ContextMenu,
     IconButton,
     Kbd,
@@ -30,6 +31,7 @@
   let snapping = $state(true);
   let unit = $state<'mm' | 'in' | 'px'>('mm');
   let color = $state('#e2471f');
+  let tags = $state(['Ana', 'Rook']);
   let tab = $state<'design' | 'page' | 'layers'>('design');
   let modalOpen = $state(false);
   let menu = $state({ open: false, x: 0, y: 0 });
@@ -81,6 +83,16 @@
       <Slider label="Brightness" bind:value={brightness} min={-100} max={100} defaultValue={0} />
       <Toggle label="Snap to guides" bind:checked={snapping} />
       <ColorPicker label="Panel border" bind:value={color} />
+      <TagInput
+        label="Characters"
+        {tags}
+        tone="var(--color-tag-characters)"
+        suggest={(q, current) =>
+          ['Ana', 'Mira', 'Rook', 'Vex'].filter(
+            (t) => !current.includes(t) && t.toLowerCase().includes(q.toLowerCase()),
+          )}
+        onchange={(next) => (tags = next)}
+      />
 
       <h2>Tabs and panels</h2>
       <Tabs

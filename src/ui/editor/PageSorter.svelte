@@ -90,21 +90,7 @@
 
   function clickPage(e: MouseEvent, id: PageId) {
     focusList();
-    if (e.shiftKey && editor.selectionAnchor) {
-      editor.selectedPageIds = selectRange(ordered, editor.selectionAnchor, id);
-      editor.currentPageId = id;
-    } else if (e.ctrlKey || e.metaKey) {
-      if (selected.has(id) && selected.size > 1) {
-        editor.selectedPageIds = editor.selectedPageIds.filter((p) => p !== id);
-        if (editor.currentPageId === id) editor.currentPageId = editor.selectedPageIds.at(-1) ?? id;
-      } else if (!selected.has(id)) {
-        editor.selectedPageIds = [...editor.selectedPageIds, id];
-        editor.currentPageId = id;
-      }
-      editor.selectionAnchor = id;
-    } else {
-      editor.openPage(id);
-    }
+    editor.clickPage(id, { shift: e.shiftKey, toggle: e.ctrlKey || e.metaKey }, ordered);
   }
 
   /** Selection in reading order, falling back to the current page. */
@@ -942,12 +928,19 @@
     color: var(--color-text-subtle);
   }
   .badge {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--status) 18%, transparent);
-    color: var(--status);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
     font-weight: var(--weight-medium);
     text-transform: capitalize;
+  }
+  .badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--status);
   }
   .caption {
     display: flex;
