@@ -78,6 +78,6 @@ test('storyboard filters, outlines and reorders pages', async ({ page }) => {
 
   // Double-click opens the page on the canvas.
   await cards.nth(2).dblclick();
-  await expect(page.getByRole('img', { name: 'Page preview' })).toBeVisible();
+  await expect(page.getByRole('application', { name: 'Page canvas' })).toBeVisible();
   await expect(sorterOptions(page).nth(2)).toHaveAttribute('aria-selected', 'true');
 });

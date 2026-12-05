@@ -11,6 +11,7 @@
   import PageSorter from './PageSorter.svelte';
   import StatusBar from './StatusBar.svelte';
   import TopBar from './TopBar.svelte';
+  import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
 
   let { session }: { session: ProjectSession } = $props();
@@ -21,6 +22,9 @@
   // svelte-ignore state_referenced_locally
   const doc = setDocumentContext(new DocumentState(session.store));
   const editor = setEditorContext(new EditorState());
+  const actions = setElementActionsContext(new ElementActions(doc, editor));
+  // Tests read the view and selection through this hook.
+  if (import.meta.env.DEV) (window as unknown as { cbpmEditor?: EditorState }).cbpmEditor = editor;
 
   // Keep the current page and the selection valid as pages are added, removed or undone.
   $effect(() => {
@@ -44,8 +48,25 @@
     });
   });
 
+  // Element selection belongs to the current page: clear it on page change, drop deleted elements.
+  let selectionPage: string | null = null;
+  $effect(() => {
+    const pageId = editor.currentPageId;
+    const page = pageId ? doc.project.pages[pageId] : undefined;
+    untrack(() => {
+      if (pageId !== selectionPage) {
+        selectionPage = pageId;
+        editor.selectElements([]);
+        return;
+      }
+      const ids = new Set(page?.elements.map((e) => e.id));
+      editor.selectElements(editor.selectedElementIds.filter((id) => ids.has(id)));
+    });
+  });
+
   function onkeydown(e: KeyboardEvent) {
-    if (handleShortcut(e, doc, editor)) e.preventDefault();
+    if (e.defaultPrevented) return;
+    if (handleShortcut(e, doc, editor, actions)) e.preventDefault();
   }
 </script>
 

@@ -1,5 +1,6 @@
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
+import type { ElementActions } from './elementActions';
 import { TOOLS } from './tools';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -7,8 +8,85 @@ function isTyping(target: EventTarget | null): boolean {
   return !!el?.closest('input, textarea, select, [contenteditable="true"]');
 }
 
+/** Widgets that use arrows, Delete or Ctrl+A themselves. */
+function ownsKeys(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el?.closest(
+    '[role="listbox"], [role="menu"], [role="dialog"], [role="tablist"], [role="radiogroup"]',
+  );
+}
+
+/** Shortcuts that act on the selected elements of the current page. */
+function elementShortcut(e: KeyboardEvent, editor: EditorState, actions: ElementActions): boolean {
+  if (editor.view !== 'canvas' || isTyping(e.target) || ownsKeys(e.target) || e.altKey) return false;
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  if (mod) {
+    if (e.code === 'BracketRight' || e.code === 'BracketLeft') {
+      const up = e.code === 'BracketRight';
+      actions.reorder(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward');
+      return actions.hasSelection;
+    }
+    if (e.shiftKey) {
+      if (key === 'l' && actions.hasSelection) actions.toggleLock();
+      else if (key === 'h' && actions.hasSelection) actions.hide();
+      else return false;
+      return true;
+    }
+    switch (key) {
+      case 'a':
+        actions.selectAll();
+        return true;
+      case 'c':
+        return actions.copy();
+      case 'x':
+        if (!actions.hasSelection) return false;
+        actions.cut();
+        return true;
+      case 'v':
+        if (!actions.canPaste) return false;
+        actions.paste();
+        return true;
+      case 'd':
+        if (!actions.hasSelection) return false;
+        actions.duplicate();
+        return true;
+    }
+    return false;
+  }
+  if (!actions.hasSelection) return false;
+  const step = e.shiftKey ? 10 : 1;
+  switch (e.key) {
+    case 'Escape':
+      actions.clear();
+      return true;
+    case 'Delete':
+    case 'Backspace':
+      actions.delete();
+      return true;
+    case 'ArrowLeft':
+      actions.nudge(-step, 0);
+      return true;
+    case 'ArrowRight':
+      actions.nudge(step, 0);
+      return true;
+    case 'ArrowUp':
+      actions.nudge(0, -step);
+      return true;
+    case 'ArrowDown':
+      actions.nudge(0, step);
+      return true;
+  }
+  return false;
+}
+
 /** Global editor shortcuts. Returns true when the event was handled. */
-export function handleShortcut(e: KeyboardEvent, doc: DocumentState, editor: EditorState): boolean {
+export function handleShortcut(
+  e: KeyboardEvent,
+  doc: DocumentState,
+  editor: EditorState,
+  actions?: ElementActions,
+): boolean {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
 
@@ -36,6 +114,7 @@ export function handleShortcut(e: KeyboardEvent, doc: DocumentState, editor: Edi
     editor.fit();
     return true;
   }
+  if (actions && elementShortcut(e, editor, actions)) return true;
   if (mod || e.altKey || isTyping(e.target)) return false;
 
   if (e.shiftKey && (e.code === 'Digit0' || e.code === 'Digit1' || e.code === 'Digit2')) {

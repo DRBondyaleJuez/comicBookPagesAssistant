@@ -5,6 +5,7 @@
   import PageStoryPanel from '../story/PageStoryPanel.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext, type InspectorTab } from '../stores/editor.svelte';
+  import TransformPanel from './TransformPanel.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -19,6 +20,19 @@
   const pageId = $derived(editor.currentPageId);
   const live = $derived(liveArea(settings));
   const fmt = (mm: number) => formatLength(mm, settings.unit, settings.dpi);
+  const selectedElements = $derived.by(() => {
+    const page = pageId ? doc.project.pages[pageId] : undefined;
+    const ids = new Set(editor.selectedElementIds);
+    return page ? page.elements.filter((e) => ids.has(e.id)) : [];
+  });
+
+  // Selecting something on an empty selection shows its properties.
+  let hadSelection = false;
+  $effect(() => {
+    const has = selectedElements.length > 0;
+    if (has && !hadSelection && editor.inspectorTab === 'page') editor.inspectorTab = 'design';
+    hadSelection = has;
+  });
 </script>
 
 <aside class="inspector" aria-label="Inspector">
@@ -28,6 +42,7 @@
     {#if editor.inspectorTab === 'page' && pageId}
       {#key pageId}<PageStoryPanel {pageId} />{/key}
     {:else if editor.inspectorTab === 'design'}
+      {#if selectedElements.length}<TransformPanel elements={selectedElements} />{/if}
       <Panel title="Page format">
         <dl class="facts">
           <dt>Trim size</dt>

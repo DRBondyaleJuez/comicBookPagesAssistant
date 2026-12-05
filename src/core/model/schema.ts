@@ -225,6 +225,8 @@ const elementBase = {
 };
 
 export const ShapeKindSchema = z.enum(['rect', 'ellipse', 'polygon', 'star', 'path']);
+export type ShapeKind = z.infer<typeof ShapeKindSchema>;
+export type ZLayer = z.infer<typeof ZLayerSchema>;
 
 export const ShapeElementSchema = z.object({
   ...elementBase,

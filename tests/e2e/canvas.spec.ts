@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createComic, expect, test } from './fixtures';
 
-const stage = (page: Page) => page.getByRole('img', { name: 'Page preview' });
+const stage = (page: Page) => page.getByRole('application', { name: 'Page canvas' });
 const zoomText = (page: Page) => page.getByRole('contentinfo').getByText(/^\d+%$/);
 
 async function zoomPercent(page: Page): Promise<number> {
@@ -60,7 +60,7 @@ test('drag a guide out of a ruler, then back to remove it', async ({ page }) => 
 test('overlays toggle from the View menu and persist', async ({ page }) => {
   await createComic(page);
   await page.getByRole('button', { name: 'View options' }).click();
-  await page.getByRole('menuitem', { name: 'Grid' }).click();
+  await page.getByRole('menuitem', { name: 'Grid', exact: true }).click();
   await page.reload();
   await expect(stage(page)).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('cbpm.editor.layout') ?? '{}'));

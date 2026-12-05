@@ -1,0 +1,124 @@
+import { DEFAULT_TEXT_STYLE } from './factories';
+import { newId } from './ids';
+import type { Rect } from './primitives';
+import type {
+  BalloonElement,
+  BalloonKind,
+  Element,
+  GroupElement,
+  ShapeElement,
+  ShapeKind,
+  TextElement,
+} from './schema';
+
+const base = (box: Rect, name: string) => ({
+  id: newId('element'),
+  name,
+  x: box.x,
+  y: box.y,
+  width: box.width,
+  height: box.height,
+  rotation: 0,
+  opacity: 1,
+  visible: true,
+  locked: false,
+  zLayer: 'above' as const,
+});
+
+export function createShapeElement(
+  box: Rect,
+  shape: ShapeKind = 'rect',
+  overrides: Partial<ShapeElement> = {},
+): ShapeElement {
+  return {
+    ...base(box, shape === 'ellipse' ? 'Ellipse' : 'Rectangle'),
+    type: 'shape',
+    shape,
+    points: [],
+    fill: { type: 'color', color: '#ffffff' },
+    stroke: { color: '#17161c', width: 0.5, dash: [] },
+    cornerRadius: 0,
+    actsAsPanel: false,
+    ...overrides,
+  };
+}
+
+export function createTextElement(
+  box: Rect,
+  text: string,
+  overrides: Partial<TextElement> = {},
+): TextElement {
+  return {
+    ...base(box, 'Text'),
+    type: 'text',
+    text,
+    style: { ...DEFAULT_TEXT_STYLE, outline: { ...DEFAULT_TEXT_STYLE.outline } },
+    autoFit: 'none',
+    ...overrides,
+  };
+}
+
+export function createBalloonElement(
+  box: Rect,
+  text: string,
+  kind: BalloonKind = 'speech',
+  overrides: Partial<BalloonElement> = {},
+): BalloonElement {
+  return {
+    ...base(box, 'Balloon'),
+    type: 'balloon',
+    kind,
+    text,
+    style: { ...DEFAULT_TEXT_STYLE, outline: { ...DEFAULT_TEXT_STYLE.outline } },
+    fill: { type: 'color', color: '#ffffff' },
+    stroke: { color: '#17161c', width: 0.4, dash: [] },
+    padding: 3,
+    tails: [{ tip: { x: box.x + box.width * 0.3, y: box.y + box.height * 1.6 }, baseWidth: 6, bend: 0 }],
+    containment: 'float',
+    ...overrides,
+  };
+}
+
+export function createGroupElement(children: Element[], overrides: Partial<GroupElement> = {}): GroupElement {
+  let x1 = Infinity;
+  let y1 = Infinity;
+  let x2 = -Infinity;
+  let y2 = -Infinity;
+  for (const c of children) {
+    x1 = Math.min(x1, c.x);
+    y1 = Math.min(y1, c.y);
+    x2 = Math.max(x2, c.x + c.width);
+    y2 = Math.max(y2, c.y + c.height);
+  }
+  const box = children.length
+    ? { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+    : { x: 0, y: 0, width: 0, height: 0 };
+  return {
+    ...base(box, 'Group'),
+    zLayer: children[0]?.zLayer ?? 'above',
+    type: 'group',
+    children,
+    ...overrides,
+  };
+}
+
+/** Finds an element at any depth; returns the array that holds it. */
+export function findElement(
+  elements: Element[],
+  id: string,
+): { element: Element; parent: Element[]; index: number; group?: GroupElement } | undefined {
+  for (let i = 0; i < elements.length; i++) {
+    const e = elements[i]!;
+    if (e.id === id) return { element: e, parent: elements, index: i };
+    if (e.type === 'group') {
+      const found = findElement(e.children, id);
+      if (found) return { ...found, group: found.group ?? e };
+    }
+  }
+  return undefined;
+}
+
+/** Every element id at any depth. */
+export function allElementIds(elements: readonly Element[]): string[] {
+  return elements.flatMap((e) => [e.id, ...(e.type === 'group' ? allElementIds(e.children) : [])]);
+}

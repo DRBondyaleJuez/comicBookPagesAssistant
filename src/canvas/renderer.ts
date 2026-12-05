@@ -1,5 +1,6 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
+import type { SnapGuide } from '@core/geometry';
 import { computePanels } from '@core/layout';
 import {
   bleedRect,
@@ -9,10 +10,12 @@ import {
   type Guides,
   type Page,
   type PageId,
+  type Point,
   type Project,
+  type Rect,
 } from '@core/model';
 import { buildElement, fillColor } from './elements';
-import type { View } from './viewport';
+import { screenToWorld, worldToScreen, type View } from './viewport';
 
 export interface OverlayOptions {
   trim: boolean;
@@ -36,6 +39,9 @@ export interface CanvasColors {
   guide: string;
   projectGuide: string;
   shadow: string;
+  /** Selection handles, marquee and smart guides. */
+  selection: string;
+  smartGuide: string;
 }
 
 export type GuideAxis = 'vertical' | 'horizontal';
@@ -49,9 +55,31 @@ export interface GuideChange {
   position: number | null;
 }
 
+/** New geometry of one element after a transformer drag, in page mm. */
+export interface ElementTransform {
+  id: ElementId;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+}
+
+export type HitResult =
+  { kind: 'element'; id: ElementId; locked: boolean } | { kind: 'transformer' } | { kind: 'guide' } | null;
+
 export interface RendererOptions {
   /** Called when the user finishes dragging a guide. */
   onGuideChange?: (change: GuideChange) => void;
+  /** Called once when a resize or rotation with the handles ends. */
+  onTransformEnd?: (changes: ElementTransform[]) => void;
+  /**
+   * Snaps a point dragged by a resize handle (page mm). Return the snapped point
+   * and the smart guides to show; called only for unrotated selections.
+   */
+  snapPoint?: (point: Point, ids: ElementId[]) => { point: Point; guides: SnapGuide[] } | null;
+  /** Formats a length in mm for distance labels. */
+  formatLength?: (mm: number) => string;
 }
 
 /** Inset of the safe area from the trim, in mm (at least the bleed). */
@@ -80,6 +108,20 @@ export class Renderer {
   });
   private readonly elementNodes = new Map<ElementId, ElementNode>();
   private readonly unsubscribe: () => void;
+  private readonly interaction = new Konva.Layer();
+  private readonly transformer: Konva.Transformer;
+  private readonly smartGroup = new Konva.Group({ listening: false });
+  private readonly marquee: Konva.Rect = new Konva.Rect({
+    visible: false,
+    listening: false,
+    strokeWidth: 1,
+    strokeScaleEnabled: false,
+    opacity: 1,
+  });
+  private selectedIds: ElementId[] = [];
+  /** Node positions before a move preview, to restore if nothing is committed. */
+  private previewOrigin: Map<ElementId, Point> | null = null;
+  private smartGuides: SnapGuide[] = [];
 
   private pageId: PageId | null = null;
   private view: View = { zoom: 1, x: 0, y: 0 };
@@ -103,6 +145,8 @@ export class Renderer {
     guide: '#19d3ff',
     projectGuide: '#d066ff',
     shadow: 'rgba(0,0,0,0.5)',
+    selection: '#ff6a45',
+    smartGuide: '#ff3d8b',
   };
   private interactive = true;
 
@@ -127,7 +171,33 @@ export class Renderer {
       overlays: new Konva.Layer(),
     };
     for (const layer of Object.values(this.layers)) this.stage.add(layer);
-    this.layers.overlays.add(this.overlayGroup, this.guideGroup, this.previewGuide);
+    this.layers.overlays.add(
+      this.overlayGroup,
+      this.guideGroup,
+      this.previewGuide,
+      this.smartGroup,
+      this.marquee,
+    );
+    // Handles live in an unscaled layer so they keep their screen size at any zoom.
+    this.transformer = new Konva.Transformer({
+      rotateEnabled: true,
+      keepRatio: false,
+      flipEnabled: false,
+      ignoreStroke: true,
+      rotationSnaps: [0, 90, 180, 270],
+      rotationSnapTolerance: 3,
+      anchorSize: 9,
+      anchorCornerRadius: 2,
+      rotateAnchorOffset: 24,
+      padding: 0,
+      boundBoxFunc: (oldBox, newBox) =>
+        Math.abs(newBox.width) < 2 || Math.abs(newBox.height) < 2 ? oldBox : newBox,
+    });
+    this.transformer.anchorDragBoundFunc((_old, next) => this.snapAnchor(next));
+    this.transformer.on('transformend', () => this.finishTransform());
+    this.interaction.add(this.transformer);
+    this.stage.add(this.interaction);
+    this.applyColors();
     this.unsubscribe = store.subscribe(() => this.update());
   }
 
@@ -148,7 +218,11 @@ export class Renderer {
       layer.scale({ x: view.zoom, y: view.zoom });
       layer.position({ x: view.x, y: view.y });
     }
-    if (zoomChanged) this.drawOverlays(true);
+    if (zoomChanged) {
+      this.drawOverlays(true);
+      this.drawSmartGuides();
+    }
+    this.transformer.forceUpdate();
     this.stage.batchDraw();
   }
 
@@ -156,6 +230,8 @@ export class Renderer {
     if (pageId === this.pageId) return;
     this.pageId = pageId;
     this.clearElements();
+    this.selectedIds = [];
+    this.transformer.nodes([]);
     this.last = {};
     this.update();
   }
@@ -168,8 +244,182 @@ export class Renderer {
 
   setColors(colors: CanvasColors) {
     this.colors = { ...colors };
+    this.applyColors();
     this.last = {};
     this.update();
+  }
+
+  private applyColors() {
+    this.transformer.setAttrs({
+      borderStroke: this.colors.selection,
+      anchorStroke: this.colors.selection,
+      anchorFill: '#ffffff',
+    });
+    this.marquee.setAttrs({ stroke: this.colors.selection, fill: this.colors.selection, opacity: 1 });
+  }
+
+  // ---------- selection & interaction ----------
+
+  /** Attaches the transform handles to these top-level elements. */
+  setSelection(ids: readonly ElementId[]) {
+    this.selectedIds = [...ids];
+    this.attachTransformer();
+    this.interaction.batchDraw();
+  }
+
+  private attachTransformer() {
+    const entries = this.selectedIds
+      .map((id) => this.elementNodes.get(id))
+      .filter((e): e is ElementNode => !!e && e.node.visible());
+    const locked = entries.some((e) => e.element.locked);
+    this.transformer.nodes(entries.map((e) => e.node));
+    this.transformer.setAttrs({ resizeEnabled: !locked, rotateEnabled: !locked });
+    this.transformer.forceUpdate();
+  }
+
+  /** What is under a point in stage (screen) coordinates. */
+  hitTest(screen: Point): HitResult {
+    const shape = this.stage.getIntersection(screen);
+    if (!shape) return null;
+    let node: Konva.Node | null = shape;
+    while (node) {
+      if (node === this.transformer) return { kind: 'transformer' };
+      if (node.name() === 'guide') return { kind: 'guide' };
+      const parent: Konva.Node | null = node.getParent();
+      if (node.name() === 'element' && parent instanceof Konva.Layer) {
+        const entry = this.elementNodes.get(node.id() as ElementId);
+        return entry ? { kind: 'element', id: entry.element.id, locked: entry.element.locked } : null;
+      }
+      node = parent;
+    }
+    return null;
+  }
+
+  /** Moves the given elements' nodes by (dx, dy) mm without touching the document. */
+  previewMove(ids: readonly ElementId[], dx: number, dy: number) {
+    if (!this.previewOrigin) {
+      this.previewOrigin = new Map();
+      for (const id of ids) {
+        const node = this.elementNodes.get(id)?.node;
+        if (node) this.previewOrigin.set(id, node.position());
+      }
+    }
+    for (const [id, origin] of this.previewOrigin) {
+      this.elementNodes.get(id)?.node.position({ x: origin.x + dx, y: origin.y + dy });
+    }
+    this.transformer.forceUpdate();
+    this.stage.batchDraw();
+  }
+
+  /** Ends a move preview, putting nodes back unless the document already replaced them. */
+  endPreview() {
+    if (this.previewOrigin) {
+      for (const [id, origin] of this.previewOrigin) this.elementNodes.get(id)?.node.position(origin);
+    }
+    this.previewOrigin = null;
+    this.transformer.forceUpdate();
+    this.stage.batchDraw();
+  }
+
+  setSmartGuides(guides: readonly SnapGuide[]) {
+    this.smartGuides = [...guides];
+    this.drawSmartGuides();
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Shows the box-selection rectangle (page mm); null hides it. */
+  setMarquee(rect: Rect | null) {
+    if (!rect) this.marquee.visible(false);
+    else {
+      this.marquee.setAttrs({ visible: true, ...rect, fill: this.colors.selection, opacity: 1 });
+      this.marquee.fillEnabled(true);
+      this.marquee.setAttr('fill', hexAlpha(this.colors.selection, 0.1));
+    }
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Screen <-> page conversions for tools. */
+  toWorld(screen: Point): Point {
+    return screenToWorld(this.view, screen);
+  }
+
+  private drawSmartGuides() {
+    const group = this.smartGroup;
+    group.destroyChildren();
+    const z = this.view.zoom;
+    const color = this.colors.smartGuide;
+    for (const g of this.smartGuides) {
+      const vertical = g.axis === 'x';
+      group.add(
+        new Konva.Line({
+          points: vertical ? [g.value, g.start, g.value, g.end] : [g.start, g.value, g.end, g.value],
+          stroke: color,
+          strokeWidth: 1,
+          strokeScaleEnabled: false,
+        }),
+      );
+      if (g.gap && g.gap.size > 0.05) {
+        const mid = (g.gap.from + g.gap.to) / 2;
+        const text = this.options.formatLength?.(g.gap.size) ?? `${g.gap.size.toFixed(1)} mm`;
+        const label = new Konva.Label({
+          x: vertical ? g.value + 4 / z : mid,
+          y: vertical ? mid : g.value + 4 / z,
+          scaleX: 1 / z,
+          scaleY: 1 / z,
+        });
+        label.add(new Konva.Tag({ fill: color, cornerRadius: 3 }));
+        label.add(new Konva.Text({ text, fontSize: 10, padding: 3, fill: '#ffffff', fontStyle: '600' }));
+        group.add(label);
+      }
+    }
+  }
+
+  private snapAnchor(next: Point): Point {
+    const snap = this.options.snapPoint;
+    const nodes = this.transformer.nodes();
+    const anchor = this.transformer.getActiveAnchor();
+    if (!snap || !anchor || anchor === 'rotater' || nodes.some((n) => Math.abs(n.rotation()) > 0.01))
+      return next;
+    const result = snap(screenToWorld(this.view, next), this.selectedIds);
+    if (!result) {
+      this.setSmartGuides([]);
+      return next;
+    }
+    this.setSmartGuides(result.guides);
+    return worldToScreen(this.view, result.point);
+  }
+
+  private finishTransform() {
+    this.setSmartGuides([]);
+    const changes: ElementTransform[] = [];
+    for (const id of this.selectedIds) {
+      const entry = this.elementNodes.get(id);
+      if (!entry) continue;
+      const { node, element } = entry;
+      const width = element.width * Math.abs(node.scaleX());
+      const height = element.height * Math.abs(node.scaleY());
+      changes.push({
+        id,
+        x: node.x() - width / 2,
+        y: node.y() - height / 2,
+        width,
+        height,
+        rotation: node.rotation(),
+      });
+    }
+    if (changes.length) this.options.onTransformEnd?.(changes);
+    // If the document did not change (command rejected), rebuild from it.
+    for (const { id } of changes) {
+      const entry = this.elementNodes.get(id);
+      if (entry && (entry.node.scaleX() !== 1 || entry.node.scaleY() !== 1)) {
+        entry.node.destroy();
+        this.elementNodes.delete(id);
+      }
+    }
+    const page = this.pageId ? this.store.project.pages[this.pageId] : undefined;
+    if (page) this.drawElements(page);
+    this.attachTransformer();
+    this.stage.batchDraw();
   }
 
   /** Guides can be dragged only when interactive (not while panning with the hand tool). */
@@ -177,6 +427,12 @@ export class Renderer {
     this.interactive = interactive;
     this.guideGroup.listening(interactive);
     this.guideGroup.getChildren().forEach((g) => g.draggable(interactive));
+    this.transformer.listening(interactive);
+  }
+
+  /** Resize keeps proportions (Shift inverts it while dragging). */
+  setKeepRatio(keep: boolean) {
+    this.transformer.keepRatio(keep);
   }
 
   /** Shows a guide being dragged out of a ruler; null hides it. */
@@ -217,7 +473,11 @@ export class Renderer {
 
     if (settingsChanged || prev.page?.background !== page.background) this.drawBackground(project, page);
     if (settingsChanged || prev.page?.layout !== page.layout) this.drawPanels(project, page);
-    if (prev.page?.elements !== page.elements) this.drawElements(page);
+    if (prev.page?.elements !== page.elements) {
+      this.previewOrigin = null;
+      this.drawElements(page);
+      this.attachTransformer();
+    }
     if (settingsChanged || prev.page?.guides !== page.guides || prev.project?.guides !== project.guides) {
       this.last = { ...this.last, project, page };
       this.drawOverlays(true);
@@ -467,4 +727,12 @@ export class Renderer {
       });
     }
   }
+}
+
+/** Adds alpha to a #rrggbb color; other formats are returned unchanged. */
+function hexAlpha(color: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return color;
+  const n = parseInt(m[1]!, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }

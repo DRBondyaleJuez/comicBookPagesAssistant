@@ -6,7 +6,7 @@ test('editor shell loads a new comic', async ({ page }) => {
   await createComic(page, { name: 'Night Shift' });
   await expect(page).toHaveTitle(/Comic Book Panel Manager/);
   await expect(page.getByRole('navigation', { name: 'Pages' })).toContainText('Chapter 1');
-  await expect(page.getByRole('img', { name: 'Page preview' })).toBeVisible();
+  await expect(page.getByRole('application', { name: 'Page canvas' })).toBeVisible();
   await expect(status(page)).toHaveText('8 pages · 2 chapters');
   await expect(page.getByLabel('Project name')).toHaveValue('Night Shift');
 });

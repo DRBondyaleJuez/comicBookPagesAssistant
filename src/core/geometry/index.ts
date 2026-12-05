@@ -1,2 +1,3 @@
-// Placeholder: see ROADMAP.md for what lives in src/core/geometry.
-export {};
+export * from './rects';
+export * from './snap';
+export * from './transform';

@@ -1,23 +1,44 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Renderer, type CanvasColors, type GuideAxis, type GuideChange } from '@canvas/renderer';
+  import {
+    Renderer,
+    type CanvasColors,
+    type ElementTransform,
+    type GuideAxis,
+    type GuideChange,
+  } from '@canvas/renderer';
+  import {
+    ToolController,
+    snapMovingBox,
+    snapTargets,
+    type CanvasToolId,
+    type SnapContext,
+    type ToolContext,
+    type ToolPointer,
+  } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
-  import { addGuide, moveGuide, removeGuide } from '@core/commands';
-  import { bleedRect, type Point } from '@core/model';
+  import { addGuide, moveGuide, removeGuide, transformElements } from '@core/commands';
+  import { bleedRect, formatLength, type ElementId, type Point } from '@core/model';
+  import { ContextMenu, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
   import { theme } from '../theme/theme.svelte';
+  import { getElementActionsContext } from './elementActions';
+  import { elementMenuItems } from './elementMenu';
   import Ruler from './Ruler.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
+  const actions = getElementActionsContext();
 
   let stageEl: HTMLDivElement | undefined = $state();
   let renderer = $state.raw<Renderer | null>(null);
   let size = $state({ width: 0, height: 0 });
   let spaceHeld = $state(false);
-  let panning = $state<{ id: number; x: number; y: number } | null>(null);
+  let panning = $state(false);
+  let hoverCursor = $state<string | null>(null);
   let screenCursor = $state<Point | null>(null);
+  let menu = $state({ open: false, x: 0, y: 0 });
 
   const settings = $derived(doc.project.settings);
   const handMode = $derived(editor.tool === 'hand' || spaceHeld);
@@ -35,6 +56,8 @@
       guide: v('--color-guide', '#19d3ff'),
       projectGuide: v('--color-guide-project', '#d066ff'),
       shadow: 'rgba(0,0,0,0.5)',
+      selection: v('--color-selection', '#ff6a45'),
+      smartGuide: v('--color-smart-guide', '#ff3d8b'),
     };
   }
 
@@ -45,11 +68,89 @@
     else doc.run(moveGuide, { ...target, position: change.position });
   }
 
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+
+  function onTransformEnd(changes: ElementTransform[]) {
+    const pageId = editor.currentPageId;
+    if (!pageId) return;
+    doc.run(transformElements, {
+      pageId,
+      changes: changes.map((c) => ({
+        id: c.id,
+        x: round(c.x),
+        y: round(c.y),
+        width: round(c.width),
+        height: round(c.height),
+        rotation: round(c.rotation),
+      })),
+    });
+  }
+
+  function snapContext(exclude: readonly ElementId[]): SnapContext | null {
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    if (!page) return null;
+    return {
+      project: doc.project,
+      page,
+      settings: editor.snap,
+      exclude: new Set(exclude),
+      gridSpacing: editor.overlays.grid ? editor.overlays.gridSpacing : null,
+      guidesVisible: editor.overlays.guides,
+    };
+  }
+
+  /** Snaps a point dragged by a resize handle; Ctrl turns snapping off. */
+  let modHeld = false;
+  function snapPoint(point: Point, ids: ElementId[]) {
+    const ctx = snapContext(ids);
+    if (!ctx || modHeld) return null;
+    const box = { x: point.x, y: point.y, width: 0, height: 0 };
+    const snap = snapMovingBox(box, snapTargets(ctx), ctx, editor.zoom);
+    return { point: { x: point.x + snap.dx, y: point.y + snap.dy }, guides: snap.guides };
+  }
+
+  // Tools see the editor through this object; getters keep it live.
+  const toolContext: ToolContext = {
+    get renderer() {
+      return renderer!;
+    },
+    get project() {
+      return doc.project;
+    },
+    get pageId() {
+      return editor.currentPageId;
+    },
+    get zoom() {
+      return editor.zoom;
+    },
+    get selection() {
+      return editor.selectedElementIds;
+    },
+    get snap() {
+      return editor.snap;
+    },
+    get gridSpacing() {
+      return editor.overlays.grid ? editor.overlays.gridSpacing : null;
+    },
+    get guidesVisible() {
+      return editor.overlays.guides;
+    },
+    setSelection: (ids) => editor.selectElements(ids),
+    panBy: (dx, dy) => editor.panBy(dx, dy),
+    run: (def, payload) => doc.run(def, payload),
+  };
+  const tools = new ToolController(() => toolContext);
+
   // Create the renderer once the stage element exists.
   $effect(() => {
     const el = stageEl;
     if (!el) return;
-    const r = new Renderer(el, doc.store, { onGuideChange });
+    const r = new Renderer(el, doc.store, {
+      onGuideChange,
+      onTransformEnd,
+      snapPoint,
+      formatLength: (mm) => formatLength(mm, settings.unit, settings.dpi),
+    });
     renderer = r;
     const ro = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -67,7 +168,9 @@
   });
 
   $effect(() => {
-    renderer?.setPage(editor.currentPageId);
+    const pageId = editor.currentPageId;
+    untrack(() => tools.cancel());
+    renderer?.setPage(pageId);
   });
 
   $effect(() => {
@@ -87,13 +190,21 @@
     renderer?.setInteractive(!handMode);
   });
 
+  $effect(() => {
+    renderer?.setSelection(editor.selectedElementIds);
+  });
+
+  $effect(() => {
+    renderer?.setKeepRatio(editor.lockRatio);
+  });
+
   // Fitting frames the page with its bleed; refit when the page size changes.
   $effect(() => {
     editor.contentRect = bleedRect(settings);
     untrack(() => editor.applyFit());
   });
 
-  // ---------- pointer: pan, pinch, cursor ----------
+  // ---------- pointer pipeline ----------
 
   // Plain bookkeeping for active touches; nothing renders from it.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -103,6 +214,20 @@
   function local(e: { clientX: number; clientY: number }): Point {
     const r = stageEl!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function pointer(e: PointerEvent): ToolPointer {
+    const screen = local(e);
+    return {
+      pointerId: e.pointerId,
+      screen,
+      world: screenToWorld(editor.viewTransform, screen),
+      button: e.button,
+      pointerType: e.pointerType,
+      shift: e.shiftKey,
+      alt: e.altKey,
+      mod: e.ctrlKey || e.metaKey,
+    };
   }
 
   $effect(() => {
@@ -125,22 +250,33 @@
   });
 
   function onpointerdown(e: PointerEvent) {
+    modHeld = e.ctrlKey || e.metaKey;
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, local(e));
       if (touches.size === 2) {
         const [a, b] = [...touches.values()];
         pinch = { distance: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom: editor.zoom };
-        panning = null;
+        tools.cancel();
+        panning = false;
         return;
       }
     }
-    if (!(handMode || e.button === 1 || e.pointerType === 'touch')) return;
-    e.preventDefault();
-    stageEl?.setPointerCapture(e.pointerId);
-    panning = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.button === 2) return;
+    stageEl?.focus({ preventScroll: true });
+    const tool: CanvasToolId =
+      handMode || e.button === 1 || e.pointerType === 'touch' || editor.tool === 'hand' ? 'hand' : 'select';
+    tools.down(tool, pointer(e));
+    if (tools.busy) {
+      if (tool === 'hand') {
+        e.preventDefault();
+        panning = true;
+      }
+      stageEl?.setPointerCapture(e.pointerId);
+    }
   }
 
   function onpointermove(e: PointerEvent) {
+    modHeld = e.ctrlKey || e.metaKey;
     const p = local(e);
     screenCursor = p;
     editor.cursor = screenToWorld(editor.viewTransform, p);
@@ -156,26 +292,67 @@
         return;
       }
     }
-    if (panning?.id === e.pointerId) {
-      editor.panBy(e.clientX - panning.x, e.clientY - panning.y);
-      panning = { ...panning, x: e.clientX, y: e.clientY };
+    if (tools.busy) {
+      tools.move(pointer(e));
+      return;
+    }
+    // Hover feedback for the select tool.
+    if (!handMode && renderer && e.pointerType === 'mouse') {
+      const hit = renderer.hitTest(p);
+      hoverCursor = hit?.kind === 'element' && !hit.locked ? 'move' : null;
     }
   }
 
   function endPointer(e: PointerEvent) {
     touches.delete(e.pointerId);
     if (touches.size < 2) pinch = null;
-    if (panning?.id === e.pointerId) panning = null;
+    if (e.type === 'pointercancel') tools.cancel();
+    else tools.up(pointer(e));
+    if (!tools.busy) panning = false;
   }
 
+  function oncontextmenu(e: MouseEvent) {
+    e.preventDefault();
+    if (!renderer || handMode) return;
+    tools.cancel();
+    const hit = renderer.hitTest(local(e));
+    if (hit?.kind === 'element' && !editor.selectedElementIds.includes(hit.id))
+      editor.selectElements([hit.id]);
+    else if (!hit || hit.kind !== 'element') {
+      if (hit?.kind !== 'transformer') editor.selectElements([]);
+    }
+    stageEl?.focus({ preventScroll: true });
+    menu = { open: true, x: e.clientX, y: e.clientY };
+  }
+
+  const menuItems = $derived.by((): MenuItem[] => (menu.open ? elementMenuItems(actions) : []));
+
   function onkey(e: KeyboardEvent, down: boolean) {
+    modHeld = e.ctrlKey || e.metaKey;
     const target = e.target as HTMLElement | null;
+    if (down && e.key === 'Escape' && tools.cancel()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')) return;
     if (e.code === 'Space') {
       spaceHeld = down;
       if (down) e.preventDefault();
     }
   }
+
+  $effect(() => {
+    const keydown = (e: KeyboardEvent) => onkey(e, true);
+    const keyup = (e: KeyboardEvent) => onkey(e, false);
+    // Capture so Escape cancels a drag before the global shortcuts see it.
+    window.addEventListener('keydown', keydown, true);
+    window.addEventListener('keyup', keyup, true);
+    return () => {
+      window.removeEventListener('keydown', keydown, true);
+      window.removeEventListener('keyup', keyup, true);
+    };
+  });
 
   // ---------- guides from rulers ----------
 
@@ -216,11 +393,7 @@
   }
 </script>
 
-<svelte:window
-  onkeydown={(e) => onkey(e, true)}
-  onkeyup={(e) => onkey(e, false)}
-  onblur={() => (spaceHeld = false)}
-/>
+<svelte:window onblur={() => (spaceHeld = false)} />
 
 <div class="canvas-area" class:no-rulers={!editor.rulers}>
   {#if editor.rulers}
@@ -250,14 +423,20 @@
       />
     </div>
   {/if}
+  <!-- The canvas takes keyboard focus for its shortcuts (arrows nudge, Delete, Ctrl+C...). -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     bind:this={stageEl}
     class="stage"
     class:hand={handMode}
-    class:panning={panning !== null}
-    role="img"
-    aria-label="Page preview"
+    class:panning
+    style:cursor={handMode || panning ? undefined : hoverCursor}
+    role="application"
+    aria-label="Page canvas"
+    aria-roledescription="page canvas"
+    tabindex="0"
     {onpointerdown}
+    {oncontextmenu}
     {onpointermove}
     onpointerup={endPointer}
     onpointercancel={endPointer}
@@ -267,6 +446,8 @@
     }}
   ></div>
 </div>
+
+<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label="Canvas actions" />
 
 <style>
   .canvas-area {
@@ -303,5 +484,12 @@
   }
   .stage.panning {
     cursor: grabbing;
+  }
+  .stage:focus {
+    outline: none;
+  }
+  .stage:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
   }
 </style>

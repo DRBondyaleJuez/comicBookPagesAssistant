@@ -1,7 +1,8 @@
 import { getContext, setContext } from 'svelte';
 import type { OverlayOptions } from '@canvas/renderer';
+import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
-import type { PageId, Point, Rect } from '@core/model';
+import type { Element, ElementId, PageId, Point, Rect } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
@@ -35,6 +36,16 @@ interface PersistedLayout {
   storyboardCard: number;
   rulers: boolean;
   guideScope: GuideScope;
+  snap: SnapSettings;
+  lockRatio: boolean;
+}
+
+/** Elements copied with Ctrl+C / Ctrl+X. */
+export interface ElementClipboard {
+  elements: Element[];
+  sourcePageId: PageId;
+  /** How many times it was pasted on its own page (each paste is offset further). */
+  pastes: number;
 }
 
 export type EditorView = 'canvas' | 'storyboard';
@@ -50,12 +61,19 @@ function loadLayout(): PersistedLayout {
     storyboardCard: 180,
     rulers: true,
     guideScope: 'page',
+    snap: DEFAULT_SNAP,
+    lockRatio: false,
   };
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
     if (!raw) return fallback;
     const saved = JSON.parse(raw) as Partial<PersistedLayout>;
-    return { ...fallback, ...saved, overlays: { ...DEFAULT_OVERLAYS, ...saved.overlays } };
+    return {
+      ...fallback,
+      ...saved,
+      overlays: { ...DEFAULT_OVERLAYS, ...saved.overlays },
+      snap: { ...DEFAULT_SNAP, ...saved.snap },
+    };
   } catch {
     return fallback;
   }
@@ -89,6 +107,12 @@ export class EditorState {
   guideScope = $state<GuideScope>('page');
   /** Pointer position over the page in mm, or null when outside the canvas. */
   cursor = $state<Point | null>(null);
+  /** Selected top-level elements on the current page, in selection order. */
+  selectedElementIds = $state<ElementId[]>([]);
+  snap = $state<SnapSettings>({ ...DEFAULT_SNAP });
+  /** Keep width/height proportional when resizing (Shift inverts it while dragging). */
+  lockRatio = $state(false);
+  clipboard = $state.raw<ElementClipboard | null>(null);
 
   leftWidth = $state(240);
   rightWidth = $state(288);
@@ -103,6 +127,16 @@ export class EditorState {
     this.storyboardCard = layout.storyboardCard;
     this.rulers = layout.rulers;
     this.guideScope = layout.guideScope;
+    this.snap = layout.snap;
+    this.lockRatio = layout.lockRatio;
+  }
+
+  selectElements(ids: readonly ElementId[]) {
+    const unique = ids.filter((id, i) => ids.indexOf(id) === i);
+    const same =
+      unique.length === this.selectedElementIds.length &&
+      unique.every((id, i) => id === this.selectedElementIds[i]);
+    if (!same) this.selectedElementIds = unique;
   }
 
   /** The current world-to-screen transform. */
@@ -207,6 +241,8 @@ export class EditorState {
       storyboardCard: this.storyboardCard,
       rulers: this.rulers,
       guideScope: this.guideScope,
+      snap: $state.snapshot(this.snap),
+      lockRatio: this.lockRatio,
     };
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
   }

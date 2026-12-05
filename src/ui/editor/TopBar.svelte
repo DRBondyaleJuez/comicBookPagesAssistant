@@ -61,6 +61,18 @@
     };
   }
 
+  function snapItem(label: string, key: 'enabled' | 'guides' | 'grid' | 'page' | 'elements'): MenuItem {
+    return {
+      label,
+      checked: editor.snap[key],
+      disabled: key !== 'enabled' && !editor.snap.enabled,
+      run: () => {
+        editor.snap[key] = !editor.snap[key];
+        editor.persistLayout();
+      },
+    };
+  }
+
   const viewItems = $derived.by((): MenuItem[] => {
     const pageId = editor.currentPageId;
     const page = pageId ? doc.project.pages[pageId] : undefined;
@@ -101,6 +113,13 @@
       overlayItem('Grid', 'grid'),
       overlayItem('Center lines', 'centerLines'),
       overlayItem('Guides', 'guides'),
+      { kind: 'separator' },
+      { kind: 'label', label: 'Snapping (hold Ctrl to bypass)' },
+      snapItem('Snap while dragging', 'enabled'),
+      snapItem('To guides', 'guides'),
+      snapItem('To grid', 'grid'),
+      snapItem('To page and live area', 'page'),
+      snapItem('To other elements', 'elements'),
       { kind: 'separator' },
       { kind: 'label', label: 'Grid spacing' },
       ...[5, 10, 20].map((mm): MenuItem => ({
