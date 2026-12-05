@@ -27,7 +27,7 @@
     setChapterColor,
   } from '@core/commands';
   import { CHAPTER_COLORS, getChapterOfPage, orderedPageIds, type ChapterId, type PageId } from '@core/model';
-  import { ContextMenu, IconButton, PageThumbnail, toasts, type MenuItem } from '../components';
+  import { ContextMenu, IconButton, PageThumbnail, toasts, tooltip, type MenuItem } from '../components';
   import { formatBytes } from '../lib/format';
   import {
     buildRows,
@@ -617,7 +617,7 @@
               <button
                 type="button"
                 class="chapter-title"
-                title="Double-click to rename"
+                use:tooltip={{ text: 'Double-click to rename', shortcut: 'F2' }}
                 ondblclick={() => (renaming = chapter.id)}
                 onkeydown={(e) => {
                   if (e.key === 'F2' || e.key === 'Enter') {

@@ -32,6 +32,7 @@ const unitInterval = z.number().min(0).max(1);
 
 export const UnitSchema = z.enum(['mm', 'in', 'px']);
 export const ReadingDirectionSchema = z.enum(['ltr', 'rtl']);
+export type ReadingDirection = z.infer<typeof ReadingDirectionSchema>;
 
 export const PaddingSchema = z.object({
   top: nonNegLength,

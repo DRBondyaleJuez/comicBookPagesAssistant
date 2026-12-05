@@ -14,6 +14,7 @@
   import { router } from '../router.svelte';
   import { getSessionContext } from '../stores/session.svelte';
   import { theme } from '../theme/theme.svelte';
+  import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import { TOOLS } from './tools';
 
   const doc = getDocumentContext();
@@ -29,6 +30,7 @@
   const mod = isMac ? '⌘' : 'Ctrl+';
 
   let nameDraft = $state<string | null>(null);
+  let settingsOpen = $state(false);
   const zoomPct = $derived(Math.round((editor.zoom / PX_PER_MM_AT_100) * 100));
 
   function commitName() {
@@ -145,14 +147,12 @@
       label={theme.current === 'dark' ? 'Light theme' : 'Dark theme'}
       onclick={() => theme.toggle()}
     />
-    <IconButton
-      icon={Settings}
-      label="Project settings"
-      onclick={() => comingSoon('Project settings', 'Phase 1')}
-    />
+    <IconButton icon={Settings} label="Project settings" onclick={() => (settingsOpen = true)} />
     <Button variant="primary" icon={Download} onclick={() => comingSoon('Export', 'Phase 7')}>Export</Button>
   </div>
 </header>
+
+<ProjectSettingsDialog bind:open={settingsOpen} />
 
 <style>
   .topbar {

@@ -34,3 +34,5 @@ export function polygonPath(points: readonly Point[]): string {
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
+
+export * from './adapt';
