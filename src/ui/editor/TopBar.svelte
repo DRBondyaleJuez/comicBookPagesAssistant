@@ -11,11 +11,19 @@
   import { Button, IconButton, toasts, tooltip } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
+  import { router } from '../router.svelte';
+  import { getSessionContext } from '../stores/session.svelte';
   import { theme } from '../theme/theme.svelte';
   import { TOOLS } from './tools';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
+  const session = getSessionContext();
+
+  async function goHome() {
+    await session.flush();
+    router.go({ name: 'home' });
+  }
 
   const isMac = navigator.platform.toLowerCase().includes('mac');
   const mod = isMac ? '⌘' : 'Ctrl+';
@@ -37,7 +45,7 @@
 
 <header class="topbar">
   <div class="left">
-    <div class="logo" aria-hidden="true">
+    <button type="button" class="logo" aria-label="All comics" use:tooltip={'All comics'} onclick={goHome}>
       <svg viewBox="0 0 32 32" width="22" height="22">
         <rect
           x="2.5"
@@ -59,7 +67,7 @@
           />
         </g>
       </svg>
-    </div>
+    </button>
     <label class="visually-hidden" for="project-name">Project name</label>
     <input
       id="project-name"
@@ -174,6 +182,14 @@
     display: grid;
     place-items: center;
     margin-right: var(--space-3);
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    cursor: pointer;
+  }
+  .logo:hover {
+    background: var(--color-surface-2);
   }
   .project-name {
     min-width: 80px;

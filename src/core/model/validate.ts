@@ -1,4 +1,4 @@
-import type { Project } from './schema';
+import type { Project, ProjectSettings } from './schema';
 import { liveArea } from './selectors';
 
 export interface IntegrityIssue {
@@ -98,5 +98,29 @@ export function checkIntegrity(project: Project): IntegrityIssue[] {
     });
   }
 
+  return issues;
+}
+
+export interface SettingsIssue {
+  field: 'width' | 'height' | 'bleed' | 'padding' | 'defaultGutter' | 'dpi';
+  message: string;
+}
+
+/** Friendly problems with page settings, for forms. Empty when the settings are usable. */
+export function checkSettings(s: ProjectSettings): SettingsIssue[] {
+  const issues: SettingsIssue[] = [];
+  if (!(s.width > 0)) issues.push({ field: 'width', message: 'Width must be greater than zero.' });
+  if (!(s.height > 0)) issues.push({ field: 'height', message: 'Height must be greater than zero.' });
+  if (s.dpi < 36 || s.dpi > 1200)
+    issues.push({ field: 'dpi', message: 'Resolution must be between 36 and 1200 DPI.' });
+  if (s.bleed < 0) issues.push({ field: 'bleed', message: 'Bleed cannot be negative.' });
+  const live = liveArea(s);
+  if (s.width > 0 && s.padding.left + s.padding.right >= s.width) {
+    issues.push({ field: 'padding', message: 'Left and right padding are wider than the page.' });
+  } else if (s.height > 0 && s.padding.top + s.padding.bottom >= s.height) {
+    issues.push({ field: 'padding', message: 'Top and bottom padding are taller than the page.' });
+  } else if (live.width > 0 && live.height > 0 && s.defaultGutter * 3 > Math.min(live.width, live.height)) {
+    issues.push({ field: 'defaultGutter', message: 'The gutter is too wide for the live area.' });
+  }
   return issues;
 }

@@ -164,3 +164,17 @@ describe('integrity', () => {
     expect(checkIntegrity(project).map((i) => i.code)).toContain('no-live-area');
   });
 });
+
+describe('checkSettings', () => {
+  it('accepts defaults and flags impossible padding and gutters', async () => {
+    const { checkSettings } = await import('@core/model');
+    const s = defaultSettings();
+    expect(checkSettings(s)).toEqual([]);
+    expect(checkSettings({ ...s, padding: { ...s.padding, left: s.width, right: 1 } })[0]?.field).toBe(
+      'padding',
+    );
+    expect(checkSettings({ ...s, padding: { ...s.padding, top: s.height } })[0]?.field).toBe('padding');
+    expect(checkSettings({ ...s, defaultGutter: 100 })[0]?.field).toBe('defaultGutter');
+    expect(checkSettings({ ...s, dpi: 10 })[0]?.field).toBe('dpi');
+  });
+});

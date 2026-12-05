@@ -1,6 +1,6 @@
 <script lang="ts">
   import { orderedPageIds } from '@core/model';
-  import { Resizer, Toaster } from '../components';
+  import { Resizer } from '../components';
   import { DocumentState, setDocumentContext } from '../stores/document.svelte';
   import { EditorState, setEditorContext } from '../stores/editor.svelte';
   import { setSessionContext, type ProjectSession } from '../stores/session.svelte';
@@ -64,7 +64,6 @@
   </div>
   <StatusBar />
 </div>
-<Toaster />
 
 <style>
   .shell {

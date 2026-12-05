@@ -127,6 +127,7 @@
   }
   input {
     flex: 1;
+    width: 0;
     min-width: 0;
     border: 0;
     background: transparent;

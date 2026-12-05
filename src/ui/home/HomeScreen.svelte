@@ -1,0 +1,300 @@
+<script lang="ts">
+  import Moon from '@lucide/svelte/icons/moon';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Search from '@lucide/svelte/icons/search';
+  import Sun from '@lucide/svelte/icons/sun';
+  import type { Project } from '@core/model';
+  import { requestPersistence, type ProjectRepository, type ProjectSummary } from '@services/storage';
+  import { Button, IconButton, Modal, Select, toasts } from '../components';
+  import { router } from '../router.svelte';
+  import { theme } from '../theme/theme.svelte';
+  import NewProjectWizard from './NewProjectWizard.svelte';
+  import ProjectCard from './ProjectCard.svelte';
+
+  let { repo }: { repo: ProjectRepository } = $props();
+
+  type Sort = 'recent' | 'name' | 'size';
+
+  let projects = $state<ProjectSummary[] | null>(null);
+  let query = $state('');
+  let sort = $state<Sort>('recent');
+  let wizardOpen = $state(false);
+  let confirmDelete = $state<ProjectSummary | null>(null);
+
+  const visible = $derived.by(() => {
+    if (!projects) return [];
+    const q = query.trim().toLowerCase();
+    const list = q ? projects.filter((p) => p.name.toLowerCase().includes(q)) : [...projects];
+    if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === 'size') list.sort((a, b) => b.bytes - a.bytes);
+    else list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return list;
+  });
+
+  async function refresh() {
+    projects = await repo.list();
+  }
+  void refresh();
+
+  async function create(project: Project) {
+    await repo.save(project);
+    void requestPersistence();
+    router.go({ name: 'project', id: project.id });
+  }
+
+  async function rename(summary: ProjectSummary, name: string) {
+    await repo.rename(summary.id, name);
+    await refresh();
+  }
+
+  async function duplicate(summary: ProjectSummary) {
+    const copy = await repo.duplicate(summary.id);
+    await refresh();
+    if (copy) toasts.show(`Created “${copy.name}”`, { kind: 'success' });
+  }
+
+  async function remove(summary: ProjectSummary) {
+    confirmDelete = null;
+    const deleted = await repo.delete(summary.id);
+    await refresh();
+    if (!deleted) return;
+    toasts.show(`Deleted “${summary.name}”`, {
+      timeoutMs: 10_000,
+      action: {
+        label: 'Undo',
+        run: async () => {
+          await repo.restore(deleted);
+          await refresh();
+        },
+      },
+    });
+  }
+</script>
+
+<div class="home">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect
+          x="2.5"
+          y="2.5"
+          width="27"
+          height="27"
+          rx="6"
+          fill="var(--color-paper)"
+          stroke="var(--color-border-strong)"
+        />
+        <g fill="var(--color-ink)">
+          <rect x="5" y="5" width="13" height="10" rx="1" /><rect x="20" y="5" width="7" height="10" rx="1" />
+          <rect x="5" y="17" width="7" height="10" rx="1" /><rect
+            x="14"
+            y="17"
+            width="13"
+            height="10"
+            rx="1"
+          />
+        </g>
+      </svg>
+      <span>Comic Book Panel Manager</span>
+    </div>
+    <IconButton
+      icon={theme.current === 'dark' ? Sun : Moon}
+      label={theme.current === 'dark' ? 'Light theme' : 'Dark theme'}
+      onclick={() => theme.toggle()}
+    />
+  </header>
+
+  <main>
+    <div class="title-row">
+      <h1>Your comics</h1>
+      <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+    </div>
+
+    {#if projects && projects.length > 0}
+      <div class="toolbar">
+        <label class="search">
+          <Search size={15} aria-hidden="true" />
+          <span class="visually-hidden">Search projects</span>
+          <input type="search" placeholder="Search" bind:value={query} />
+        </label>
+        <Select
+          label="Sort by"
+          hideLabel
+          width="170px"
+          bind:value={sort}
+          options={[
+            { value: 'recent', label: 'Recently edited' },
+            { value: 'name', label: 'Name' },
+            { value: 'size', label: 'Size' },
+          ]}
+        />
+      </div>
+      <div class="grid">
+        {#each visible as summary (summary.id)}
+          <ProjectCard
+            {summary}
+            onopen={() => router.go({ name: 'project', id: summary.id })}
+            onrename={(name) => void rename(summary, name)}
+            onduplicate={() => void duplicate(summary)}
+            ondelete={() => (confirmDelete = summary)}
+          />
+        {:else}
+          <p class="none">No projects match “{query}”.</p>
+        {/each}
+      </div>
+    {:else if projects}
+      <section class="empty">
+        <svg viewBox="0 0 220 150" width="220" height="150" aria-hidden="true">
+          <rect
+            x="30"
+            y="18"
+            width="92"
+            height="124"
+            rx="4"
+            fill="var(--color-surface-3)"
+            transform="rotate(-6 76 80)"
+          />
+          <rect
+            x="70"
+            y="10"
+            width="96"
+            height="128"
+            rx="4"
+            fill="var(--color-paper)"
+            stroke="var(--color-border-strong)"
+          />
+          <g fill="none" stroke="var(--color-ink)" stroke-width="2.5">
+            <rect x="80" y="20" width="76" height="40" /><rect x="80" y="66" width="34" height="62" /><rect
+              x="120"
+              y="66"
+              width="36"
+              height="62"
+            />
+          </g>
+          <path
+            d="M150 86c18 0 30 8 30 18s-12 18-30 18c-4 0-8 0-11-1l-12 8 3-11c-6-4-10-9-10-14 0-10 12-18 30-18z"
+            fill="var(--color-paper)"
+            stroke="var(--color-accent)"
+            stroke-width="2.5"
+          />
+          <g fill="var(--color-accent)">
+            <circle cx="140" cy="104" r="2.5" /><circle cx="150" cy="104" r="2.5" /><circle
+              cx="160"
+              cy="104"
+              r="2.5"
+            />
+          </g>
+        </svg>
+        <h2>Start your first comic</h2>
+        <p>Set the page size once, then lay out panels, art and lettering page by page.</p>
+        <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+      </section>
+    {/if}
+  </main>
+</div>
+
+<NewProjectWizard bind:open={wizardOpen} oncreate={create} />
+
+<Modal
+  open={confirmDelete !== null}
+  title="Delete comic?"
+  width="420px"
+  onclose={() => (confirmDelete = null)}
+>
+  <p>“{confirmDelete?.name}” and all its pages will be deleted. You can undo this for a few seconds.</p>
+  {#snippet footer()}
+    <Button variant="ghost" onclick={() => (confirmDelete = null)}>Cancel</Button>
+    <Button variant="danger" onclick={() => confirmDelete && void remove(confirmDelete)}>Delete</Button>
+  {/snippet}
+</Modal>
+
+<style>
+  .home {
+    height: 100%;
+    overflow: auto;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, var(--color-accent-soft), transparent 60%), var(--color-bg);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    padding: 0 var(--space-9);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-weight: var(--weight-semibold);
+  }
+  main {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-9) var(--space-10);
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-8);
+  }
+  h1 {
+    font-size: 30px;
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.01em;
+  }
+  .toolbar {
+    display: flex;
+    gap: var(--space-4);
+    margin-bottom: var(--space-7);
+  }
+  .search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 280px;
+    height: var(--control-h-md);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
+    color: var(--color-text-subtle);
+  }
+  .search:focus-within {
+    border-color: var(--color-accent);
+  }
+  .search input {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    outline: none;
+    color: var(--color-text);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: var(--space-7);
+  }
+  .none {
+    color: var(--color-text-muted);
+  }
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-5);
+    margin-top: var(--space-10);
+    padding: var(--space-10);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-xl);
+    text-align: center;
+  }
+  .empty h2 {
+    font-size: var(--text-2xl);
+  }
+  .empty p {
+    max-width: 420px;
+    color: var(--color-text-muted);
+  }
+</style>

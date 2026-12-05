@@ -15,3 +15,4 @@ export { default as Toggle } from './Toggle.svelte';
 export type { MenuItem } from './menu';
 export { toasts } from './toast.svelte';
 export { tooltip } from './tooltip';
+export { default as PageThumbnail } from './PageThumbnail.svelte';
