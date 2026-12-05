@@ -43,7 +43,6 @@ export class EditorState {
   zoomMode = $state<'fit' | 'manual'>('fit');
   /** Pointer position over the page in mm, or null when outside the canvas. */
   cursor = $state<Point | null>(null);
-  saveState = $state<'saved' | 'saving' | 'unsaved' | 'memory'>('memory');
 
   leftWidth = $state(240);
   rightWidth = $state(288);

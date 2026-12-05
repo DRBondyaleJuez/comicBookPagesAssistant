@@ -1,14 +1,18 @@
 <script lang="ts">
-  import Cloud from '@lucide/svelte/icons/cloud';
-  import CloudOff from '@lucide/svelte/icons/cloud-off';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import CloudCheck from '@lucide/svelte/icons/cloud-check';
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Scale from '@lucide/svelte/icons/scale';
   import { fromMm, pageCount } from '@core/model';
   import { tooltip } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
+  import { getSessionContext } from '../stores/session.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
+  const session = getSessionContext();
 
   const settings = $derived(doc.project.settings);
   const precision = $derived(settings.unit === 'px' ? 0 : settings.unit === 'in' ? 2 : 1);
@@ -30,11 +34,13 @@
   );
 
   const saveText = {
-    memory: 'Not saved (storage arrives in Phase 1)',
     saved: 'Saved',
     saving: 'Saving…',
     unsaved: 'Unsaved changes',
+    error: 'Could not save',
   } as const;
+  const saveIcons = { saved: CloudCheck, saving: LoaderCircle, unsaved: Pencil, error: CircleAlert } as const;
+  const SaveIcon = $derived(saveIcons[session.saveState]);
 </script>
 
 <footer class="statusbar">
@@ -48,12 +54,14 @@
     <Scale size={12} aria-hidden="true" />
     {weight}
   </span>
-  <span class="save" class:warn={editor.saveState === 'memory'}>
-    {#if editor.saveState === 'memory'}<CloudOff size={12} aria-hidden="true" />{:else}<Cloud
-        size={12}
-        aria-hidden="true"
-      />{/if}
-    {saveText[editor.saveState]}
+  <span
+    class="save"
+    class:warn={session.saveState === 'error'}
+    use:tooltip={session.saveError ? { text: session.saveError, placement: 'top' } : undefined}
+    data-testid="save-state"
+  >
+    <SaveIcon size={12} aria-hidden="true" />
+    {saveText[session.saveState]}
   </span>
 </footer>
 
@@ -93,6 +101,6 @@
     background: var(--color-surface-2);
   }
   .warn {
-    color: var(--color-warning);
+    color: var(--color-danger);
   }
 </style>

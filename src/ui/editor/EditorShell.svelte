@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { DocumentStore } from '@core/commands';
   import { orderedPageIds } from '@core/model';
   import { Resizer, Toaster } from '../components';
   import { DocumentState, setDocumentContext } from '../stores/document.svelte';
   import { EditorState, setEditorContext } from '../stores/editor.svelte';
+  import { setSessionContext, type ProjectSession } from '../stores/session.svelte';
   import CanvasArea from './CanvasArea.svelte';
   import Inspector from './Inspector.svelte';
   import PageList from './PageList.svelte';
@@ -11,11 +11,13 @@
   import TopBar from './TopBar.svelte';
   import { handleShortcut } from './shortcuts';
 
-  let { store }: { store: DocumentStore } = $props();
+  let { session }: { session: ProjectSession } = $props();
 
-  // The store is fixed for the lifetime of the editor.
+  // The session is fixed for the lifetime of the editor.
   // svelte-ignore state_referenced_locally
-  const doc = setDocumentContext(new DocumentState(store));
+  setSessionContext(session);
+  // svelte-ignore state_referenced_locally
+  const doc = setDocumentContext(new DocumentState(session.store));
   const editor = setEditorContext(new EditorState());
 
   // Keep the current page valid as pages are added, removed or undone.

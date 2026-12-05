@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
-test('editor shell loads with an in-memory project', async ({ page }) => {
+test('editor shell loads a project', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/Comic Book Panel Manager/);
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
@@ -49,4 +49,13 @@ test('component gallery renders both themes', async ({ page }) => {
   await page.goto('/?gallery');
   await expect(page.getByRole('heading', { name: 'Components · dark' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Components · light' })).toBeVisible();
+});
+
+test('changes are saved and survive a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add page after current' }).click();
+  await expect(page.getByText('9 pages · 2 chapters')).toBeVisible();
+  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await page.reload();
+  await expect(page.getByText('9 pages · 2 chapters')).toBeVisible();
 });
