@@ -1,6 +1,6 @@
 import { moveElements } from '@core/commands';
 import { elementBounds, rectFromPoints, rectsIntersect, unionRects } from '@core/geometry';
-import type { ElementId, Point } from '@core/model';
+import { findElement, flattenElements, type Element, type ElementId, type Point } from '@core/model';
 import { snapMovingBox, snapTargets, type SnapContext } from './snapping';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
@@ -45,7 +45,7 @@ export class SelectTool implements Tool {
 
   down(ctx: ToolContext, p: ToolPointer) {
     if (p.button !== 0 || !ctx.pageId) return;
-    const hit = ctx.renderer.hitTest(p.screen);
+    const hit = ctx.renderer.hitTest(p.screen, ctx.container);
     // Handles and guides are dragged by Konva itself.
     if (hit?.kind === 'transformer' || hit?.kind === 'guide') return;
 
@@ -58,7 +58,12 @@ export class SelectTool implements Tool {
       if (p.shift) ctx.setSelection([...ctx.selection, hit.id]);
       else if (!selected) ctx.setSelection([hit.id]);
       const page = ctx.project.pages[ctx.pageId];
-      const ids = ctx.selection.filter((id) => page?.elements.some((e) => e.id === id && !e.locked));
+      const unlocked = new Set(
+        flattenElements(page?.elements ?? [])
+          .filter((e) => !e.locked)
+          .map((e) => e.id),
+      );
+      const ids = ctx.selection.filter((id) => unlocked.has(id));
       this.gesture = {
         kind: 'move',
         pointerId: p.pointerId,
@@ -109,7 +114,7 @@ export class SelectTool implements Tool {
       else dx = 0;
     }
     const page = ctx.project.pages[ctx.pageId];
-    const moving = page?.elements.filter((e) => g.ids.includes(e.id)) ?? [];
+    const moving = flattenElements(page?.elements ?? []).filter((e) => g.ids.includes(e.id));
     const box = unionRects(moving.map(elementBounds));
     let guides: ReturnType<typeof snapMovingBox>['guides'] = [];
     if (page && box && !p.mod) {
@@ -120,6 +125,7 @@ export class SelectTool implements Tool {
         exclude: new Set(g.ids),
         gridSpacing: ctx.gridSpacing,
         guidesVisible: ctx.guidesVisible,
+        candidates: snapCandidates(ctx, page.elements, g.ids),
       };
       const moved = { ...box, x: box.x + dx, y: box.y + dy };
       const snap = snapMovingBox(moved, snapTargets(snapCtx), snapCtx, ctx.zoom);
@@ -165,12 +171,28 @@ export class SelectTool implements Tool {
 
   /** Unlocked, visible top-level elements touching the rectangle. */
   private inRect(ctx: ToolContext, rect: ReturnType<typeof rectFromPoints>): ElementId[] {
-    const page = ctx.pageId ? ctx.project.pages[ctx.pageId] : undefined;
-    if (!page) return [];
-    return page.elements
+    return containerOf(ctx)
       .filter((e) => e.visible && !e.locked && rectsIntersect(elementBounds(e), rect))
       .map((e) => e.id);
   }
+}
+
+/** The elements clicks can select: the open group's children or the page's top level. */
+function containerOf(ctx: ToolContext): Element[] {
+  const page = ctx.pageId ? ctx.project.pages[ctx.pageId] : undefined;
+  if (!page) return [];
+  const group = ctx.container ? findElement(page.elements, ctx.container)?.element : undefined;
+  return group?.type === 'group' ? group.children : page.elements;
+}
+
+/** Other elements to snap to: top-level ones that don't hold the moving ones, plus siblings in the open group. */
+function snapCandidates(ctx: ToolContext, top: readonly Element[], moving: readonly ElementId[]): Element[] {
+  const set = new Set(moving);
+  const holds = (e: Element): boolean =>
+    e.type === 'group' && flattenElements(e.children).some((c) => set.has(c.id));
+  const out = top.filter((e) => !holds(e));
+  if (ctx.container) out.push(...containerOf(ctx).filter((e) => !set.has(e.id) && !holds(e)));
+  return out;
 }
 
 function mergeIds(a: readonly ElementId[], b: readonly ElementId[]): ElementId[] {

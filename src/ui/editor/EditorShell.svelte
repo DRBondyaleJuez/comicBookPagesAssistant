@@ -57,9 +57,11 @@
       if (pageId !== selectionPage) {
         selectionPage = pageId;
         editor.selectElements([]);
+        editor.isolatedGroupId = null;
         return;
       }
       const ids = new Set(page ? allElementIds(page.elements) : []);
+      if (editor.isolatedGroupId && !ids.has(editor.isolatedGroupId)) editor.isolatedGroupId = null;
       editor.selectElements(editor.selectedElementIds.filter((id) => ids.has(id)));
     });
   });

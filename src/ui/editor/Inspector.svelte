@@ -6,6 +6,7 @@
   import { getEditorContext, type InspectorTab } from '../stores/editor.svelte';
   import { getElementActionsContext } from './elementActions';
   import TransformPanel from './TransformPanel.svelte';
+  import ArrangePanel from './ArrangePanel.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
@@ -44,7 +45,10 @@
     {#if editor.inspectorTab === 'page' && pageId}
       {#key pageId}<PageStoryPanel {pageId} />{/key}
     {:else if editor.inspectorTab === 'design'}
-      {#if selectedElements.length}<TransformPanel elements={selectedElements} />{/if}
+      {#if selectedElements.length}
+        <TransformPanel elements={selectedElements} />
+        <ArrangePanel elements={selectedElements} />
+      {/if}
       <Panel title="Page format">
         <dl class="facts">
           <dt>Trim size</dt>

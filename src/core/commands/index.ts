@@ -1,5 +1,6 @@
 import { chapterCommands } from './handlers/chapter';
 import { elementCommands } from './handlers/element';
+import { groupCommands } from './handlers/group';
 import { pageCommands } from './handlers/page';
 import { guideCommands } from './handlers/guide';
 import { projectCommands } from './handlers/project';
@@ -11,10 +12,12 @@ registerCommands([
   ...pageCommands,
   ...guideCommands,
   ...elementCommands,
+  ...groupCommands,
 ]);
 
 export * from './handlers/chapter';
 export * from './handlers/element';
+export * from './handlers/group';
 export * from './handlers/guide';
 export * from './handlers/page';
 export * from './handlers/project';

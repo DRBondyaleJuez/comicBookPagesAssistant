@@ -24,6 +24,8 @@ export interface ToolContext {
   /** Screen px per mm. */
   readonly zoom: number;
   readonly selection: readonly ElementId[];
+  /** The group being edited: its children are what clicks select. Null for the top level. */
+  readonly container: ElementId | null;
   readonly snap: SnapSettings;
   /** Grid spacing in mm when the grid is shown, otherwise null. */
   readonly gridSpacing: number | null;

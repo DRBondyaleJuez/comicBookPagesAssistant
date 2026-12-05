@@ -118,6 +118,7 @@ export class Renderer {
     strokeScaleEnabled: false,
   });
   private hoverId: ElementId | null = null;
+  private isolatedId: ElementId | null = null;
   private readonly unsubscribe: () => void;
   private readonly interaction = new Konva.Layer();
   private readonly transformer: Konva.Transformer;
@@ -289,8 +290,12 @@ export class Renderer {
     this.transformer.forceUpdate();
   }
 
-  /** What is under a point in stage (screen) coordinates. */
-  hitTest(screen: Point): HitResult {
+  /**
+   * What is under a point in stage (screen) coordinates. Elements are reported
+   * at the level of `container` (a group being edited) or the top level; hits
+   * outside the container count as nothing.
+   */
+  hitTest(screen: Point, container: ElementId | null = null): HitResult {
     const shape = this.stage.getIntersection(screen);
     if (!shape) return null;
     let node: Konva.Node | null = shape;
@@ -298,13 +303,29 @@ export class Renderer {
       if (node === this.transformer) return { kind: 'transformer' };
       if (node.name() === 'guide') return { kind: 'guide' };
       const parent: Konva.Node | null = node.getParent();
-      if (node.name() === 'element' && parent instanceof Konva.Layer) {
-        const entry = this.elementNodes.get(node.id() as ElementId);
+      const atLevel = container ? parent?.id() === container : parent instanceof Konva.Layer;
+      if (node.name() === 'element' && atLevel) {
+        const entry = this.nodeIndex.get(node.id() as ElementId);
         return entry ? { kind: 'element', id: entry.element.id, locked: entry.element.locked } : null;
       }
       node = parent;
     }
     return null;
+  }
+
+  /** Dims everything outside the group being edited; null shows everything normally. */
+  setIsolation(groupId: ElementId | null) {
+    this.isolatedId = groupId;
+    this.applyIsolation();
+    this.stage.batchDraw();
+  }
+
+  private applyIsolation() {
+    const group = this.isolatedId ? this.nodeIndex.get(this.isolatedId)?.node : undefined;
+    for (const { node, element } of this.nodeIndex.values()) {
+      const inside = !group || node === group || node.isAncestorOf(group) || group.isAncestorOf(node);
+      node.opacity(inside ? element.opacity : element.opacity * 0.25);
+    }
   }
 
   /** Moves the given elements' nodes by (dx, dy) mm without touching the document. */
@@ -576,6 +597,7 @@ export class Renderer {
     }
     this.nodeIndex = new Map();
     for (const entry of this.elementNodes.values()) this.indexNode(entry.element, entry.node);
+    this.applyIsolation();
     this.drawHover();
   }
 

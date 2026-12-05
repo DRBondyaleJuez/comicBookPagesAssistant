@@ -1,6 +1,10 @@
 import { getContext, setContext } from 'svelte';
 import {
   addElements,
+  alignElements,
+  createGroup,
+  dissolveGroup,
+  distributeElements,
   duplicateElements,
   moveElements,
   removeElements,
@@ -8,7 +12,7 @@ import {
   setElementLayer,
   updateElement,
 } from '@core/commands';
-import { translateElement } from '@core/geometry';
+import { translateElement, type AlignEdge, type DistributeAxis, type DistributeMode } from '@core/geometry';
 import {
   cloneElementsWithNewIds,
   flattenElements,
@@ -16,6 +20,7 @@ import {
   type ElementId,
   type Page,
   type ZLayer,
+  findElement,
 } from '@core/model';
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
@@ -65,10 +70,74 @@ export class ElementActions {
     return !!this.editor.clipboard && !!this.page;
   }
 
-  selectAll() {
+  /** The elements selectable on the canvas: the open group's children, or the top level. */
+  get container(): Element[] {
     const page = this.page;
-    if (page)
-      this.editor.selectElements(page.elements.filter((e) => e.visible && !e.locked).map((e) => e.id));
+    if (!page) return [];
+    const id = this.editor.isolatedGroupId;
+    const group = id ? findElement(page.elements, id)?.element : undefined;
+    return group?.type === 'group' ? group.children : page.elements;
+  }
+
+  selectAll() {
+    this.editor.selectElements(this.container.filter((e) => e.visible && !e.locked).map((e) => e.id));
+  }
+
+  get canUngroup() {
+    return this.selectedElements.some((e) => e.type === 'group');
+  }
+
+  group() {
+    const page = this.page;
+    const ids = this.selected;
+    if (!page || !ids.length) return;
+    const result = this.doc.run(createGroup, { pageId: page.id, ids });
+    if (result) this.editor.selectElements([result.id]);
+  }
+
+  ungroup() {
+    const page = this.page;
+    const ids = this.selectedElements.filter((e) => e.type === 'group').map((e) => e.id);
+    if (!page || !ids.length) return;
+    const result = this.doc.run(dissolveGroup, { pageId: page.id, ids });
+    if (result) this.editor.selectElements(result.ids);
+  }
+
+  /** Opens a group for editing its children on the canvas. */
+  enterGroup(id: ElementId) {
+    this.editor.isolatedGroupId = id;
+    this.editor.selectElements([]);
+  }
+
+  /** Leaves the open group (to its parent group, if any) and selects it. */
+  exitGroup() {
+    const page = this.page;
+    const id = this.editor.isolatedGroupId;
+    if (!page || !id) return;
+    this.editor.isolatedGroupId = findElement(page.elements, id)?.group?.id ?? null;
+    this.editor.selectElements([id]);
+  }
+
+  align(edge: AlignEdge) {
+    const page = this.page;
+    const ids = this.editable;
+    if (!page || !ids.length) return;
+    const to = this.editor.alignTo;
+    if (to === 'key') {
+      const keyId = this.selected.find((id) => id === this.editor.selectedElementIds[0]);
+      const rest = ids.filter((id) => id !== keyId);
+      if (keyId && rest.length) this.doc.run(alignElements, { pageId: page.id, ids: rest, edge, to, keyId });
+      return;
+    }
+    this.doc.run(alignElements, { pageId: page.id, ids, edge, to });
+  }
+
+  distribute(axis: DistributeAxis, mode: DistributeMode) {
+    const page = this.page;
+    const ids = this.editable;
+    if (!page || ids.length < 2) return;
+    const to = this.editor.alignTo === 'key' ? 'selection' : this.editor.alignTo;
+    this.doc.run(distributeElements, { pageId: page.id, ids, axis, mode, to });
   }
 
   clear() {

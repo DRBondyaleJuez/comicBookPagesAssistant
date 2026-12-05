@@ -27,6 +27,12 @@ function elementShortcut(e: KeyboardEvent, editor: EditorState, actions: Element
       actions.reorder(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward');
       return actions.hasSelection;
     }
+    if (key === 'g') {
+      if (e.shiftKey ? !actions.canUngroup : !actions.hasSelection) return false;
+      if (e.shiftKey) actions.ungroup();
+      else actions.group();
+      return true;
+    }
     if (e.shiftKey) {
       if (key === 'l' && actions.hasSelection) actions.toggleLock();
       else if (key === 'h' && actions.hasSelection) actions.hide();
@@ -53,6 +59,10 @@ function elementShortcut(e: KeyboardEvent, editor: EditorState, actions: Element
         return true;
     }
     return false;
+  }
+  if (e.key === 'Escape' && !actions.hasSelection && editor.isolatedGroupId) {
+    actions.exitGroup();
+    return true;
   }
   if (!actions.hasSelection) return false;
   const step = e.shiftKey ? 10 : 1;

@@ -50,6 +50,8 @@ export interface ElementClipboard {
 
 export type EditorView = 'canvas' | 'storyboard';
 
+export type AlignTarget = 'selection' | 'page' | 'live' | 'key';
+
 export type SorterView = 'list' | 'grid';
 
 function loadLayout(): PersistedLayout {
@@ -117,6 +119,10 @@ export class EditorState {
   hoveredElementId = $state<ElementId | null>(null);
   /** Groups expanded in the layers panel. */
   expandedGroups = $state<ElementId[]>([]);
+  /** The group being edited (double-click to enter, Esc to leave); its children are selectable on canvas. */
+  isolatedGroupId = $state<ElementId | null>(null);
+  /** What the align buttons line elements up with. */
+  alignTo = $state<AlignTarget>('selection');
 
   leftWidth = $state(240);
   rightWidth = $state(288);

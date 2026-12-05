@@ -10,6 +10,7 @@ import {
   bleedRect,
   liveArea,
   pageRect,
+  type Element,
   type ElementId,
   type Page,
   type Project,
@@ -49,6 +50,8 @@ export interface SnapContext {
   gridSpacing: number | null;
   /** Whether guides are shown (hidden guides do not snap). */
   guidesVisible: boolean;
+  /** Elements to snap to instead of the page's top level (inside an open group). */
+  candidates?: readonly Element[];
 }
 
 /** Every line a box can snap to on this page, apart from the grid (which depends on the box). */
@@ -76,7 +79,7 @@ export function snapTargets(ctx: SnapContext): SnapTarget[] {
     }
   }
   if (settings.elements) {
-    for (const e of page.elements) {
+    for (const e of ctx.candidates ?? page.elements) {
       if (ctx.exclude.has(e.id) || !e.visible) continue;
       out.push(...rectTargets(elementBounds(e), 'element', true));
     }

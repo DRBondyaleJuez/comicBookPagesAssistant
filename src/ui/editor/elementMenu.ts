@@ -4,9 +4,11 @@ import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
 import Copy from '@lucide/svelte/icons/copy';
 import CopyPlus from '@lucide/svelte/icons/copy-plus';
 import EyeOff from '@lucide/svelte/icons/eye-off';
+import Group from '@lucide/svelte/icons/group';
 import Lock from '@lucide/svelte/icons/lock';
 import Scissors from '@lucide/svelte/icons/scissors';
 import Trash2 from '@lucide/svelte/icons/trash-2';
+import Ungroup from '@lucide/svelte/icons/ungroup';
 import type { MenuItem } from '../components';
 import type { ElementActions } from './elementActions';
 
@@ -44,6 +46,14 @@ export function elementMenuItems(actions: ElementActions): MenuItem[] {
       run: () => actions.paste(),
     },
     { label: 'Duplicate', icon: CopyPlus, shortcut: `${mod}D`, run: () => actions.duplicate() },
+    { kind: 'separator' },
+    { label: 'Group', icon: Group, shortcut: `${mod}G`, run: () => actions.group() },
+    ...(actions.canUngroup
+      ? [{ label: 'Ungroup', icon: Ungroup, shortcut: `${mod}Shift+G`, run: () => actions.ungroup() }]
+      : []),
+    ...(elements.length === 1 && elements[0]!.type === 'group'
+      ? [{ label: 'Edit group', run: () => actions.enterGroup(elements[0]!.id) }]
+      : []),
     { kind: 'separator' },
     {
       label: 'Bring to front',

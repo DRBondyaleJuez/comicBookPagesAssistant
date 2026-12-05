@@ -18,8 +18,8 @@
   } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
   import { addGuide, moveGuide, removeGuide, transformElements } from '@core/commands';
-  import { bleedRect, formatLength, type ElementId, type Point } from '@core/model';
-  import { ContextMenu, type MenuItem } from '../components';
+  import { bleedRect, findElement, formatLength, type ElementId, type Point } from '@core/model';
+  import { Button, ContextMenu, Kbd, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
   import { theme } from '../theme/theme.svelte';
@@ -126,6 +126,9 @@
     get selection() {
       return editor.selectedElementIds;
     },
+    get container() {
+      return editor.isolatedGroupId;
+    },
     get snap() {
       return editor.snap;
     },
@@ -201,6 +204,30 @@
   $effect(() => {
     renderer?.setHover(editor.hoveredElementId);
   });
+
+  $effect(() => {
+    renderer?.setIsolation(editor.isolatedGroupId);
+  });
+
+  const isolatedLabel = $derived.by(() => {
+    const id = editor.isolatedGroupId;
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    const group = id && page ? findElement(page.elements, id)?.element : undefined;
+    return group ? group.name.trim() || 'Group' : null;
+  });
+
+  /** Double-click a group to edit inside it; double-click empty space to step back out. */
+  function ondblclick(e: MouseEvent) {
+    if (!renderer || handMode) return;
+    const hit = renderer.hitTest(local(e), editor.isolatedGroupId);
+    if (hit?.kind === 'element') {
+      const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+      const element = page ? findElement(page.elements, hit.id)?.element : undefined;
+      if (element?.type === 'group' && !hit.locked) actions.enterGroup(hit.id);
+    } else if (!hit && editor.isolatedGroupId) {
+      actions.exitGroup();
+    }
+  }
 
   // Fitting frames the page with its bleed; refit when the page size changes.
   $effect(() => {
@@ -302,7 +329,7 @@
     }
     // Hover feedback for the select tool.
     if (!handMode && renderer && e.pointerType === 'mouse') {
-      const hit = renderer.hitTest(p);
+      const hit = renderer.hitTest(p, editor.isolatedGroupId);
       hoverCursor = hit?.kind === 'element' && !hit.locked ? 'move' : null;
     }
   }
@@ -319,7 +346,7 @@
     e.preventDefault();
     if (!renderer || handMode) return;
     tools.cancel();
-    const hit = renderer.hitTest(local(e));
+    const hit = renderer.hitTest(local(e), editor.isolatedGroupId);
     if (hit?.kind === 'element' && !editor.selectedElementIds.includes(hit.id))
       editor.selectElements([hit.id]);
     else if (!hit || hit.kind !== 'element') {
@@ -441,6 +468,7 @@
     tabindex="0"
     {onpointerdown}
     {oncontextmenu}
+    {ondblclick}
     {onpointermove}
     onpointerup={endPointer}
     onpointercancel={endPointer}
@@ -449,6 +477,12 @@
       screenCursor = null;
     }}
   ></div>
+  {#if isolatedLabel}
+    <div class="isolation" role="status">
+      <span>Editing <strong>{isolatedLabel}</strong></span>
+      <Button size="sm" variant="ghost" onclick={() => actions.exitGroup()}>Done <Kbd>Esc</Kbd></Button>
+    </div>
+  {/if}
 </div>
 
 <ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label="Canvas actions" />
@@ -488,6 +522,26 @@
   }
   .stage.panning {
     cursor: grabbing;
+  }
+  .isolation {
+    position: absolute;
+    top: calc(20px + var(--space-4));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .isolation strong {
+    color: var(--color-text);
+    font-weight: var(--weight-semibold);
   }
   .stage:focus {
     outline: none;
