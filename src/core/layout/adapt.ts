@@ -1,6 +1,7 @@
 import {
   liveArea,
   type Element,
+  type Guides,
   type LayoutGraph,
   type LayoutNode,
   type Page,
@@ -245,6 +246,13 @@ export function adaptPage(page: Page, from: ProjectSettings, to: ProjectSettings
   const t = elementTransform(from, to, mode);
   if (!t) return;
   for (const e of page.elements) transformElement(e, t);
-  page.guides.vertical = page.guides.vertical.map((x) => t.center({ x, y: 0 }).x);
-  page.guides.horizontal = page.guides.horizontal.map((y) => t.center({ x: 0, y }).y);
+  adaptGuides(page.guides, from, to, mode);
+}
+
+/** Moves guides (in place) the way `mode` moves free elements. */
+export function adaptGuides(guides: Guides, from: ProjectSettings, to: ProjectSettings, mode: AdaptMode) {
+  const t = elementTransform(from, to, mode);
+  if (!t) return;
+  guides.vertical = guides.vertical.map((x) => t.center({ x, y: 0 }).x);
+  guides.horizontal = guides.horizontal.map((y) => t.center({ x: 0, y }).y);
 }

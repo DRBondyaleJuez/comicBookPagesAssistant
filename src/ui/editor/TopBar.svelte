@@ -1,5 +1,9 @@
 <script lang="ts">
   import Download from '@lucide/svelte/icons/download';
+  import Eye from '@lucide/svelte/icons/eye';
+  import Maximize from '@lucide/svelte/icons/maximize';
+  import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import Minus from '@lucide/svelte/icons/minus';
   import Moon from '@lucide/svelte/icons/moon';
@@ -8,8 +12,8 @@
   import Settings from '@lucide/svelte/icons/settings';
   import Sun from '@lucide/svelte/icons/sun';
   import Undo2 from '@lucide/svelte/icons/undo-2';
-  import { renameProject } from '@core/commands';
-  import { Button, IconButton, toasts, tooltip } from '../components';
+  import { clearGuides, renameProject } from '@core/commands';
+  import { Button, ContextMenu, IconButton, toasts, tooltip, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { router } from '../router.svelte';
@@ -40,6 +44,106 @@
     }
     nameDraft = null;
   }
+
+  let viewMenu = $state({ open: false, x: 0, y: 0 });
+
+  function overlayItem(
+    label: string,
+    key: 'trim' | 'bleed' | 'liveArea' | 'safeArea' | 'grid' | 'centerLines' | 'guides',
+  ): MenuItem {
+    return {
+      label,
+      checked: editor.overlays[key],
+      run: () => {
+        editor.overlays[key] = !editor.overlays[key];
+        editor.persistLayout();
+      },
+    };
+  }
+
+  const viewItems = $derived.by((): MenuItem[] => {
+    const pageId = editor.currentPageId;
+    const page = pageId ? doc.project.pages[pageId] : undefined;
+    const pageGuides = page ? page.guides.vertical.length + page.guides.horizontal.length : 0;
+    const projectGuides = doc.project.guides.vertical.length + doc.project.guides.horizontal.length;
+    return [
+      { kind: 'label', label: 'Zoom' },
+      {
+        label: 'Fit page',
+        icon: Maximize,
+        shortcut: 'Shift+1',
+        checked: editor.zoomMode === 'fit',
+        run: () => editor.fit(),
+      },
+      {
+        label: 'Fit width',
+        icon: MoveHorizontal,
+        shortcut: 'Shift+2',
+        checked: editor.zoomMode === 'fitWidth',
+        run: () => editor.fitToWidth(),
+      },
+      { label: '100% (actual size)', shortcut: 'Shift+0', run: () => editor.zoomToPercent(1) },
+      { label: '200%', run: () => editor.zoomToPercent(2) },
+      { kind: 'separator' },
+      { kind: 'label', label: 'Show' },
+      {
+        label: 'Rulers',
+        checked: editor.rulers,
+        run: () => {
+          editor.rulers = !editor.rulers;
+          editor.persistLayout();
+        },
+      },
+      overlayItem('Trim line', 'trim'),
+      overlayItem('Bleed area', 'bleed'),
+      overlayItem('Live area (padding)', 'liveArea'),
+      overlayItem('Safe area', 'safeArea'),
+      overlayItem('Grid', 'grid'),
+      overlayItem('Center lines', 'centerLines'),
+      overlayItem('Guides', 'guides'),
+      { kind: 'separator' },
+      { kind: 'label', label: 'Grid spacing' },
+      ...[5, 10, 20].map((mm): MenuItem => ({
+        label: `${mm} mm`,
+        checked: editor.overlays.gridSpacing === mm,
+        run: () => {
+          editor.overlays.gridSpacing = mm;
+          editor.overlays.grid = true;
+          editor.persistLayout();
+        },
+      })),
+      { kind: 'separator' },
+      { kind: 'label', label: 'New guides go on' },
+      {
+        label: 'This page only',
+        checked: editor.guideScope === 'page',
+        run: () => {
+          editor.guideScope = 'page';
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Every page',
+        checked: editor.guideScope === 'project',
+        run: () => {
+          editor.guideScope = 'project';
+          editor.persistLayout();
+        },
+      },
+      {
+        label: `Clear page guides (${pageGuides})`,
+        icon: Trash2,
+        disabled: !pageGuides,
+        run: () => pageId && doc.run(clearGuides, { scope: 'page', pageId }),
+      },
+      {
+        label: `Clear guides on every page (${projectGuides})`,
+        icon: Trash2,
+        disabled: !projectGuides,
+        run: () => doc.run(clearGuides, { scope: 'project' }),
+      },
+    ];
+  });
 
   function comingSoon(what: string, phase: string) {
     toasts.show(`${what} arrives in ${phase} of the roadmap.`);
@@ -120,6 +224,16 @@
 
   <div class="right">
     <IconButton
+      icon={Eye}
+      label="View options"
+      active={viewMenu.open}
+      disabled={editor.view === 'storyboard'}
+      onclick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        viewMenu = { open: true, x: r.left, y: r.bottom + 6 };
+      }}
+    />
+    <IconButton
       icon={LayoutDashboard}
       label={editor.view === 'storyboard' ? 'Back to canvas' : 'Storyboard'}
       active={editor.view === 'storyboard'}
@@ -163,6 +277,7 @@
 </header>
 
 <ProjectSettingsDialog bind:open={settingsOpen} />
+<ContextMenu bind:open={viewMenu.open} x={viewMenu.x} y={viewMenu.y} items={viewItems} label="View options" />
 
 <style>
   .topbar {

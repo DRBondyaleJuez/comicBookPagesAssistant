@@ -17,6 +17,11 @@ export const MIGRATIONS: Migration[] = [
     description: 'Pre-release documents had no schemaVersion field.',
     migrate: (doc) => ({ ...doc, schemaVersion: 1 }),
   },
+  {
+    from: 1,
+    description: 'Projects gained project-wide guides.',
+    migrate: (doc) => ({ ...doc, guides: { vertical: [], horizontal: [] }, schemaVersion: 2 }),
+  },
 ];
 
 export class MigrationError extends Error {}

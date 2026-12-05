@@ -127,6 +127,7 @@ export function createProject({
     assets: {},
     fonts: [],
     templates: [],
+    guides: { vertical: [], horizontal: [] },
   };
   for (let c = 0; c < Math.max(1, chapters); c++) {
     const chapter = createChapter(`Chapter ${c + 1}`, c);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adaptPage, geometryChanged } from '../../layout';
+import { adaptGuides, adaptPage, geometryChanged } from '../../layout';
 import { ProjectSettingsSchema, liveArea } from '../../model';
 import { CommandError, defineCommand } from '../types';
 
@@ -45,6 +45,7 @@ export const updateSettings = defineCommand({
     const previous = ProjectSettingsSchema.parse({ ...draft.settings });
     if (geometryChanged(previous, next)) {
       for (const page of Object.values(draft.pages)) adaptPage(page, previous, next, adapt);
+      adaptGuides(draft.guides, previous, next, adapt);
     } else if (previous.defaultGutter !== next.defaultGutter) {
       for (const page of Object.values(draft.pages)) {
         if (page.layout.gutter === previous.defaultGutter) page.layout.gutter = next.defaultGutter;

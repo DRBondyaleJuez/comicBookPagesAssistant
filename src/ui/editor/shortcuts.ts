@@ -38,6 +38,13 @@ export function handleShortcut(e: KeyboardEvent, doc: DocumentState, editor: Edi
   }
   if (mod || e.altKey || isTyping(e.target)) return false;
 
+  if (e.shiftKey && (e.code === 'Digit0' || e.code === 'Digit1' || e.code === 'Digit2')) {
+    if (e.code === 'Digit0') editor.zoomToPercent(1);
+    else if (e.code === 'Digit1') editor.fit();
+    else editor.fitToWidth();
+    return true;
+  }
+
   const tool = TOOLS.find((t) => t.key.toLowerCase() === key && !t.comingIn);
   if (tool) {
     editor.tool = tool.id;

@@ -1,97 +1,218 @@
 <script lang="ts">
-  import { bleedRect, liveArea } from '@core/model';
-  import { tick } from 'svelte';
+  import { untrack } from 'svelte';
+  import { Renderer, type CanvasColors, type GuideAxis, type GuideChange } from '@canvas/renderer';
+  import { screenToWorld } from '@canvas/viewport';
+  import { addGuide, moveGuide, removeGuide } from '@core/commands';
+  import { bleedRect, type Point } from '@core/model';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import { theme } from '../theme/theme.svelte';
+  import Ruler from './Ruler.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
 
-  /** Space around the page, in screen px. */
-  const MARGIN = 48;
-
-  let viewport: HTMLDivElement | undefined = $state();
-  let svg: SVGSVGElement | undefined = $state();
-  let size = $state({ w: 0, h: 0 });
-  let panning = $state<{ x: number; y: number; left: number; top: number } | null>(null);
+  let stageEl: HTMLDivElement | undefined = $state();
+  let renderer = $state.raw<Renderer | null>(null);
+  let size = $state({ width: 0, height: 0 });
   let spaceHeld = $state(false);
+  let panning = $state<{ id: number; x: number; y: number } | null>(null);
+  let screenCursor = $state<Point | null>(null);
 
   const settings = $derived(doc.project.settings);
-  const page = $derived(editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined);
-  const bleed = $derived(bleedRect(settings));
-  const live = $derived(liveArea(settings));
-  const pageW = $derived(bleed.width * editor.zoom);
-  const pageH = $derived(bleed.height * editor.zoom);
-  const contentW = $derived(Math.max(size.w, pageW + MARGIN * 2));
-  const contentH = $derived(Math.max(size.h, pageH + MARGIN * 2));
-  const background = $derived(page?.background.type === 'color' ? page.background.color : '#ffffff');
-  const panelBorder = $derived(page?.layout.panels[0]?.border);
   const handMode = $derived(editor.tool === 'hand' || spaceHeld);
 
-  // Keep the fit zoom up to date with the viewport and page size.
-  $effect(() => {
-    if (size.w === 0 || size.h === 0) return;
-    const fit = Math.min((size.w - MARGIN * 2) / bleed.width, (size.h - MARGIN * 2) / bleed.height);
-    editor.fitZoom = Math.max(0.05, fit);
-    if (editor.zoomMode === 'fit') editor.zoom = editor.fitZoom;
-  });
+  function readColors(el: HTMLElement): CanvasColors {
+    const css = getComputedStyle(el);
+    const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+    return {
+      bleedTint: v('--color-guide-bleed', 'rgba(255,92,108,0.5)'),
+      trim: v('--color-guide-bleed', 'rgba(255,92,108,0.8)'),
+      live: v('--color-guide-live', 'rgba(122,184,255,0.8)'),
+      safe: v('--color-guide-safe', 'rgba(95,211,154,0.75)'),
+      grid: v('--color-guide-grid', 'rgba(168,162,180,0.22)'),
+      center: v('--color-guide-center', 'rgba(242,193,78,0.7)'),
+      guide: v('--color-guide', '#19d3ff'),
+      projectGuide: v('--color-guide-project', '#d066ff'),
+      shadow: 'rgba(0,0,0,0.5)',
+    };
+  }
 
+  function onGuideChange(change: GuideChange) {
+    const pageId = editor.currentPageId ?? undefined;
+    const target = { scope: change.scope, pageId, axis: change.axis, index: change.index };
+    if (change.position === null) doc.run(removeGuide, target);
+    else doc.run(moveGuide, { ...target, position: change.position });
+  }
+
+  // Create the renderer once the stage element exists.
   $effect(() => {
-    if (!viewport) return;
+    const el = stageEl;
+    if (!el) return;
+    const r = new Renderer(el, doc.store, { onGuideChange });
+    renderer = r;
     const ro = new ResizeObserver(([entry]) => {
-      if (entry) size = { w: entry.contentRect.width, h: entry.contentRect.height };
+      if (!entry) return;
+      size = { width: entry.contentRect.width, height: entry.contentRect.height };
+      r.setSize(size.width, size.height);
+      editor.viewportSize = { width: size.width, height: size.height };
+      editor.applyFit();
     });
-    ro.observe(viewport);
-    return () => ro.disconnect();
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      r.destroy();
+      renderer = null;
+    };
   });
 
-  function toPageMm(e: PointerEvent | WheelEvent) {
-    const ctm = svg?.getScreenCTM();
-    if (!svg || !ctm) return null;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-    return { x: p.x, y: p.y };
+  $effect(() => {
+    renderer?.setPage(editor.currentPageId);
+  });
+
+  $effect(() => {
+    renderer?.setView(editor.viewTransform);
+  });
+
+  $effect(() => {
+    renderer?.setOverlays($state.snapshot(editor.overlays));
+  });
+
+  $effect(() => {
+    void theme.current;
+    if (renderer && stageEl) renderer.setColors(readColors(stageEl));
+  });
+
+  $effect(() => {
+    renderer?.setInteractive(!handMode);
+  });
+
+  // Fitting frames the page with its bleed; refit when the page size changes.
+  $effect(() => {
+    editor.contentRect = bleedRect(settings);
+    untrack(() => editor.applyFit());
+  });
+
+  // ---------- pointer: pan, pinch, cursor ----------
+
+  // Plain bookkeeping for active touches; nothing renders from it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const touches = new Map<number, Point>();
+  let pinch: { distance: number; zoom: number } | null = null;
+
+  function local(e: { clientX: number; clientY: number }): Point {
+    const r = stageEl!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
-  async function onwheel(e: WheelEvent) {
-    if (!(e.ctrlKey || e.metaKey) || !viewport) return;
-    e.preventDefault();
-    const rect = viewport.getBoundingClientRect();
-    const before = editor.zoom;
-    const ox = e.clientX - rect.left + viewport.scrollLeft;
-    const oy = e.clientY - rect.top + viewport.scrollTop;
-    editor.zoomBy(Math.exp(-e.deltaY * 0.0025));
-    await tick();
-    const ratio = editor.zoom / before;
-    viewport.scrollLeft = ox * ratio - (e.clientX - rect.left);
-    viewport.scrollTop = oy * ratio - (e.clientY - rect.top);
-  }
+  $effect(() => {
+    const el = stageEl;
+    if (!el) return;
+    const onwheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        // Trackpad pinch arrives as Ctrl+wheel with small deltas.
+        editor.zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025)), local(e));
+      } else {
+        const unit = e.deltaMode === 1 ? 16 : 1;
+        const dx = e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
+        const dy = e.shiftKey && e.deltaX === 0 ? 0 : e.deltaY;
+        editor.panBy(-dx * unit, -dy * unit);
+      }
+    };
+    el.addEventListener('wheel', onwheel, { passive: false });
+    return () => el.removeEventListener('wheel', onwheel);
+  });
 
   function onpointerdown(e: PointerEvent) {
-    if (!viewport || !(handMode || e.button === 1)) return;
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, local(e));
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        pinch = { distance: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom: editor.zoom };
+        panning = null;
+        return;
+      }
+    }
+    if (!(handMode || e.button === 1 || e.pointerType === 'touch')) return;
     e.preventDefault();
-    viewport.setPointerCapture(e.pointerId);
-    panning = { x: e.clientX, y: e.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+    stageEl?.setPointerCapture(e.pointerId);
+    panning = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
 
   function onpointermove(e: PointerEvent) {
-    editor.cursor = toPageMm(e);
-    if (panning && viewport) {
-      viewport.scrollLeft = panning.left - (e.clientX - panning.x);
-      viewport.scrollTop = panning.top - (e.clientY - panning.y);
+    const p = local(e);
+    screenCursor = p;
+    editor.cursor = screenToWorld(editor.viewTransform, p);
+    if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+      const prev = touches.get(e.pointerId)!;
+      touches.set(e.pointerId, p);
+      if (pinch && touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        const distance = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+        const mid = { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
+        editor.panBy((p.x - prev.x) / 2, (p.y - prev.y) / 2);
+        editor.zoomTo((pinch.zoom * distance) / pinch.distance, mid);
+        return;
+      }
+    }
+    if (panning?.id === e.pointerId) {
+      editor.panBy(e.clientX - panning.x, e.clientY - panning.y);
+      panning = { ...panning, x: e.clientX, y: e.clientY };
     }
   }
 
-  function endPan() {
-    panning = null;
+  function endPointer(e: PointerEvent) {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+    if (panning?.id === e.pointerId) panning = null;
   }
 
   function onkey(e: KeyboardEvent, down: boolean) {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')) return;
     if (e.code === 'Space') {
       spaceHeld = down;
       if (down) e.preventDefault();
     }
+  }
+
+  // ---------- guides from rulers ----------
+
+  function startGuide(axis: GuideAxis, e: PointerEvent) {
+    if (!editor.currentPageId || !stageEl) return;
+    e.preventDefault();
+    const ruler = e.currentTarget as HTMLElement;
+    ruler.setPointerCapture(e.pointerId);
+    const positionOf = (ev: PointerEvent) => {
+      const w = screenToWorld(editor.viewTransform, local(ev));
+      return Math.round((axis === 'vertical' ? w.x : w.y) * 10) / 10;
+    };
+    const inside = (ev: PointerEvent) => {
+      const p = local(ev);
+      return axis === 'vertical' ? p.x >= 0 : p.y >= 0;
+    };
+    const move = (ev: PointerEvent) => {
+      renderer?.setPreviewGuide(inside(ev) ? { axis, position: positionOf(ev) } : null);
+      onpointermove(ev);
+    };
+    const up = (ev: PointerEvent) => {
+      ruler.removeEventListener('pointermove', move);
+      ruler.removeEventListener('pointerup', up);
+      ruler.removeEventListener('pointercancel', up);
+      renderer?.setPreviewGuide(null);
+      if (ev.type === 'pointerup' && inside(ev) && editor.currentPageId) {
+        doc.run(addGuide, {
+          scope: editor.guideScope,
+          pageId: editor.currentPageId,
+          axis,
+          position: positionOf(ev),
+        });
+      }
+    };
+    ruler.addEventListener('pointermove', move);
+    ruler.addEventListener('pointerup', up);
+    ruler.addEventListener('pointercancel', up);
   }
 </script>
 
@@ -101,126 +222,86 @@
   onblur={() => (spaceHeld = false)}
 />
 
-<div
-  bind:this={viewport}
-  class="viewport"
-  class:hand={handMode}
-  class:panning={panning !== null}
-  role="application"
-  aria-label="Page canvas"
-  {onwheel}
-  {onpointerdown}
-  {onpointermove}
-  onpointerup={endPan}
-  onpointercancel={endPan}
-  onpointerleave={() => (editor.cursor = null)}
->
-  <div class="content" style:width="{contentW}px" style:height="{contentH}px">
-    {#if page}
-      <svg
-        bind:this={svg}
-        class="page"
-        width={pageW}
-        height={pageH}
-        viewBox="{bleed.x} {bleed.y} {bleed.width} {bleed.height}"
-        style:left="{(contentW - pageW) / 2}px"
-        style:top="{(contentH - pageH) / 2}px"
-        role="img"
-        aria-label="Page preview"
-      >
-        <defs>
-          <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
-            <path
-              d="M 10 0 L 0 0 0 10"
-              fill="none"
-              stroke="var(--color-guide-live)"
-              stroke-width="0.12"
-              opacity="0.6"
-            />
-          </pattern>
-        </defs>
-
-        <rect x={bleed.x} y={bleed.y} width={bleed.width} height={bleed.height} fill={background} />
-
-        {#if editor.overlays.grid}
-          <rect x="0" y="0" width={settings.width} height={settings.height} fill="url(#grid)" />
-        {/if}
-
-        {#if panelBorder}
-          <rect
-            x={live.x}
-            y={live.y}
-            width={live.width}
-            height={live.height}
-            fill="none"
-            stroke={panelBorder.color}
-            stroke-width={panelBorder.width}
-          />
-        {/if}
-
-        {#if editor.overlays.bleed && settings.bleed > 0}
-          <path
-            fill="var(--color-guide-bleed)"
-            fill-rule="evenodd"
-            opacity="0.35"
-            d="M{bleed.x} {bleed.y}h{bleed.width}v{bleed.height}h{-bleed.width}Z M0 0v{settings.height}h{settings.width}v{-settings.height}Z"
-          />
-        {/if}
-        <rect
-          x="0"
-          y="0"
-          width={settings.width}
-          height={settings.height}
-          fill="none"
-          stroke="var(--color-guide-bleed)"
-          stroke-width={1 / editor.zoom}
-        />
-
-        {#if editor.overlays.liveArea}
-          <rect
-            x={live.x}
-            y={live.y}
-            width={live.width}
-            height={live.height}
-            fill="none"
-            stroke="var(--color-guide-live)"
-            stroke-width={1 / editor.zoom}
-            stroke-dasharray="{4 / editor.zoom} {3 / editor.zoom}"
-          />
-        {/if}
-      </svg>
-    {/if}
-  </div>
+<div class="canvas-area" class:no-rulers={!editor.rulers}>
+  {#if editor.rulers}
+    <div class="corner" aria-hidden="true"></div>
+    <div class="top">
+      <Ruler
+        orientation="horizontal"
+        length={size.width}
+        origin={editor.panX}
+        zoom={editor.zoom}
+        unit={settings.unit}
+        dpi={settings.dpi}
+        marker={screenCursor?.x ?? null}
+        onpointerdown={(e) => startGuide('horizontal', e)}
+      />
+    </div>
+    <div class="left">
+      <Ruler
+        orientation="vertical"
+        length={size.height}
+        origin={editor.panY}
+        zoom={editor.zoom}
+        unit={settings.unit}
+        dpi={settings.dpi}
+        marker={screenCursor?.y ?? null}
+        onpointerdown={(e) => startGuide('vertical', e)}
+      />
+    </div>
+  {/if}
+  <div
+    bind:this={stageEl}
+    class="stage"
+    class:hand={handMode}
+    class:panning={panning !== null}
+    role="img"
+    aria-label="Page preview"
+    {onpointerdown}
+    {onpointermove}
+    onpointerup={endPointer}
+    onpointercancel={endPointer}
+    onpointerleave={() => {
+      editor.cursor = null;
+      screenCursor = null;
+    }}
+  ></div>
 </div>
 
 <style>
-  .viewport {
+  .canvas-area {
     position: relative;
     flex: 1;
     min-width: 0;
-    overflow: auto;
-    background:
-      radial-gradient(
-        circle at 50% 40%,
-        color-mix(in srgb, var(--color-bg) 70%, transparent),
-        transparent 70%
-      ),
-      var(--color-backdrop);
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-rows: 20px minmax(0, 1fr);
+    background: var(--color-backdrop);
   }
-  .viewport:focus-visible {
-    outline-offset: -2px;
+  .canvas-area.no-rulers {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
-  .hand {
+  .corner {
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .top,
+  .left {
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .stage.hand {
     cursor: grab;
   }
-  .panning {
+  .stage.panning {
     cursor: grabbing;
-  }
-  .content {
-    position: relative;
-  }
-  .page {
-    position: absolute;
-    box-shadow: var(--shadow-page);
   }
 </style>

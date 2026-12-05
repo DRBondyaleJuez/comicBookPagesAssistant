@@ -51,6 +51,11 @@
   --color-ink: #17161c;
   --color-guide-bleed: rgb(255 92 108 / 0.55);
   --color-guide-live: rgb(122 184 255 / 0.8);
+  --color-guide-safe: rgb(95 211 154 / 0.75);
+  --color-guide-grid: rgb(168 162 180 / 0.22);
+  --color-guide-center: rgb(242 193 78 / 0.7);
+  --color-guide: #19d3ff;
+  --color-guide-project: #d066ff;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 4px 14px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
@@ -99,6 +104,11 @@
 
   --color-guide-bleed: rgb(212 42 60 / 0.5);
   --color-guide-live: rgb(42 111 212 / 0.7);
+  --color-guide-safe: rgb(31 154 94 / 0.7);
+  --color-guide-grid: rgb(93 87 102 / 0.18);
+  --color-guide-center: rgb(184 134 11 / 0.7);
+  --color-guide: #0095c8;
+  --color-guide-project: #9b30d9;
 
   --shadow-sm: 0 1px 2px rgb(60 40 20 / 0.12);
   --shadow-md: 0 4px 14px rgb(60 40 20 / 0.12), 0 1px 3px rgb(60 40 20 / 0.1);

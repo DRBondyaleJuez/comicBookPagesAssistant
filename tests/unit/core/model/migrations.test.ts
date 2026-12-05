@@ -9,6 +9,12 @@ describe('migrations', () => {
     expect(loaded.name).toBe('Legacy');
   });
 
+  it('adds project guides when upgrading from schema 1', () => {
+    const { guides: _drop, ...v1 } = { ...createProject({ name: 'V1' }), schemaVersion: 1 };
+    const loaded = loadProject(JSON.parse(JSON.stringify(v1)));
+    expect(loaded.guides).toEqual({ vertical: [], horizontal: [] });
+  });
+
   it('leaves current documents unchanged', () => {
     const project = createProject({ name: 'Current' });
     expect(loadProject(structuredClone(project))).toEqual(project);

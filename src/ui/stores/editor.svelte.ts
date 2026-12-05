@@ -1,15 +1,29 @@
 import { getContext, setContext } from 'svelte';
-import type { PageId, Point } from '@core/model';
+import type { OverlayOptions } from '@canvas/renderer';
+import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
+import type { PageId, Point, Rect } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
 export type InspectorTab = 'design' | 'page' | 'layers';
 
-export interface Overlays {
-  bleed: boolean;
-  liveArea: boolean;
-  grid: boolean;
-}
+export type Overlays = OverlayOptions;
+export type GuideScope = 'page' | 'project';
+export type ZoomMode = 'fit' | 'fitWidth' | 'manual';
+
+const DEFAULT_OVERLAYS: Overlays = {
+  trim: true,
+  bleed: true,
+  liveArea: true,
+  safeArea: false,
+  grid: false,
+  gridSpacing: 10,
+  centerLines: false,
+  guides: true,
+};
+
+/** Screen px kept around the page when fitting. */
+export const FIT_MARGIN = 40;
 
 const LAYOUT_KEY = 'cbpm.editor.layout';
 
@@ -19,6 +33,8 @@ interface PersistedLayout {
   overlays: Overlays;
   sorterView: SorterView;
   storyboardCard: number;
+  rulers: boolean;
+  guideScope: GuideScope;
 }
 
 export type EditorView = 'canvas' | 'storyboard';
@@ -29,13 +45,17 @@ function loadLayout(): PersistedLayout {
   const fallback: PersistedLayout = {
     leftWidth: 240,
     rightWidth: 288,
-    overlays: { bleed: true, liveArea: true, grid: false },
+    overlays: DEFAULT_OVERLAYS,
     sorterView: 'list',
     storyboardCard: 180,
+    rulers: true,
+    guideScope: 'page',
   };
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
-    return raw ? { ...fallback, ...(JSON.parse(raw) as Partial<PersistedLayout>) } : fallback;
+    if (!raw) return fallback;
+    const saved = JSON.parse(raw) as Partial<PersistedLayout>;
+    return { ...fallback, ...saved, overlays: { ...DEFAULT_OVERLAYS, ...saved.overlays } };
   } catch {
     return fallback;
   }
@@ -54,16 +74,25 @@ export class EditorState {
   view = $state<EditorView>('canvas');
   /** Storyboard card width in CSS px. */
   storyboardCard = $state(180);
-  /** Screen pixels per mm. Set by the canvas; 'fit' is recomputed on resize. */
+  /** Screen pixels per mm. */
   zoom = $state(1);
-  fitZoom = $state(1);
-  zoomMode = $state<'fit' | 'manual'>('fit');
+  /** Screen position of the world origin (the trim's top-left corner). */
+  panX = $state(0);
+  panY = $state(0);
+  /** In "fit" modes the view is recomputed when the canvas or page size changes. */
+  zoomMode = $state<ZoomMode>('fit');
+  /** Size of the canvas in screen px, set by the canvas. */
+  viewportSize = $state.raw<Size>({ width: 0, height: 0 });
+  /** What fitting frames: the page including bleed, set by the canvas. */
+  contentRect = $state.raw<Rect>({ x: 0, y: 0, width: 1, height: 1 });
+  rulers = $state(true);
+  guideScope = $state<GuideScope>('page');
   /** Pointer position over the page in mm, or null when outside the canvas. */
   cursor = $state<Point | null>(null);
 
   leftWidth = $state(240);
   rightWidth = $state(288);
-  overlays = $state<Overlays>({ bleed: true, liveArea: true, grid: false });
+  overlays = $state<Overlays>({ ...DEFAULT_OVERLAYS });
 
   constructor() {
     const layout = loadLayout();
@@ -72,6 +101,74 @@ export class EditorState {
     this.overlays = layout.overlays;
     this.sorterView = layout.sorterView;
     this.storyboardCard = layout.storyboardCard;
+    this.rulers = layout.rulers;
+    this.guideScope = layout.guideScope;
+  }
+
+  /** The current world-to-screen transform. */
+  get viewTransform(): View {
+    return { zoom: this.zoom, x: this.panX, y: this.panY };
+  }
+
+  /** Sets the view; a manual change leaves the fit modes. */
+  setView(view: View, manual = true) {
+    const zoom = clampZoom(view.zoom, MIN_ZOOM, MAX_ZOOM);
+    const size = this.viewportSize;
+    const next =
+      size.width > 0 && size.height > 0
+        ? constrainPan({ ...view, zoom }, this.contentRect, size)
+        : { ...view, zoom };
+    this.zoom = next.zoom;
+    this.panX = next.x;
+    this.panY = next.y;
+    if (manual) this.zoomMode = 'manual';
+  }
+
+  private get center(): Point {
+    return { x: this.viewportSize.width / 2, y: this.viewportSize.height / 2 };
+  }
+
+  /** Zooms to `zoom` (px per mm), keeping `anchor` (screen px, default: canvas center) in place. */
+  zoomTo(zoom: number, anchor: Point = this.center) {
+    this.setView(zoomAt(this.viewTransform, anchor, clampZoom(zoom, MIN_ZOOM, MAX_ZOOM)));
+  }
+
+  zoomBy(factor: number, anchor?: Point) {
+    this.zoomTo(this.zoom * factor, anchor);
+  }
+
+  setZoom(value: number) {
+    this.zoomTo(value);
+  }
+
+  /** 1 = 100 % (physical size on a 96 dpi screen). */
+  zoomToPercent(fraction: number) {
+    this.zoomTo(PX_PER_MM_AT_100 * fraction);
+  }
+
+  panBy(dx: number, dy: number) {
+    this.setView({ zoom: this.zoom, x: this.panX + dx, y: this.panY + dy });
+  }
+
+  fit() {
+    this.zoomMode = 'fit';
+    this.applyFit();
+  }
+
+  fitToWidth() {
+    this.zoomMode = 'fitWidth';
+    this.applyFit();
+  }
+
+  /** Recomputes the view in the fit modes; call after the canvas or page size changes. */
+  applyFit() {
+    const size = this.viewportSize;
+    if (size.width <= 0 || size.height <= 0 || this.zoomMode === 'manual') return;
+    const view =
+      this.zoomMode === 'fit'
+        ? fitRect(this.contentRect, size, FIT_MARGIN)
+        : fitWidth(this.contentRect, size, FIT_MARGIN);
+    this.setView(view, false);
   }
 
   /** Click selection shared by the sorter and the storyboard: plain, Ctrl/Cmd (toggle) or Shift (range). */
@@ -108,22 +205,10 @@ export class EditorState {
       overlays: $state.snapshot(this.overlays),
       sorterView: this.sorterView,
       storyboardCard: this.storyboardCard,
+      rulers: this.rulers,
+      guideScope: this.guideScope,
     };
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
-  }
-
-  setZoom(value: number) {
-    this.zoomMode = 'manual';
-    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
-  }
-
-  zoomBy(factor: number) {
-    this.setZoom(this.zoom * factor);
-  }
-
-  fit() {
-    this.zoomMode = 'fit';
-    this.zoom = this.fitZoom;
   }
 }
 

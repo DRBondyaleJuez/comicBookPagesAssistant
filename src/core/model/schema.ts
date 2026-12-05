@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -353,10 +353,12 @@ export const PageTagsSchema = z.object({
 });
 export type PageTags = z.infer<typeof PageTagsSchema>;
 
+/** Guide positions in mm from the trim's top-left corner. */
 export const GuidesSchema = z.object({
   vertical: z.array(length),
   horizontal: z.array(length),
 });
+export type Guides = z.infer<typeof GuidesSchema>;
 
 export const PageSchema = z.object({
   id: PageIdSchema,
@@ -426,5 +428,7 @@ export const ProjectSchema = z.object({
   assets: z.record(AssetIdSchema, AssetRefSchema),
   fonts: z.array(FontRefSchema),
   templates: z.array(LayoutTemplateSchema),
+  /** Guides shown on every page, in addition to each page's own guides. */
+  guides: GuidesSchema,
 });
 export type Project = z.infer<typeof ProjectSchema>;
