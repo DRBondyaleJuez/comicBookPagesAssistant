@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { orderedPageIds } from '@core/model';
   import { Resizer } from '../components';
   import { DocumentState, setDocumentContext } from '../stores/document.svelte';
@@ -6,7 +7,7 @@
   import { setSessionContext, type ProjectSession } from '../stores/session.svelte';
   import CanvasArea from './CanvasArea.svelte';
   import Inspector from './Inspector.svelte';
-  import PageList from './PageList.svelte';
+  import PageSorter from './PageSorter.svelte';
   import StatusBar from './StatusBar.svelte';
   import TopBar from './TopBar.svelte';
   import { handleShortcut } from './shortcuts';
@@ -20,12 +21,26 @@
   const doc = setDocumentContext(new DocumentState(session.store));
   const editor = setEditorContext(new EditorState());
 
-  // Keep the current page valid as pages are added, removed or undone.
+  // Keep the current page and the selection valid as pages are added, removed or undone.
   $effect(() => {
-    const ids = orderedPageIds(doc.project);
-    if (!editor.currentPageId || !doc.project.pages[editor.currentPageId]) {
-      editor.currentPageId = ids[0] ?? null;
-    }
+    const pages = doc.project.pages;
+    const current = editor.currentPageId;
+    untrack(() => {
+      if (!current || !pages[current]) {
+        const first = orderedPageIds(doc.project)[0];
+        if (first) editor.openPage(first);
+        else editor.currentPageId = null;
+        return;
+      }
+      const kept = editor.selectedPageIds.filter((id) => pages[id]);
+      if (!kept.includes(current)) kept.push(current);
+      if (
+        kept.length !== editor.selectedPageIds.length ||
+        kept.some((id, i) => id !== editor.selectedPageIds[i])
+      ) {
+        editor.selectedPageIds = kept;
+      }
+    });
   });
 
   function onkeydown(e: KeyboardEvent) {
@@ -39,7 +54,7 @@
   <TopBar />
   <div class="main">
     <div class="side" style:width="{editor.leftWidth}px">
-      <PageList />
+      <PageSorter />
     </div>
     <Resizer
       bind:size={editor.leftWidth}

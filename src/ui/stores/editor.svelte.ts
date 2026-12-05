@@ -16,13 +16,17 @@ interface PersistedLayout {
   leftWidth: number;
   rightWidth: number;
   overlays: Overlays;
+  sorterView: SorterView;
 }
+
+export type SorterView = 'list' | 'grid';
 
 function loadLayout(): PersistedLayout {
   const fallback: PersistedLayout = {
     leftWidth: 240,
     rightWidth: 288,
     overlays: { bleed: true, liveArea: true, grid: false },
+    sorterView: 'list',
   };
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
@@ -37,6 +41,11 @@ export class EditorState {
   tool = $state<ToolId>('select');
   inspectorTab = $state<InspectorTab>('page');
   currentPageId = $state<PageId | null>(null);
+  /** Pages selected in the sorter. Always contains the current page when non-empty. */
+  selectedPageIds = $state<PageId[]>([]);
+  /** Where a Shift-click range starts. */
+  selectionAnchor = $state<PageId | null>(null);
+  sorterView = $state<SorterView>('list');
   /** Screen pixels per mm. Set by the canvas; 'fit' is recomputed on resize. */
   zoom = $state(1);
   fitZoom = $state(1);
@@ -53,6 +62,14 @@ export class EditorState {
     this.leftWidth = layout.leftWidth;
     this.rightWidth = layout.rightWidth;
     this.overlays = layout.overlays;
+    this.sorterView = layout.sorterView;
+  }
+
+  /** Make a page current and the only selected one. */
+  openPage(id: PageId) {
+    this.currentPageId = id;
+    this.selectedPageIds = [id];
+    this.selectionAnchor = id;
   }
 
   persistLayout() {
@@ -60,6 +77,7 @@ export class EditorState {
       leftWidth: this.leftWidth,
       rightWidth: this.rightWidth,
       overlays: $state.snapshot(this.overlays),
+      sorterView: this.sorterView,
     };
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
   }

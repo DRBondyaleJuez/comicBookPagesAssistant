@@ -236,3 +236,18 @@ describe('page commands', () => {
     expect(ids.map((id) => store.project.pages[id]?.status)).toEqual(['inked', 'inked']);
   });
 });
+
+describe('chapter.duplicate', () => {
+  it('copies a chapter and its pages after the original', async () => {
+    const { duplicateChapter } = await import('@core/commands');
+    const { store, project, valid } = setup(2, 2);
+    const c1 = project.chapters[0]!;
+    const { chapterId, pageIds } = store.run(duplicateChapter, { chapterId: c1.id });
+    expect(store.project.chapters[1]?.id).toBe(chapterId);
+    expect(store.project.chapters[1]?.title).toBe('Chapter 1 (copy)');
+    expect(pageIds).toHaveLength(2);
+    expect(pageIds).not.toContain(c1.pageIds[0]);
+    valid();
+    expectUndoRestores(store, project);
+  });
+});

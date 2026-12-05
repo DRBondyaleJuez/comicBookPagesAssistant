@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
   import { tick } from 'svelte';
   import type { MenuItem } from './menu';
 
@@ -18,7 +19,7 @@
   let pos = $state({ x: 0, y: 0 });
 
   const actionable = (el: HTMLElement) =>
-    Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'));
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button[role^="menuitem"]:not(:disabled)'));
 
   $effect(() => {
     if (!open) return;
@@ -64,6 +65,12 @@
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       buttons[(i - 1 + buttons.length) % buttons.length]?.focus();
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      // Move within a swatch row.
+      const el = document.activeElement as HTMLElement | null;
+      if (!el?.closest('.swatches')) return;
+      e.preventDefault();
+      buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
     } else if (e.key === 'Tab') {
       e.preventDefault();
     }
@@ -84,6 +91,25 @@
     {#each items as item, i (i)}
       {#if item.kind === 'separator'}
         <div class="sep" role="separator"></div>
+      {:else if item.kind === 'label'}
+        <div class="heading" role="presentation">{item.label}</div>
+      {:else if item.kind === 'swatches'}
+        <div class="swatches" role="group" aria-label={item.label}>
+          {#each item.colors as color (color)}
+            <button
+              type="button"
+              role="menuitemradio"
+              class="swatch"
+              aria-checked={item.selected === color}
+              aria-label="{item.label} {color}"
+              style:background={color}
+              onclick={() => {
+                close();
+                item.run(color);
+              }}
+            ></button>
+          {/each}
+        </div>
       {:else}
         {@const Icon = item.icon}
         <button
@@ -100,6 +126,7 @@
             {#if Icon}<Icon size={15} aria-hidden="true" />{/if}
           </span>
           <span class="label">{item.label}</span>
+          {#if item.checked}<Check size={14} aria-hidden="true" />{/if}
           {#if item.shortcut}<span class="shortcut">{item.shortcut}</span>{/if}
         </button>
       {/if}
@@ -162,6 +189,36 @@
   .shortcut {
     font-size: var(--text-xs);
     color: var(--color-text-subtle);
+  }
+  .heading {
+    padding: var(--space-3) var(--space-4) var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-subtle);
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+  }
+  .swatches .swatch {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+  }
+  .swatches .swatch:hover,
+  .swatches .swatch:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+  .swatches .swatch[aria-checked='true'] {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
   }
   .sep {
     height: 1px;

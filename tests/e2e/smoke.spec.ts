@@ -14,7 +14,7 @@ test('editor shell loads a new comic', async ({ page }) => {
 test('adding a page can be undone and redone', async ({ page }) => {
   await createComic(page);
   await expect(status(page)).toHaveText('8 pages · 2 chapters');
-  await page.getByRole('button', { name: 'Add page after current' }).click();
+  await page.getByRole('button', { name: 'Add page after selection' }).click();
   await expect(status(page)).toHaveText('9 pages · 2 chapters');
   await page.getByRole('button', { name: 'Undo add page' }).click();
   await expect(status(page)).toHaveText('8 pages · 2 chapters');
@@ -34,7 +34,7 @@ test('renaming the project goes through the command history', async ({ page }) =
 
 test('changes are saved and survive a reload', async ({ page }) => {
   await createComic(page);
-  await page.getByRole('button', { name: 'Add page after current' }).click();
+  await page.getByRole('button', { name: 'Add page after selection' }).click();
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
   await page.reload();
   await expect(status(page)).toHaveText('9 pages · 2 chapters');

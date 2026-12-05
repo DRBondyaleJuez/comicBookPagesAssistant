@@ -33,6 +33,13 @@
   --color-danger-soft: rgb(255 92 108 / 0.14);
   --color-info: #7ab8ff;
 
+  /* Page status workflow */
+  --color-status-idea: #8f88a0;
+  --color-status-draft: #7ab8ff;
+  --color-status-inked: #c792ff;
+  --color-status-lettered: #f2c14e;
+  --color-status-done: #5fd39a;
+
   /* The comic page itself stays paper-colored in both themes */
   --color-paper: #fbf8f2;
   --color-ink: #17161c;
@@ -73,6 +80,12 @@
   --color-danger: #d42a3c;
   --color-danger-soft: rgb(212 42 60 / 0.1);
   --color-info: #2a6fd4;
+
+  --color-status-idea: #8a8392;
+  --color-status-draft: #2a6fd4;
+  --color-status-inked: #8a3fd1;
+  --color-status-lettered: #b8860b;
+  --color-status-done: #1f9a5e;
 
   --color-guide-bleed: rgb(212 42 60 / 0.5);
   --color-guide-live: rgb(42 111 212 / 0.7);

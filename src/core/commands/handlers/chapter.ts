@@ -1,5 +1,13 @@
+import { current } from 'immer';
 import { z } from 'zod';
-import { ChapterIdSchema, ColorSchema, createChapter, createPage, newId } from '../../model';
+import {
+  ChapterIdSchema,
+  ColorSchema,
+  clonePageWithNewIds,
+  createChapter,
+  createPage,
+  newId,
+} from '../../model';
 import type { ChapterId, PageId } from '../../model';
 import { CommandError, defineCommand } from '../types';
 import { clampIndex, requireChapter } from './helpers';
@@ -119,7 +127,32 @@ export const setChapterSynopsis = defineCommand({
   },
 });
 
+export const duplicateChapter = defineCommand({
+  type: 'chapter.duplicate',
+  payload: z.object({ chapterId: ChapterIdSchema }),
+  label: () => 'Duplicate chapter',
+  apply: (draft, { chapterId }): { chapterId: ChapterId; pageIds: PageId[] } => {
+    const index = draft.chapters.findIndex((c) => c.id === chapterId);
+    const source = draft.chapters[index];
+    if (!source) throw new CommandError('not-found', `Chapter ${chapterId} does not exist`);
+    const copy = createChapter(`${source.title} (copy)`, draft.chapters.length, {
+      color: source.color,
+      synopsis: source.synopsis,
+    });
+    for (const pageId of source.pageIds) {
+      const page = draft.pages[pageId];
+      if (!page) continue;
+      const clone = clonePageWithNewIds(current(page));
+      draft.pages[clone.id] = clone;
+      copy.pageIds.push(clone.id);
+    }
+    draft.chapters.splice(index + 1, 0, copy);
+    return { chapterId: copy.id, pageIds: [...copy.pageIds] };
+  },
+});
+
 export const chapterCommands = [
+  duplicateChapter,
   addChapter,
   renameChapter,
   removeChapter,
