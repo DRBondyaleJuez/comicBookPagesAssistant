@@ -98,7 +98,9 @@ interface ElementNode {
  */
 export class Renderer {
   readonly stage: Konva.Stage;
-  private readonly layers: Record<'background' | 'below' | 'panels' | 'above' | 'overlays', Konva.Layer>;
+  private readonly layers: Record<'below' | 'panels' | 'above' | 'overlays', Konva.Layer>;
+  /** The page sheet, at the bottom of the "below" layer (Konva prefers few layers). */
+  private readonly backgroundGroup = new Konva.Group({ listening: false });
   private readonly overlayGroup = new Konva.Group({ listening: false });
   private readonly guideGroup = new Konva.Group();
   private readonly previewGuide: Konva.Line = new Konva.Line({
@@ -107,6 +109,15 @@ export class Renderer {
     strokeScaleEnabled: false,
   });
   private readonly elementNodes = new Map<ElementId, ElementNode>();
+  /** Every element node, nested ones included, rebuilt with the elements. */
+  private nodeIndex = new Map<ElementId, ElementNode>();
+  private readonly hoverRect: Konva.Rect = new Konva.Rect({
+    visible: false,
+    listening: false,
+    strokeWidth: 1.5,
+    strokeScaleEnabled: false,
+  });
+  private hoverId: ElementId | null = null;
   private readonly unsubscribe: () => void;
   private readonly interaction = new Konva.Layer();
   private readonly transformer: Konva.Transformer;
@@ -164,17 +175,18 @@ export class Renderer {
       height: container.clientHeight || 1,
     });
     this.layers = {
-      background: new Konva.Layer({ listening: false }),
       below: new Konva.Layer(),
       panels: new Konva.Layer(),
       above: new Konva.Layer(),
       overlays: new Konva.Layer(),
     };
     for (const layer of Object.values(this.layers)) this.stage.add(layer);
+    this.layers.below.add(this.backgroundGroup);
     this.layers.overlays.add(
       this.overlayGroup,
       this.guideGroup,
       this.previewGuide,
+      this.hoverRect,
       this.smartGroup,
       this.marquee,
     );
@@ -269,7 +281,7 @@ export class Renderer {
 
   private attachTransformer() {
     const entries = this.selectedIds
-      .map((id) => this.elementNodes.get(id))
+      .map((id) => this.nodeIndex.get(id))
       .filter((e): e is ElementNode => !!e && e.node.visible());
     const locked = entries.some((e) => e.element.locked);
     this.transformer.nodes(entries.map((e) => e.node));
@@ -300,12 +312,12 @@ export class Renderer {
     if (!this.previewOrigin) {
       this.previewOrigin = new Map();
       for (const id of ids) {
-        const node = this.elementNodes.get(id)?.node;
+        const node = this.nodeIndex.get(id)?.node;
         if (node) this.previewOrigin.set(id, node.position());
       }
     }
     for (const [id, origin] of this.previewOrigin) {
-      this.elementNodes.get(id)?.node.position({ x: origin.x + dx, y: origin.y + dy });
+      this.nodeIndex.get(id)?.node.position({ x: origin.x + dx, y: origin.y + dy });
     }
     this.transformer.forceUpdate();
     this.stage.batchDraw();
@@ -314,7 +326,7 @@ export class Renderer {
   /** Ends a move preview, putting nodes back unless the document already replaced them. */
   endPreview() {
     if (this.previewOrigin) {
-      for (const [id, origin] of this.previewOrigin) this.elementNodes.get(id)?.node.position(origin);
+      for (const [id, origin] of this.previewOrigin) this.nodeIndex.get(id)?.node.position(origin);
     }
     this.previewOrigin = null;
     this.transformer.forceUpdate();
@@ -393,7 +405,7 @@ export class Renderer {
     this.setSmartGuides([]);
     const changes: ElementTransform[] = [];
     for (const id of this.selectedIds) {
-      const entry = this.elementNodes.get(id);
+      const entry = this.nodeIndex.get(id);
       if (!entry) continue;
       const { node, element } = entry;
       const width = element.width * Math.abs(node.scaleX());
@@ -407,17 +419,14 @@ export class Renderer {
         rotation: node.rotation(),
       });
     }
+    const page = () => (this.pageId ? this.store.project.pages[this.pageId] : undefined);
+    const before = page()?.elements;
     if (changes.length) this.options.onTransformEnd?.(changes);
-    // If the document did not change (command rejected), rebuild from it.
-    for (const { id } of changes) {
-      const entry = this.elementNodes.get(id);
-      if (entry && (entry.node.scaleX() !== 1 || entry.node.scaleY() !== 1)) {
-        entry.node.destroy();
-        this.elementNodes.delete(id);
-      }
-    }
-    const page = this.pageId ? this.store.project.pages[this.pageId] : undefined;
-    if (page) this.drawElements(page);
+    const after = page();
+    if (!after) return;
+    // A rejected command leaves the document as it was: rebuild the scaled nodes from it.
+    if (after.elements === before) this.clearElements();
+    this.drawElements(after);
     this.attachTransformer();
     this.stage.batchDraw();
   }
@@ -463,7 +472,8 @@ export class Renderer {
 
     if (!page) {
       this.clearElements();
-      for (const layer of [this.layers.background, this.layers.panels]) layer.destroyChildren();
+      this.backgroundGroup.destroyChildren();
+      this.layers.panels.destroyChildren();
       this.overlayGroup.destroyChildren();
       this.guideGroup.destroyChildren();
       this.last = { project };
@@ -489,7 +499,7 @@ export class Renderer {
   // ---------- layers ----------
 
   private drawBackground(project: Project, page: Page) {
-    const layer = this.layers.background;
+    const layer = this.backgroundGroup;
     layer.destroyChildren();
     const b = bleedRect(project.settings);
     layer.add(
@@ -534,6 +544,7 @@ export class Renderer {
   private clearElements() {
     for (const { node } of this.elementNodes.values()) node.destroy();
     this.elementNodes.clear();
+    this.nodeIndex.clear();
   }
 
   private drawElements(page: Page) {
@@ -559,9 +570,40 @@ export class Renderer {
       const layer = this.layers[z];
       order[z].forEach((node, i) => {
         if (node.getLayer() !== layer) node.moveTo(layer);
-        node.zIndex(i);
+        // The page sheet stays under everything in the "below" layer.
+        node.zIndex(z === 'below' ? i + 1 : i);
       });
     }
+    this.nodeIndex = new Map();
+    for (const entry of this.elementNodes.values()) this.indexNode(entry.element, entry.node);
+    this.drawHover();
+  }
+
+  private indexNode(element: Element, node: Konva.Group) {
+    this.nodeIndex.set(element.id, { element, node });
+    if (element.type !== 'group') return;
+    for (const child of element.children) {
+      const childNode = node.findOne<Konva.Group>(`#${child.id}`);
+      if (childNode) this.indexNode(child, childNode);
+    }
+  }
+
+  /** Outlines an element (layers panel hover); null clears it. */
+  setHover(id: ElementId | null) {
+    this.hoverId = id;
+    this.drawHover();
+    this.layers.overlays.batchDraw();
+  }
+
+  private drawHover() {
+    const node = this.hoverId ? this.nodeIndex.get(this.hoverId)?.node : undefined;
+    const layer = node?.getLayer();
+    if (!node || !layer || !node.isVisible()) {
+      this.hoverRect.visible(false);
+      return;
+    }
+    const r = node.getClientRect({ relativeTo: layer, skipStroke: true });
+    this.hoverRect.setAttrs({ ...r, visible: true, stroke: this.colors.selection });
   }
 
   /** Overlays have constant screen-pixel strokes and dashes, so they are redrawn on zoom. */

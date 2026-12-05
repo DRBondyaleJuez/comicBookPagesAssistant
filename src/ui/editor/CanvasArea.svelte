@@ -198,6 +198,10 @@
     renderer?.setKeepRatio(editor.lockRatio);
   });
 
+  $effect(() => {
+    renderer?.setHover(editor.hoveredElementId);
+  });
+
   // Fitting frames the page with its bleed; refit when the page size changes.
   $effect(() => {
     editor.contentRect = bleedRect(settings);

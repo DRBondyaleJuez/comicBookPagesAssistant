@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { orderedPageIds } from '@core/model';
+  import { allElementIds, orderedPageIds } from '@core/model';
   import { Resizer } from '../components';
   import { DocumentState, setDocumentContext } from '../stores/document.svelte';
   import { EditorState, setEditorContext } from '../stores/editor.svelte';
@@ -59,7 +59,7 @@
         editor.selectElements([]);
         return;
       }
-      const ids = new Set(page?.elements.map((e) => e.id));
+      const ids = new Set(page ? allElementIds(page.elements) : []);
       editor.selectElements(editor.selectedElementIds.filter((id) => ids.has(id)));
     });
   });

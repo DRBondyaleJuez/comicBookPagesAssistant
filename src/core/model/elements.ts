@@ -79,7 +79,8 @@ export function createBalloonElement(
   };
 }
 
-export function createGroupElement(children: Element[], overrides: Partial<GroupElement> = {}): GroupElement {
+/** The box that holds these elements (their unrotated boxes, in the group's frame). */
+export function childrenBox(children: readonly Element[]): Rect {
   let x1 = Infinity;
   let y1 = Infinity;
   let x2 = -Infinity;
@@ -90,9 +91,35 @@ export function createGroupElement(children: Element[], overrides: Partial<Group
     x2 = Math.max(x2, c.x + c.width);
     y2 = Math.max(y2, c.y + c.height);
   }
-  const box = children.length
+  return children.length
     ? { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
     : { x: 0, y: 0, width: 0, height: 0 };
+}
+
+/**
+ * Updates every unrotated group's box to fit its children (deepest first) and
+ * removes groups left empty. Rotated groups keep their box so they do not jump.
+ */
+export function refitGroups(elements: Element[]): void {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const e = elements[i]!;
+    if (e.type !== 'group') continue;
+    refitGroups(e.children);
+    if (!e.children.length) {
+      elements.splice(i, 1);
+      continue;
+    }
+    if (e.rotation % 360 === 0) Object.assign(e, childrenBox(e.children));
+  }
+}
+
+/** Every element at any depth, parents before children, in document (bottom-to-top) order. */
+export function flattenElements(elements: readonly Element[]): Element[] {
+  return elements.flatMap((e) => [e, ...(e.type === 'group' ? flattenElements(e.children) : [])]);
+}
+
+export function createGroupElement(children: Element[], overrides: Partial<GroupElement> = {}): GroupElement {
+  const box = childrenBox(children);
   return {
     ...base(box, 'Group'),
     zLayer: children[0]?.zLayer ?? 'above',

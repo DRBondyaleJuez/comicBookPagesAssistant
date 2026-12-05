@@ -9,6 +9,8 @@ import {
   allElementIds,
   cloneElementsWithNewIds,
   findElement,
+  flattenElements,
+  refitGroups,
   type Element,
   type ElementId,
   type Page,
@@ -71,6 +73,7 @@ export const removeElements = defineCommand({
       const { parent, index } = requireElement(page, id);
       parent.splice(index, 1);
     }
+    refitGroups(page.elements as Element[]);
   },
 });
 
@@ -88,6 +91,7 @@ export const moveElements = defineCommand({
   apply: (draft, { pageId, ids, dx, dy }) => {
     const page = requirePage(draft, pageId);
     for (const id of new Set(ids)) translateElement(requireElement(page, id).element as Element, dx, dy);
+    refitGroups(page.elements as Element[]);
   },
 });
 
@@ -115,6 +119,7 @@ export const transformElements = defineCommand({
         c.rotation ?? e.rotation,
       );
     }
+    refitGroups(page.elements as Element[]);
   },
 });
 
@@ -235,7 +240,87 @@ export const duplicateElements = defineCommand({
     for (const c of copies) translateElement(c, offset.x, offset.y);
     const last = Math.max(...ordered.map((e) => list.indexOf(e)));
     list.splice(last + 1, 0, ...(copies as Draft<Element>[]));
+    refitGroups(page.elements as Element[]);
     return { ids: copies.map((c) => c.id) };
+  },
+});
+
+const PlaceTargetSchema = z.object({
+  /** Group to move into; null for the page's top level. */
+  groupId: ElementIdSchema.nullable(),
+  /** Top-level layer when there is no anchor; ignored inside groups. */
+  zLayer: ZLayerSchema.optional(),
+  /** Place just above or below this sibling in stacking order; default: on top of the target. */
+  anchor: z.object({ id: ElementIdSchema, side: z.enum(['above', 'below']) }).optional(),
+});
+export type PlaceTarget = z.infer<typeof PlaceTargetSchema>;
+
+/**
+ * Moves elements to another place in the stacking order: between the layers
+ * above and below the panels, and into or out of groups (layers panel drag and drop).
+ */
+export const placeElements = defineCommand({
+  type: 'element.place',
+  payload: z.object({
+    pageId: PageIdSchema,
+    ids: z.array(ElementIdSchema).min(1),
+    target: PlaceTargetSchema,
+  }),
+  label: (p) => (p.ids.length > 1 ? `Move ${p.ids.length} layers` : 'Move layer'),
+  apply: (draft, { pageId, ids, target }) => {
+    const page = requirePage(draft, pageId);
+    const elements = page.elements as Element[];
+    const moving = new Set(ids);
+    for (const id of moving) requireElement(page, id);
+
+    // The target group must exist and must not be (inside) something being moved.
+    let list: Element[] = elements;
+    let zLayer = target.zLayer ?? 'above';
+    if (target.groupId) {
+      const found = findElement(elements, target.groupId);
+      if (!found || found.element.type !== 'group') {
+        throw new CommandError('not-found', `Group ${target.groupId} is not on page ${pageId}`);
+      }
+      const insideMoving = (id: ElementId): boolean => {
+        if (moving.has(id)) return true;
+        const parent = findElement(elements, id)?.group;
+        return parent ? insideMoving(parent.id) : false;
+      };
+      if (insideMoving(target.groupId)) {
+        throw new CommandError('cycle', 'A group cannot go inside itself');
+      }
+      list = found.element.children;
+      zLayer = found.element.zLayer;
+    }
+    if (target.anchor) {
+      if (moving.has(target.anchor.id))
+        throw new CommandError('invalid', 'Cannot place next to a moving element');
+      const anchor = list.find((e) => e.id === target.anchor!.id);
+      if (!anchor) throw new CommandError('not-found', `Element ${target.anchor.id} is not in the target`);
+      if (!target.groupId) zLayer = anchor.zLayer;
+    }
+
+    // Take the elements out, keeping their stacking order.
+    const taken = flattenElements(elements).filter((e) => moving.has(e.id));
+    for (const e of taken) {
+      const { parent, index } = requireElement(page, e.id);
+      parent.splice(index, 1);
+    }
+    for (const e of taken) e.zLayer = zLayer;
+
+    let at: number;
+    if (target.anchor) {
+      const i = list.findIndex((e) => e.id === target.anchor!.id);
+      at = target.anchor.side === 'above' ? i + 1 : i;
+    } else if (target.groupId) {
+      at = list.length;
+    } else {
+      // Top of the layer: just after its current top element.
+      const last = list.findLastIndex((e) => e.zLayer === zLayer);
+      at = last >= 0 ? last + 1 : zLayer === 'below' ? 0 : list.length;
+    }
+    list.splice(at, 0, ...taken);
+    refitGroups(elements);
   },
 });
 
@@ -248,4 +333,5 @@ export const elementCommands = [
   reorderElements,
   setElementLayer,
   duplicateElements,
+  placeElements,
 ];

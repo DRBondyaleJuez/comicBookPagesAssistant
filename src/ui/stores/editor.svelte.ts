@@ -113,6 +113,10 @@ export class EditorState {
   /** Keep width/height proportional when resizing (Shift inverts it while dragging). */
   lockRatio = $state(false);
   clipboard = $state.raw<ElementClipboard | null>(null);
+  /** Element outlined on the canvas while hovering its row in the layers panel. */
+  hoveredElementId = $state<ElementId | null>(null);
+  /** Groups expanded in the layers panel. */
+  expandedGroups = $state<ElementId[]>([]);
 
   leftWidth = $state(240);
   rightWidth = $state(288);

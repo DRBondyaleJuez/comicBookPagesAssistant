@@ -9,7 +9,14 @@ import {
   updateElement,
 } from '@core/commands';
 import { translateElement } from '@core/geometry';
-import { cloneElementsWithNewIds, type Element, type ElementId, type Page, type ZLayer } from '@core/model';
+import {
+  cloneElementsWithNewIds,
+  flattenElements,
+  type Element,
+  type ElementId,
+  type Page,
+  type ZLayer,
+} from '@core/model';
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 
@@ -33,19 +40,21 @@ export class ElementActions {
     return id ? this.doc.project.pages[id] : undefined;
   }
 
-  /** Selected ids that still exist on the current page, in page order. */
-  get selected(): ElementId[] {
+  /** Selected elements that still exist on the current page (any depth), in stacking order. */
+  get selectedElements(): Element[] {
     const page = this.page;
     if (!page) return [];
     const set = new Set(this.editor.selectedElementIds);
-    return page.elements.filter((e) => set.has(e.id)).map((e) => e.id);
+    return flattenElements(page.elements).filter((e) => set.has(e.id));
+  }
+
+  get selected(): ElementId[] {
+    return this.selectedElements.map((e) => e.id);
   }
 
   /** Selected elements that are not locked. */
   get editable(): ElementId[] {
-    const page = this.page;
-    const set = new Set(this.selected);
-    return page ? page.elements.filter((e) => set.has(e.id) && !e.locked).map((e) => e.id) : [];
+    return this.selectedElements.filter((e) => !e.locked).map((e) => e.id);
   }
 
   get hasSelection() {
@@ -83,9 +92,8 @@ export class ElementActions {
 
   copy(): boolean {
     const page = this.page;
-    const set = new Set(this.selected);
-    if (!page || !set.size) return false;
-    const elements = page.elements.filter((e) => set.has(e.id));
+    const elements = this.selectedElements;
+    if (!page || !elements.length) return false;
     this.editor.clipboard = {
       elements: structuredClone(elements) as Element[],
       sourcePageId: page.id,
@@ -107,8 +115,8 @@ export class ElementActions {
     const page = this.page;
     const clip = this.editor.clipboard;
     if (!page || !clip) return;
-    const samePage =
-      clip.sourcePageId === page.id && clip.elements.some((e) => page.elements.some((p) => p.id === e.id));
+    const onPage = new Set(flattenElements(page.elements).map((e) => e.id));
+    const samePage = clip.sourcePageId === page.id && clip.elements.some((e) => onPage.has(e.id));
     const pastes = clip.sourcePageId === page.id ? clip.pastes + 1 : 0;
     const shift = samePage ? PASTE_OFFSET * pastes : 0;
     const copies = cloneElementsWithNewIds(clip.elements);
@@ -148,8 +156,19 @@ export class ElementActions {
     const page = this.page;
     const ids = this.selected;
     if (!page || !ids.length) return;
-    const allLocked = page.elements.filter((e) => ids.includes(e.id)).every((e) => e.locked);
+    const allLocked = this.selectedElements.every((e) => e.locked);
     this.doc.run(updateElement, { pageId: page.id, ids, patch: { locked: !allLocked } });
+  }
+
+  /** Sets visibility or locking of specific elements (layers panel toggles). */
+  setFlag(ids: ElementId[], patch: { visible?: boolean; locked?: boolean }) {
+    const page = this.page;
+    if (page && ids.length) this.doc.run(updateElement, { pageId: page.id, ids, patch });
+  }
+
+  rename(id: ElementId, name: string) {
+    const page = this.page;
+    if (page) this.doc.run(updateElement, { pageId: page.id, ids: [id], patch: { name: name.trim() } });
   }
 
   hide() {

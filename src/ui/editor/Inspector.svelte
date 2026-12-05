@@ -1,14 +1,16 @@
 <script lang="ts">
-  import Layers from '@lucide/svelte/icons/layers';
   import { formatLength, liveArea } from '@core/model';
   import { Panel, Tabs, Toggle } from '../components';
   import PageStoryPanel from '../story/PageStoryPanel.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext, type InspectorTab } from '../stores/editor.svelte';
+  import { getElementActionsContext } from './elementActions';
   import TransformPanel from './TransformPanel.svelte';
+  import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
+  const actions = getElementActionsContext();
 
   const tabs: { id: InspectorTab; label: string }[] = [
     { id: 'design', label: 'Design' },
@@ -21,9 +23,9 @@
   const live = $derived(liveArea(settings));
   const fmt = (mm: number) => formatLength(mm, settings.unit, settings.dpi);
   const selectedElements = $derived.by(() => {
-    const page = pageId ? doc.project.pages[pageId] : undefined;
-    const ids = new Set(editor.selectedElementIds);
-    return page ? page.elements.filter((e) => ids.has(e.id)) : [];
+    void editor.selectedElementIds;
+    void doc.project;
+    return actions.selectedElements;
   });
 
   // Selecting something on an empty selection shows its properties.
@@ -81,11 +83,7 @@
         />
       </Panel>
     {:else if editor.inspectorTab === 'layers'}
-      <div class="empty">
-        <Layers size={28} strokeWidth={1.5} aria-hidden="true" />
-        <p>Layers appear here once you add shapes, images and text.</p>
-        <p class="hint">Coming in Phase 2.</p>
-      </div>
+      <LayersPanel />
     {/if}
   </div>
 </aside>
@@ -119,18 +117,5 @@
     margin: 0;
     text-align: right;
     font-variant-numeric: tabular-nums;
-  }
-  .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-10) var(--space-8);
-    text-align: center;
-    color: var(--color-text-muted);
-  }
-  .hint {
-    font-size: var(--text-sm);
-    color: var(--color-text-subtle);
   }
 </style>

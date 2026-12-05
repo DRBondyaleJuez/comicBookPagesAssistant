@@ -12,7 +12,7 @@ function isTyping(target: EventTarget | null): boolean {
 function ownsKeys(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el?.closest(
-    '[role="listbox"], [role="menu"], [role="dialog"], [role="tablist"], [role="radiogroup"]',
+    '[role="listbox"], [role="tree"], [role="menu"], [role="dialog"], [role="tablist"], [role="radiogroup"]',
   );
 }
 

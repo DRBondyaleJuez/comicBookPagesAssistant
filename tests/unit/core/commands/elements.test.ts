@@ -4,6 +4,7 @@ import {
   addElements,
   duplicateElements,
   moveElements,
+  placeElements,
   removeElements,
   reorderElements,
   setElementLayer,
@@ -13,6 +14,7 @@ import {
 import {
   ProjectSchema,
   createBalloonElement,
+  createGroupElement,
   createProject,
   createShapeElement,
   createTextElement,
@@ -87,5 +89,81 @@ describe('element commands', () => {
     store.run(removeElements, { pageId, ids });
     expect(page().elements).toHaveLength(4);
     expect(ProjectSchema.safeParse(store.project).success).toBe(true);
+  });
+});
+
+describe('element.place', () => {
+  it('moves between the layers, next to an anchor', () => {
+    const { store, pageId, a, b, d, order } = setup();
+    store.run(placeElements, {
+      pageId,
+      ids: [a.id],
+      target: { groupId: null, anchor: { id: d.id, side: 'below' } },
+    });
+    const page = () => store.project.pages[pageId]!;
+    expect(page().elements.find((e) => e.id === a.id)!.zLayer).toBe('below');
+    expect(order().indexOf(a.id)).toBeLessThan(order().indexOf(d.id));
+    store.run(placeElements, { pageId, ids: [a.id], target: { groupId: null, zLayer: 'above' } });
+    expect(page().elements.find((e) => e.id === a.id)!.zLayer).toBe('above');
+    expect(
+      order()
+        .filter((id) => page().elements.find((e) => e.id === id)!.zLayer === 'above')
+        .at(-1),
+    ).toBe(a.id);
+    expect(() =>
+      store.run(placeElements, {
+        pageId,
+        ids: [a.id],
+        target: { groupId: null, anchor: { id: a.id, side: 'above' } },
+      }),
+    ).toThrow();
+    void b;
+  });
+
+  it('moves into and out of groups, refits and drops empty groups', () => {
+    const project = createProject({ name: 'Groups' });
+    const store = new DocumentStore(project);
+    const pageId = orderedPageIds(project)[0]!;
+    const a = createShapeElement({ x: 0, y: 0, width: 10, height: 10 });
+    const b = createShapeElement({ x: 20, y: 0, width: 10, height: 10 });
+    const c = createShapeElement({ x: 50, y: 50, width: 10, height: 10 });
+    const group = createGroupElement([a, b]);
+    store.run(addElements, { pageId, elements: [group, c] });
+    const page = () => store.project.pages[pageId]!;
+
+    store.run(placeElements, { pageId, ids: [c.id], target: { groupId: group.id } });
+    let g = page().elements[0]!;
+    expect(g.type === 'group' && g.children.map((e) => e.id)).toEqual([a.id, b.id, c.id]);
+    expect(g).toMatchObject({ x: 0, y: 0, width: 60, height: 60 });
+
+    store.run(placeElements, { pageId, ids: [a.id, b.id, c.id], target: { groupId: null, zLayer: 'above' } });
+    expect(page().elements.map((e) => e.id)).toEqual([a.id, b.id, c.id]);
+    expect(ProjectSchema.safeParse(store.project).success).toBe(true);
+    store.undo();
+    g = page().elements[0]!;
+    expect(g.type).toBe('group');
+  });
+
+  it('refuses to put a group inside itself', () => {
+    const project = createProject({ name: 'Cycle' });
+    const store = new DocumentStore(project);
+    const pageId = orderedPageIds(project)[0]!;
+    const inner = createGroupElement([createShapeElement({ x: 0, y: 0, width: 5, height: 5 })]);
+    const outer = createGroupElement([inner]);
+    store.run(addElements, { pageId, elements: [outer] });
+    expect(() =>
+      store.run(placeElements, { pageId, ids: [outer.id], target: { groupId: inner.id } }),
+    ).toThrow(/inside itself/);
+  });
+
+  it('keeps group boxes in step when children move', () => {
+    const project = createProject({ name: 'Refit' });
+    const store = new DocumentStore(project);
+    const pageId = orderedPageIds(project)[0]!;
+    const a = createShapeElement({ x: 0, y: 0, width: 10, height: 10 });
+    const b = createShapeElement({ x: 20, y: 0, width: 10, height: 10 });
+    store.run(addElements, { pageId, elements: [createGroupElement([a, b])] });
+    store.run(moveElements, { pageId, ids: [b.id], dx: 10, dy: 5 });
+    expect(store.project.pages[pageId]!.elements[0]).toMatchObject({ x: 0, y: 0, width: 40, height: 15 });
   });
 });
