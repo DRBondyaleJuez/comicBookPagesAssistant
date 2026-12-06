@@ -35,8 +35,8 @@
   }
 
   // Fill
-  type FillKind = 'none' | 'color' | 'gradient';
-  const fillKind = $derived<FillKind>(first.fill.type === 'image' ? 'color' : first.fill.type);
+  type FillKind = 'none' | 'color' | 'gradient' | 'image';
+  const fillKind = $derived<FillKind>(first.fill.type);
   const baseColor = $derived(
     first.fill.type === 'color'
       ? first.fill.color
@@ -45,6 +45,7 @@
         : '#ffffff',
   );
   function setFillKind(kind: FillKind) {
+    if (kind === 'image') return;
     const fill: Fill =
       kind === 'none'
         ? { type: 'none' }
@@ -130,6 +131,8 @@
         { value: 'none', label: 'None' },
         { value: 'color', label: 'Color' },
         { value: 'gradient', label: 'Gradient' },
+        // Images are placed by dropping one on the shape.
+        ...(first.fill.type === 'image' ? [{ value: 'image' as const, label: 'Image' }] : []),
       ]}
       onchange={setFillKind}
     />

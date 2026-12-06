@@ -125,6 +125,8 @@ export function handleShortcut(
   if (mod && key === 'z') {
     // Let text fields keep their own undo while typing.
     if (isTyping(e.target)) return false;
+    // Undo in crop mode drops the unsaved framing instead.
+    if (!e.shiftKey && actions?.cancelCrop()) return true;
     if (e.shiftKey) doc.redo();
     else doc.undo();
     return true;
@@ -145,6 +147,12 @@ export function handleShortcut(
   if (mod && key === '0') {
     editor.fit();
     return true;
+  }
+  // Enter reframes the selected panel's or frame's image.
+  if (key === 'enter' && !mod && !e.altKey && !isTyping(e.target) && editor.view === 'canvas' && actions) {
+    const target = editor.crop ? null : actions.selectedImageTarget;
+    if (editor.crop) return actions.finishCrop();
+    if (target) return actions.startCrop(target);
   }
   if (layoutShortcut(e, doc, editor)) return true;
   if (actions && elementShortcut(e, editor, actions)) return true;

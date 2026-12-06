@@ -68,6 +68,7 @@
         editor.canvasHint = null;
         editor.isolatedGroupId = null;
         editor.editingShapeId = null;
+        actions.cancelCrop();
         return;
       }
       const panels = new Set(page?.layout.panels.map((p) => p.id));
@@ -93,6 +94,8 @@
   }
   function ondragleave(e: DragEvent) {
     if (hasFiles(e)) fileDrag = Math.max(0, fileDrag - 1);
+    // Left the window: nothing will be dropped on the canvas.
+    if (!e.relatedTarget) editor.dropTarget = null;
   }
   function ondragover(e: DragEvent) {
     if (!hasFiles(e) || e.defaultPrevented) return;
@@ -109,6 +112,7 @@
   }
   function ondrop(e: DragEvent) {
     fileDrag = 0;
+    editor.dropTarget = null;
     if (!hasFiles(e) || e.defaultPrevented) return;
     e.preventDefault();
     void importFiles(Array.from(e.dataTransfer?.files ?? []));
@@ -128,7 +132,15 @@
   }
 </script>
 
-<svelte:window {onkeydown} {ondragenter} {ondragleave} {ondragover} {ondrop} {onpaste} />
+<svelte:window
+  {onkeydown}
+  {ondragenter}
+  {ondragleave}
+  {ondragover}
+  {ondrop}
+  {onpaste}
+  ondragend={() => (editor.dropTarget = null)}
+/>
 
 <div class="shell">
   <TopBar />
@@ -166,7 +178,7 @@
     </div>
   </div>
   <StatusBar />
-  {#if fileDrag > 0}
+  {#if fileDrag > 0 && !editor.dropTarget}
     <div class="drop-hint" aria-hidden="true"><span>Drop images to add them to the library</span></div>
   {/if}
 </div>

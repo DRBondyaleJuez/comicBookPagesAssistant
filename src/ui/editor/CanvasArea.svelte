@@ -18,14 +18,29 @@
     type ToolPointer,
   } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
+  import { toFrameSpace } from '@canvas/cropHandles';
+  import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
+  import FlipVertical2 from '@lucide/svelte/icons/flip-vertical-2';
+  import { imageTargetFill } from '@core/assets';
+  import {
+    centerImage,
+    containImage,
+    coverImage,
+    polygonContains,
+    rectPolygon,
+    resetImage,
+    scaleImageAround,
+  } from '@core/geometry';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Unlink from '@lucide/svelte/icons/unlink';
-  import { nodeAt, nodesOfEdges } from '@canvas/layoutHit';
+  import { nodeAt, nodesOfEdges, panelAt } from '@canvas/layoutHit';
   import {
     addGuide,
     deleteLayoutNode,
+    setImageFill,
+    setPanelImage,
     detachLayoutNode,
     moveGuide,
     removeGuide,
@@ -34,14 +49,19 @@
   } from '@core/commands';
   import {
     bleedRect,
+    createImageFill,
     findElement,
     formatLength,
     liveArea,
+    type AssetId,
     type ElementId,
+    type ImageFill,
+    type ImageTarget,
     type NodeId,
     type Point,
   } from '@core/model';
-  import { Button, ContextMenu, Kbd, type MenuItem } from '../components';
+  import { Button, ContextMenu, IconButton, Kbd, type MenuItem } from '../components';
+  import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
   import { theme } from '../theme/theme.svelte';
@@ -52,6 +72,7 @@
   const doc = getDocumentContext();
   const editor = getEditorContext();
   const actions = getElementActionsContext();
+  const assets = getAssetManager();
 
   let stageEl: HTMLDivElement | undefined = $state();
   let renderer = $state.raw<Renderer | null>(null);
@@ -181,6 +202,15 @@
     setEditingShape: (id) => {
       editor.editingShapeId = id;
     },
+    get crop() {
+      return editor.crop;
+    },
+    setCropFill: (fill) => {
+      if (editor.crop) editor.crop = { ...editor.crop, fill };
+    },
+    finishCrop: () => {
+      actions.finishCrop();
+    },
     setSelection: (ids) => editor.selectElements(ids),
     setLayoutSelection: (selection) => editor.selectLayout(selection),
     setLayoutHover: (hover) => {
@@ -210,6 +240,7 @@
       snapPoint,
       formatLength: (mm) => formatLength(mm, settings.unit, settings.dpi),
     });
+    r.setImageSource((hash) => assets.imageUrl(hash));
     renderer = r;
     const ro = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -251,7 +282,7 @@
 
   $effect(() => {
     // While editing points the anchors replace the transformer.
-    renderer?.setSelection(editor.editingShapeId ? [] : editor.selectedElementIds);
+    renderer?.setSelection(editor.editingShapeId || editor.crop ? [] : editor.selectedElementIds);
   });
 
   $effect(() => {
@@ -274,11 +305,28 @@
   });
 
   $effect(() => {
+    renderer?.setCrop(editor.crop);
+  });
+
+  $effect(() => {
+    renderer?.setDropTarget(editor.dropTarget);
+  });
+
+  // Crop mode ends if its image goes away (undo, delete, another page).
+  $effect(() => {
+    const crop = editor.crop;
+    if (!crop) return;
+    const fill = imageTargetFill(doc.project, crop.pageId, crop.target);
+    if (fill?.type !== 'image' || crop.pageId !== editor.currentPageId) untrack(() => actions.cancelCrop());
+  });
+
+  $effect(() => {
+    const cropping = !!editor.crop;
     renderer?.setLayoutHighlight({
-      hoverPanel: editor.hoveredPanelId,
-      hoverEdge: editor.hoveredEdgeId,
-      panels: editor.selectedPanelIds,
-      edges: editor.selectedEdgeIds,
+      hoverPanel: cropping ? null : editor.hoveredPanelId,
+      hoverEdge: cropping ? null : editor.hoveredEdgeId,
+      panels: cropping ? [] : editor.selectedPanelIds,
+      edges: cropping ? [] : editor.selectedEdgeIds,
       nodes: visibleNodes,
       hoverNode: editor.hoveredNodeId,
       invalidNode: editor.invalidNodeId,
@@ -287,11 +335,13 @@
 
   /** The tool that handles plain pointer input on the canvas. */
   const pointerTool = $derived<CanvasToolId>(
-    editor.editingShapeId && editor.tool === 'select'
-      ? 'points'
-      : editor.tool === 'split' || editor.tool === 'line' || editor.tool === 'shape'
-        ? editor.tool
-        : 'select',
+    editor.crop
+      ? 'crop'
+      : editor.editingShapeId && editor.tool === 'select'
+        ? 'points'
+        : editor.tool === 'split' || editor.tool === 'line' || editor.tool === 'shape'
+          ? editor.tool
+          : 'select',
   );
 
   /** The shape in point-editing mode, while it still exists on this page. */
@@ -327,15 +377,21 @@
     return group ? group.name.trim() || 'Group' : null;
   });
 
-  /** Double-click a group to edit inside it; double-click empty space to step back out. */
+  /**
+   * Double-click a group to edit inside it, an image to reframe it, a polygon
+   * to edit its points; double-click empty space to step back out of a group.
+   */
   function ondblclick(e: MouseEvent) {
     if (!renderer || handMode || pointerTool !== 'select') return;
     const hit = renderer.hitTest(local(e), editor.isolatedGroupId);
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
     if (hit?.kind === 'element') {
-      const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
       const element = page ? findElement(page.elements, hit.id)?.element : undefined;
       if (element?.type === 'group' && !hit.locked) actions.enterGroup(hit.id);
-      else if (
+      else if (element?.type === 'shape' && element.fill.type === 'image' && !hit.locked) {
+        editor.selectElements([hit.id]);
+        actions.startCrop({ kind: 'shape', id: hit.id });
+      } else if (
         element?.type === 'shape' &&
         (element.shape === 'polygon' || element.shape === 'path') &&
         !hit.locked
@@ -345,7 +401,116 @@
       }
     } else if (!hit && editor.isolatedGroupId) {
       actions.exitGroup();
+    } else if (!hit && page) {
+      const world = screenToWorld(editor.viewTransform, local(e));
+      const panelId = panelAt(page.layout, liveArea(settings), world);
+      const panel = panelId ? page.layout.panels.find((p) => p.id === panelId) : undefined;
+      if (panel?.fill.type === 'image') {
+        editor.selectLayout({ panels: [panel.id], edges: [] });
+        actions.startCrop({ kind: 'panel', id: panel.id });
+      } else if (
+        !panel &&
+        page.background.type === 'image' &&
+        polygonContains(rectPolygon(bleedRect(settings)), world)
+      ) {
+        actions.startCrop({ kind: 'background' });
+      }
     }
+  }
+
+  // ---------- image drops ----------
+
+  const ASSET_TYPE = 'application/x-cbpm-asset';
+  const carriesImage = (e: DragEvent) =>
+    !!e.dataTransfer && (e.dataTransfer.types.includes(ASSET_TYPE) || e.dataTransfer.types.includes('Files'));
+
+  /** What an image dropped at this point would fill: a frame shape, a panel or the page background. */
+  function dropTargetAt(e: DragEvent): ImageTarget | null {
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    if (!renderer || !page) return null;
+    const screen = local(e);
+    const world = screenToWorld(editor.viewTransform, screen);
+    const hit = renderer.hitTest(screen);
+    if (hit?.kind === 'element' && !hit.locked) {
+      const element = findElement(page.elements, hit.id)?.element;
+      if (
+        element?.type === 'shape' &&
+        element.closed &&
+        (element.actsAsPanel || element.fill.type === 'image')
+      ) {
+        return { kind: 'shape', id: element.id };
+      }
+    }
+    if (!hit || hit.kind !== 'element' || hit.layer === 'below') {
+      const panelId = panelAt(page.layout, liveArea(settings), world);
+      if (panelId) return { kind: 'panel', id: panelId };
+    }
+    return polygonContains(rectPolygon(bleedRect(settings)), world) ? { kind: 'background' } : null;
+  }
+
+  function ondragover(e: DragEvent) {
+    if (!carriesImage(e) || editor.crop) return;
+    const target = dropTargetAt(e);
+    editor.dropTarget = target;
+    if (!target) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  }
+
+  function ondragleave(e: DragEvent) {
+    if (!stageEl?.contains(e.relatedTarget as Node | null)) editor.dropTarget = null;
+  }
+
+  async function ondrop(e: DragEvent) {
+    const target = editor.dropTarget ?? (carriesImage(e) ? dropTargetAt(e) : null);
+    editor.dropTarget = null;
+    const pageId = editor.currentPageId;
+    if (!target || !pageId || !e.dataTransfer) return;
+    e.preventDefault();
+    let assetId = e.dataTransfer.getData(ASSET_TYPE) as AssetId | '';
+    if (!assetId) {
+      const [first] = await assets.importFiles(doc, Array.from(e.dataTransfer.files));
+      if (!first) return;
+      assetId = first.id;
+    }
+    if (!doc.project.assets[assetId]) return;
+    placeImage(pageId, target, createImageFill(assetId));
+  }
+
+  function placeImage(pageId: string, target: ImageTarget, image: ImageFill) {
+    const page = doc.project.pages[pageId as never];
+    if (!page) return;
+    if (target.kind === 'panel') {
+      doc.run(setPanelImage, { pageId: page.id, panelId: target.id, image });
+      editor.selectLayout({ panels: [target.id], edges: [] });
+      editor.selectElements([]);
+    } else {
+      doc.run(setImageFill, { pageId: page.id, target, image });
+      if (target.kind === 'shape') editor.selectElements([target.id]);
+    }
+  }
+
+  // ---------- crop mode ----------
+
+  type CropAction = 'cover' | 'contain' | 'center' | 'reset' | 'flipX' | 'flipY';
+  function cropAction(action: CropAction) {
+    const crop = editor.crop;
+    const asset = crop ? doc.project.assets[crop.fill.assetId] : undefined;
+    if (!crop || !asset) return;
+    const f = crop.fill;
+    const fill =
+      action === 'cover'
+        ? coverImage(f)
+        : action === 'contain'
+          ? containImage(f, asset, crop.frame)
+          : action === 'center'
+            ? centerImage(f)
+            : action === 'reset'
+              ? resetImage(f)
+              : action === 'flipX'
+                ? { ...f, flipX: !f.flipX }
+                : { ...f, flipY: !f.flipY };
+    editor.crop = { ...crop, fill };
   }
 
   // Fitting frames the page with its bleed; refit when the page size changes.
@@ -385,6 +550,15 @@
     if (!el) return;
     const onwheel = (e: WheelEvent) => {
       e.preventDefault();
+      const crop = editor.crop;
+      const asset = crop ? doc.project.assets[crop.fill.assetId] : undefined;
+      if (crop && asset && !(e.ctrlKey || e.metaKey)) {
+        // In crop mode the wheel zooms the image around the pointer.
+        const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
+        const pivot = toFrameSpace(crop, screenToWorld(editor.viewTransform, local(e)));
+        editor.crop = { ...crop, fill: scaleImageAround(crop.fill, asset, crop.frame, factor, pivot) };
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         // Trackpad pinch arrives as Ctrl+wheel with small deltas.
         editor.zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025)), local(e));
@@ -538,7 +712,7 @@
   function onkey(e: KeyboardEvent, down: boolean) {
     modHeld = e.ctrlKey || e.metaKey;
     const target = e.target as HTMLElement | null;
-    if (down && e.key === 'Escape' && (tools.cancel() || stopEditingShape())) {
+    if (down && e.key === 'Escape' && (tools.cancel() || stopEditingShape() || actions.finishCrop())) {
       e.preventDefault();
       e.stopImmediatePropagation();
       return;
@@ -674,6 +848,9 @@
     {onpointerdown}
     {oncontextmenu}
     {ondblclick}
+    {ondragover}
+    {ondragleave}
+    {ondrop}
     {onpointermove}
     onpointerup={endPointer}
     onpointercancel={endPointer}
@@ -684,7 +861,40 @@
       if (!tools.busy) tools.leave();
     }}
   ></div>
-  {#if editor.canvasHint}
+  {#if editor.crop}
+    <div class="crop-bar" role="toolbar" aria-label="Crop image">
+      <Button size="sm" variant="ghost" onclick={() => cropAction('cover')}>Fill</Button>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('contain')}>Fit</Button>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('center')}>Center</Button>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('reset')}>Reset</Button>
+      <IconButton
+        icon={FlipHorizontal2}
+        size="sm"
+        label="Flip horizontally"
+        onclick={() => cropAction('flipX')}
+      />
+      <IconButton
+        icon={FlipVertical2}
+        size="sm"
+        label="Flip vertically"
+        onclick={() => cropAction('flipY')}
+      />
+      <Button size="sm" variant="primary" onclick={() => actions.finishCrop()}>Done</Button>
+    </div>
+  {/if}
+  {#if editor.crop}
+    <div class="tool-hint" role="status">
+      Drag to move · corners to scale · round handle to rotate · wheel to zoom · <Kbd>Esc</Kbd> done
+    </div>
+  {:else if editor.dropTarget}
+    <div class="tool-hint" role="status">
+      {editor.dropTarget.kind === 'background'
+        ? 'Drop to use as the page background'
+        : editor.dropTarget.kind === 'panel'
+          ? 'Drop to fill this panel'
+          : 'Drop to fill this frame'}
+    </div>
+  {:else if editor.canvasHint}
     <div class="tool-hint" role="status">{editor.canvasHint}</div>
   {:else if editor.tool === 'split'}
     <div class="tool-hint" role="status">
@@ -751,6 +961,21 @@
   }
   .stage.panning {
     cursor: grabbing;
+  }
+  .crop-bar {
+    position: absolute;
+    top: calc(20px + var(--space-4));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
   }
   .isolation {
     position: absolute;

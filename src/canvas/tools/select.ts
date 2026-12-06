@@ -1,4 +1,4 @@
-import { MIN_PANEL_SIZE, moveDivider, moveElements, moveLayoutNodes } from '@core/commands';
+import { MIN_PANEL_SIZE, moveDivider, moveElements, moveLayoutNodes, swapPanelImages } from '@core/commands';
 import { elementBounds, rectFromPoints, rectsIntersect, unionRects, type SnapGuide } from '@core/geometry';
 import {
   computeLayout,
@@ -77,6 +77,15 @@ type Gesture =
       /** Last accepted drag, or null while nothing valid has been previewed. */
       delta: Point | null;
       keepAngle: boolean;
+    }
+  | {
+      /** Alt-drag from a panel with an image onto another panel swaps their images. */
+      kind: 'swap';
+      pointerId: number;
+      startScreen: Point;
+      from: PanelId;
+      to: PanelId | null;
+      dragging: boolean;
     };
 
 /**
@@ -181,6 +190,21 @@ export class SelectTool implements Tool {
       return;
     }
 
+    if (p.alt && layoutHits && page && !hit) {
+      const from = panelAt(page.layout, ctx.live, p.world);
+      if (from && page.layout.panels.find((x) => x.id === from)?.fill.type === 'image') {
+        this.gesture = {
+          kind: 'swap',
+          pointerId: p.pointerId,
+          startScreen: p.screen,
+          from,
+          to: null,
+          dragging: false,
+        };
+        return;
+      }
+    }
+
     const base = p.shift ? [...ctx.selection] : [];
     if (!p.shift && ctx.selection.length) ctx.setSelection([]);
     this.gesture = {
@@ -242,6 +266,17 @@ export class SelectTool implements Tool {
         if (g.kind === 'divider') this.dragDivider(ctx, g, pointer);
         else this.dragNode(ctx, g, pointer);
       });
+      return;
+    }
+
+    if (g.kind === 'swap') {
+      if (!g.dragging && travelled < DRAG_THRESHOLD) return;
+      g.dragging = true;
+      const page = ctx.project.pages[ctx.pageId];
+      const over = page ? panelAt(page.layout, ctx.live, p.world) : null;
+      g.to = over && over !== g.from ? over : null;
+      ctx.renderer.setDropTarget(g.to ? { kind: 'panel', id: g.to } : null);
+      ctx.setHint(g.to ? 'Release to swap the images' : 'Drag onto another panel to swap images');
       return;
     }
 
@@ -315,6 +350,17 @@ export class SelectTool implements Tool {
       if (!g.dragging) this.clickPanel(ctx, g.panel, p.shift);
       return;
     }
+    if (g.kind === 'swap') {
+      ctx.renderer.setDropTarget(null);
+      ctx.setHint(null);
+      if (!g.dragging) this.clickPanel(ctx, g.from, false);
+      else if (g.to && ctx.pageId) {
+        ctx.run(swapPanelImages, { pageId: ctx.pageId, a: g.from, b: g.to });
+        ctx.setSelection([]);
+        ctx.setLayoutSelection({ panels: [g.to], edges: [] });
+      }
+      return;
+    }
     ctx.renderer.setSmartGuides([]);
     if (g.kind === 'divider') {
       if (!g.dragging) {
@@ -356,6 +402,7 @@ export class SelectTool implements Tool {
     ctx.setHint(null);
     if (g.kind === 'move') ctx.renderer.endPreview();
     else if (g.kind === 'divider' || g.kind === 'node') ctx.renderer.previewLayout(null);
+    else if (g.kind === 'swap') ctx.renderer.setDropTarget(null);
     else ctx.setSelection(g.base);
     return true;
   }

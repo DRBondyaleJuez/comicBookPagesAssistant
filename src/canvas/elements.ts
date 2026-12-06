@@ -10,9 +10,10 @@ import type {
   TextStyle,
 } from '@core/model';
 
+import { IMAGE_PLACEHOLDER, nativeContext, paintImageFill, type ImageResolver } from './images';
+
 /** Points to mm. */
 export const PT_TO_MM = 25.4 / 72;
-const IMAGE_PLACEHOLDER = '#b9b2a6';
 
 export function fillColor(fill: Fill): string | undefined {
   if (fill.type === 'color') return fill.color;
@@ -44,6 +45,8 @@ export interface ElementLook {
   gutter: number;
   /** Page color, for knockout outlines. */
   paper: string;
+  /** Decoded images for image fills; without it they draw as placeholders. */
+  images?: ImageResolver;
 }
 
 export const DEFAULT_LOOK: ElementLook = { gutter: 3, paper: '#ffffff' };
@@ -180,6 +183,7 @@ function shapeNodes(e: ShapeElement, look: ElementLook): Konva.Shape[] {
       }),
     );
   }
+  const image = e.fill.type === 'image' ? e.fill.image : null;
   nodes.push(
     new Konva.Shape({
       ...box,
@@ -197,6 +201,22 @@ function shapeNodes(e: ShapeElement, look: ElementLook): Konva.Shape[] {
         shadowForStrokeEnabled: false,
       }),
       sceneFunc(ctx, shape) {
+        traceShape(ctx, local);
+        if (!image) {
+          ctx.fillStrokeShape(shape);
+          return;
+        }
+        // Image fills draw clipped to the outline, then the stroke on top.
+        const native = nativeContext(ctx as unknown as { _context: unknown });
+        native.save();
+        native.clip();
+        paintImageFill(native, look.images, e.id, image, { x: 0, y: 0, width: e.width, height: e.height });
+        native.restore();
+        traceShape(ctx, local);
+        ctx.strokeShape(shape);
+      },
+      // The hit area is the outline, never the image's pixels.
+      hitFunc(ctx, shape) {
         traceShape(ctx, local);
         ctx.fillStrokeShape(shape);
       },

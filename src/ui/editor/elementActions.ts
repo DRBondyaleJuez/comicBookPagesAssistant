@@ -11,13 +11,17 @@ import {
   reorderElements,
   setElementLayer,
   updateElement,
+  updateImageFill,
 } from '@core/commands';
+import { imageTargetFill, imageTargetFrame } from '@core/assets';
 import { translateElement, type AlignEdge, type DistributeAxis, type DistributeMode } from '@core/geometry';
 import {
   cloneElementsWithNewIds,
   flattenElements,
   type Element,
   type ElementId,
+  type ImageFill,
+  type ImageTarget,
   type Page,
   type ZLayer,
   findElement,
@@ -55,6 +59,74 @@ export class ElementActions {
 
   get selected(): ElementId[] {
     return this.selectedElements.map((e) => e.id);
+  }
+
+  /** The single selected panel or shape, when it shows an image. */
+  get selectedImageTarget(): ImageTarget | null {
+    const page = this.page;
+    if (!page) return null;
+    const panels = this.editor.selectedPanelIds;
+    const elements = this.selectedElements;
+    let target: ImageTarget | null = null;
+    if (panels.length === 1 && !elements.length) target = { kind: 'panel', id: panels[0]! };
+    else if (elements.length === 1 && !panels.length && elements[0]!.type === 'shape')
+      target = { kind: 'shape', id: elements[0]!.id };
+    if (!target) return null;
+    return imageTargetFill(this.doc.project, page.id, target)?.type === 'image' ? target : null;
+  }
+
+  /** Enters crop mode for a target's image. False if it has none. */
+  startCrop(target: ImageTarget): boolean {
+    const pageId = this.editor.currentPageId;
+    if (!pageId) return false;
+    this.finishCrop();
+    const fill = imageTargetFill(this.doc.project, pageId, target);
+    const frame = imageTargetFrame(this.doc.project, pageId, target);
+    if (fill?.type !== 'image' || !frame) return false;
+    const image = JSON.parse(JSON.stringify(fill.image)) as ImageFill;
+    this.editor.editingShapeId = null;
+    this.editor.crop = {
+      pageId,
+      target,
+      targetId: target.kind === 'background' ? 'background' : target.id,
+      fill: image,
+      original: image,
+      frame: frame.frame,
+      rotation: frame.rotation,
+    };
+    return true;
+  }
+
+  /** Ends crop mode and keeps the new framing as one undo step. False when not cropping. */
+  finishCrop(): boolean {
+    const crop = this.editor.crop;
+    if (!crop) return false;
+    this.editor.crop = null;
+    const { offsetX, offsetY, scale, rotation, flipX, flipY } = crop.fill;
+    const o = crop.original;
+    const changed =
+      offsetX !== o.offsetX ||
+      offsetY !== o.offsetY ||
+      scale !== o.scale ||
+      rotation !== o.rotation ||
+      flipX !== o.flipX ||
+      flipY !== o.flipY;
+    if (changed && this.doc.project.pages[crop.pageId]) {
+      this.doc.run(updateImageFill, {
+        pageId: crop.pageId,
+        target: crop.target,
+        patch: { offsetX, offsetY, scale, rotation, flipX, flipY },
+        label: 'Crop image',
+      });
+    }
+    return true;
+  }
+
+  /** Leaves crop mode without keeping the new framing. */
+  cancelCrop(): boolean {
+    if (!this.editor.crop) return false;
+    this.editor.crop = null;
+    return true;
   }
 
   /** Selected elements that are not locked. */

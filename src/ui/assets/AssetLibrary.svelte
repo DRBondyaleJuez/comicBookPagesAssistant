@@ -197,7 +197,13 @@
     {#each visible as row (row.asset.id)}
       {@const a = row.asset}
       {@const url = manager.thumbnailUrl(a.hash)}
-      <li class="card" draggable="true" ondragstart={(e) => ondragstart(e, a)} aria-label={a.name}>
+      <li
+        class="card"
+        draggable="true"
+        ondragstart={(e) => ondragstart(e, a)}
+        ondragend={() => (editor.dropTarget = null)}
+        aria-label={a.name}
+      >
         <div class="thumb" class:alpha={a.hasAlpha} title={a.hasAlpha ? 'Has transparency' : undefined}>
           {#if url}
             <img src={url} alt="" draggable="false" />

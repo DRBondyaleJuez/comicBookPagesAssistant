@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import type { CropView } from '@canvas/cropHandles';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
@@ -6,6 +7,8 @@ import type {
   EdgeId,
   Element,
   ElementId,
+  ImageFill,
+  ImageTarget,
   NodeId,
   PageId,
   PanelId,
@@ -14,6 +17,12 @@ import type {
   ShapeKind,
 } from '@core/model';
 import { selectRange } from '../lib/sorter';
+
+/** Crop mode: the image being reframed, on which page, and its framing before. */
+export interface CropSession extends CropView {
+  pageId: PageId;
+  original: ImageFill;
+}
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
 export type InspectorTab = 'design' | 'page' | 'layers';
@@ -153,6 +162,10 @@ export class EditorState {
   shapeKind = $state<ShapeKind>('rect');
   /** Polygon or path in point-editing mode. */
   editingShapeId = $state<ElementId | null>(null);
+  /** An image fill being reframed (crop mode). Replaced, never mutated. */
+  crop = $state.raw<CropSession | null>(null);
+  /** Where a dragged image would land, for the drop hint. */
+  dropTarget = $state.raw<ImageTarget | null>(null);
   hoveredNodeId = $state<NodeId | null>(null);
   /** A node being dragged somewhere the layout refuses. */
   invalidNodeId = $state<NodeId | null>(null);

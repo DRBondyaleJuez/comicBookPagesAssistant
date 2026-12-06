@@ -2,6 +2,7 @@ import type { CommandDefinition } from '@core/commands';
 import type {
   EdgeId,
   ElementId,
+  ImageFill,
   NodeId,
   PageId,
   PanelId,
@@ -10,6 +11,7 @@ import type {
   Rect,
   ShapeKind,
 } from '@core/model';
+import type { CropView } from '../cropHandles';
 import type { Renderer } from '../renderer';
 import type { SnapSettings } from './snapping';
 
@@ -58,6 +60,12 @@ export interface ToolContext {
   /** The polygon or path whose points are being edited, if any. */
   readonly editingShapeId: ElementId | null;
   setEditingShape(id: ElementId | null): void;
+  /** The image being reframed in crop mode, if any. */
+  readonly crop: CropView | null;
+  /** Previews a new framing for the image in crop mode. */
+  setCropFill(fill: ImageFill): void;
+  /** Ends crop mode, keeping the framing as one undo step. */
+  finishCrop(): void;
   setSelection(ids: readonly ElementId[]): void;
   setLayoutSelection(selection: Partial<LayoutSelection>): void;
   /** Panel or divider under the pointer, for hover outlines. */

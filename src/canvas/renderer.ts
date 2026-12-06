@@ -1,9 +1,10 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
-import type { PathNode, SnapGuide } from '@core/geometry';
+import { boundingBox, type PathNode, type SnapGuide } from '@core/geometry';
 import { computeLayout, computePanels, panelOutlines } from '@core/layout';
 import {
   bleedRect,
+  findElement,
   liveArea,
   type EdgeId,
   type Element,
@@ -14,12 +15,21 @@ import {
   type Page,
   type PanelId,
   type PageId,
+  type ImageTarget,
   type Point,
   type ShapeElement,
   type Project,
   type Rect,
 } from '@core/model';
+import { cropHandles, type CropView } from './cropHandles';
 import { buildElement, fillColor, tracePolygon, traceShape, type ElementLook } from './elements';
+import {
+  ImageLoader,
+  nativeContext,
+  paintImageFill,
+  type ImageResolver,
+  type ImageUrlResolver,
+} from './images';
 import { screenToWorld, worldToScreen, type View } from './viewport';
 
 export interface OverlayOptions {
@@ -185,6 +195,20 @@ export class Renderer {
   private shapeHandles: ShapePreview | null = null;
   /** Elements changed since the hit canvas was last drawn. */
   private hitStale = false;
+  private imageLoader: ImageLoader | null = null;
+  /** An image being reframed: drawn with its preview fill, a ghost and handles. */
+  private crop: CropView | null = null;
+  /** Where a dragged image would land. */
+  private dropTarget: ImageTarget | null = null;
+  private readonly imageGroup = new Konva.Group({ listening: false });
+  private readonly images: ImageResolver = {
+    asset: (id) => this.store.project.assets[id] ?? null,
+    source: (id) => {
+      const asset = this.store.project.assets[id];
+      return asset && this.imageLoader ? this.imageLoader.get(asset.hash) : null;
+    },
+    fill: (targetId, fill) => (this.crop && this.crop.targetId === targetId ? this.crop.fill : fill),
+  };
   /** A layout shown instead of the page's while a divider is dragged. */
   private layoutPreview: LayoutGraph | null = null;
   private readonly marquee: Konva.Rect = new Konva.Rect({
@@ -249,6 +273,7 @@ export class Renderer {
     this.layers.below.add(this.backgroundGroup);
     this.layers.overlays.add(
       this.overlayGroup,
+      this.imageGroup,
       this.layoutGroup,
       this.guideGroup,
       this.previewGuide,
@@ -281,8 +306,36 @@ export class Renderer {
 
   destroy() {
     this.unsubscribe();
+    this.imageLoader?.dispose();
     this.stage.destroy();
     this.elementNodes.clear();
+  }
+
+  /** Where image bytes come from; image fills show placeholders until this is set. */
+  setImageSource(resolve: ImageUrlResolver) {
+    this.imageLoader?.dispose();
+    this.imageLoader = new ImageLoader(resolve, () => this.stage.batchDraw());
+    this.stage.batchDraw();
+  }
+
+  /** Shows an image being reframed (crop mode); null ends it. */
+  setCrop(crop: CropView | null) {
+    this.crop = crop;
+    this.drawImageOverlay();
+    this.stage.batchDraw();
+  }
+
+  /** Highlights where a dragged image would land; null clears it. */
+  setDropTarget(target: ImageTarget | null) {
+    const same =
+      target === this.dropTarget ||
+      (!!target &&
+        !!this.dropTarget &&
+        target.kind === this.dropTarget.kind &&
+        (target.kind === 'background' || target.id === (this.dropTarget as { id: string }).id));
+    if (same) return;
+    this.dropTarget = target;
+    this.drawImageOverlay();
   }
 
   setSize(width: number, height: number) {
@@ -297,6 +350,7 @@ export class Renderer {
       layer.position({ x: view.x, y: view.y });
     }
     if (zoomChanged) {
+      this.drawImageOverlay();
       this.drawOverlays(true);
       this.drawSmartGuides();
       this.drawLayoutOverlay();
@@ -592,6 +646,101 @@ export class Renderer {
     }
   }
 
+  /** The drop-target highlight and the crop ghost and handles. */
+  private drawImageOverlay() {
+    const group = this.imageGroup;
+    group.destroyChildren();
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    const project = this.store.project;
+    const page = this.pageId ? project.pages[this.pageId] : undefined;
+    const target = this.dropTarget;
+    if (target && page) {
+      const style = { stroke: color, strokeWidth: 3, strokeScaleEnabled: false, listening: false };
+      const tint = { fill: color, opacity: 0.14, listening: false };
+      if (target.kind === 'background') {
+        const b = bleedRect(project.settings);
+        group.add(new Konva.Rect({ ...b, ...tint }), new Konva.Rect({ ...b, ...style }));
+      } else if (target.kind === 'panel') {
+        const shape = computePanels(page.layout, project.settings).find((s) => s.id === target.id);
+        if (shape) {
+          const points = shape.polygon.flatMap((q) => [q.x, q.y]);
+          group.add(
+            new Konva.Line({ points, closed: true, ...tint }),
+            new Konva.Line({ points, closed: true, ...style }),
+          );
+        }
+      } else {
+        const found = findElement(page.elements, target.id)?.element;
+        if (found?.type === 'shape') {
+          const cx = found.x + found.width / 2;
+          const cy = found.y + found.height / 2;
+          const at = { x: cx, y: cy, offsetX: cx, offsetY: cy, rotation: found.rotation };
+          for (const look of [tint, style]) {
+            group.add(
+              new Konva.Shape({
+                ...at,
+                ...look,
+                sceneFunc(ctx, node) {
+                  traceShape(ctx, found);
+                  ctx.fillStrokeShape(node);
+                },
+              }),
+            );
+          }
+        }
+      }
+    }
+
+    const crop = this.crop;
+    const asset = crop ? project.assets[crop.fill.assetId] : undefined;
+    if (crop && asset) {
+      const images = this.images;
+      const pivot = { x: crop.frame.x + crop.frame.width / 2, y: crop.frame.y + crop.frame.height / 2 };
+      // The whole image, faint, so the parts outside the frame show.
+      group.add(
+        new Konva.Shape({
+          listening: false,
+          sceneFunc(ctx) {
+            const n = nativeContext(ctx as unknown as { _context: unknown });
+            n.save();
+            n.translate(pivot.x, pivot.y);
+            n.rotate((crop.rotation * Math.PI) / 180);
+            n.translate(-pivot.x, -pivot.y);
+            paintImageFill(n, images, crop.targetId, crop.fill, crop.frame, 0.38);
+            n.restore();
+          },
+        }),
+      );
+      const h = cropHandles(crop, asset, z);
+      const line = { stroke: color, strokeWidth: 1.5, strokeScaleEnabled: false, listening: false };
+      group.add(
+        new Konva.Line({
+          points: h.corners.flatMap((q) => [q.x, q.y]),
+          closed: true,
+          ...line,
+          dash: [6 / z, 4 / z],
+        }),
+        new Konva.Line({ points: [h.topMid.x, h.topMid.y, h.rotate.x, h.rotate.y], ...line }),
+        new Konva.Circle({ x: h.rotate.x, y: h.rotate.y, radius: 5 / z, fill: '#ffffff', ...line }),
+      );
+      const size = 9 / z;
+      for (const q of h.corners) {
+        group.add(
+          new Konva.Rect({
+            x: q.x - size / 2,
+            y: q.y - size / 2,
+            width: size,
+            height: size,
+            fill: '#ffffff',
+            ...line,
+          }),
+        );
+      }
+    }
+    this.layers.overlays.batchDraw();
+  }
+
   private drawShapePreview(preview: ShapePreview) {
     const z = this.view.zoom;
     const color = this.colors.selection;
@@ -873,6 +1022,7 @@ export class Renderer {
       this.drawOverlays(true);
     }
     this.last = { ...this.last, project, page };
+    if (this.crop || this.dropTarget) this.drawImageOverlay();
     this.stage.batchDraw();
   }
 
@@ -882,13 +1032,14 @@ export class Renderer {
     const layer = this.backgroundGroup;
     layer.destroyChildren();
     const b = bleedRect(project.settings);
+    const bg = page.background;
     layer.add(
       new Konva.Rect({
         x: b.x,
         y: b.y,
         width: b.width,
         height: b.height,
-        fill: page.background.type === 'color' ? page.background.color : '#ffffff',
+        fill: bg.type === 'color' ? bg.color : '#ffffff',
         shadowColor: this.colors.shadow,
         shadowBlur: 24,
         shadowOffsetY: 6,
@@ -896,6 +1047,24 @@ export class Renderer {
         shadowForStrokeEnabled: false,
       }),
     );
+    if (bg.type === 'image') {
+      const images = this.images;
+      layer.add(
+        new Konva.Shape({
+          ...b,
+          listening: false,
+          sceneFunc(ctx) {
+            const n = nativeContext(ctx as unknown as { _context: unknown });
+            n.save();
+            n.beginPath();
+            n.rect(0, 0, b.width, b.height);
+            n.clip();
+            paintImageFill(n, images, 'background', bg.image, { ...b, x: 0, y: 0 });
+            n.restore();
+          },
+        }),
+      );
+    }
   }
 
   private drawPanels(project: Project, page: Page) {
@@ -907,12 +1076,15 @@ export class Renderer {
       if (!panel) continue;
       const { outer, radius, inner, innerRadius } = panelOutlines(panel, shape.polygon);
       const { width, color, dash } = panel.border;
+      const image = panel.fill.type === 'image' ? panel.fill.image : null;
+      const frame = boundingBox(shape.polygon);
+      const images = this.images;
       layer.add(
         new Konva.Shape({
           id: panel.id,
           name: 'panel',
           listening: false,
-          fill: fillColor(panel.fill),
+          fill: image ? undefined : fillColor(panel.fill),
           stroke: width > 0 ? color : undefined,
           strokeWidth: width,
           strokeEnabled: width > 0,
@@ -920,6 +1092,15 @@ export class Renderer {
           lineJoin: radius > 0 || panel.borderEffect.rough > 0 ? 'round' : 'miter',
           sceneFunc(ctx, node) {
             tracePolygon(ctx, outer, radius);
+            if (image) {
+              // The image is clipped to the panel; the border draws over it.
+              const n = nativeContext(ctx as unknown as { _context: unknown });
+              n.save();
+              n.clip();
+              paintImageFill(n, images, panel.id, image, frame);
+              n.restore();
+              tracePolygon(ctx, outer, radius);
+            }
             ctx.fillStrokeShape(node);
           },
         }),
@@ -954,6 +1135,7 @@ export class Renderer {
     const look: ElementLook = {
       gutter: page.layout.gutter,
       paper: page.background.type === 'color' ? page.background.color : '#ffffff',
+      images: this.images,
     };
     const lookKey = `${look.gutter}|${look.paper}`;
     const seen = new Set<ElementId>();

@@ -11,6 +11,8 @@
   import DividerInspector from './DividerInspector.svelte';
   import LayoutInspector from './LayoutInspector.svelte';
   import ShapeInspector from './ShapeInspector.svelte';
+  import ImageFillInspector from '../assets/ImageFillInspector.svelte';
+  import BackgroundInspector from '../assets/BackgroundInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
@@ -64,6 +66,20 @@
       {/if}
       {#if selectedShapes.length && selectedShapes.length === selectedElements.length}
         <ShapeInspector shapes={selectedShapes} />
+        {#if selectedShapes.length === 1 && selectedShapes[0]!.fill.type === 'image' && pageId}
+          <ImageFillInspector
+            {pageId}
+            target={{ kind: 'shape', id: selectedShapes[0]!.id }}
+            image={selectedShapes[0]!.fill.image}
+          />
+        {/if}
+      {/if}
+      {#if selectedPanels.length === 1 && selectedPanels[0]!.fill.type === 'image' && pageId}
+        <ImageFillInspector
+          {pageId}
+          target={{ kind: 'panel', id: selectedPanels[0]!.id }}
+          image={selectedPanels[0]!.fill.image}
+        />
       {/if}
       {#if selectedPanels.length}
         <PanelInspector panels={selectedPanels} />
@@ -73,6 +89,9 @@
       {/if}
       {#if page && pageId && !selectedElements.length}
         <LayoutInspector {pageId} layout={page.layout} />
+      {/if}
+      {#if page && !selectedElements.length && !selectedPanels.length && !selectedEdges.length}
+        <BackgroundInspector {page} />
       {/if}
       <Panel title="Page format">
         <dl class="facts">

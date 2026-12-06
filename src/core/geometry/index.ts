@@ -4,3 +4,4 @@ export * from './transform';
 export * from './align';
 export * from './vec';
 export * from './shapes';
+export * from './imageFill';

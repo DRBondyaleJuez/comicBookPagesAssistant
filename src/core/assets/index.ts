@@ -2,15 +2,18 @@ import { boundingBox } from '../geometry';
 import { computePanels } from '../layout/style';
 import {
   bleedRect,
+  findElement,
   flattenElements,
   orderedPageIds,
   type AssetId,
   type AssetRef,
   type Fill,
   type ImageFill,
+  type ImageTarget,
   type PageId,
   type Project,
   type ProjectSettings,
+  type Rect,
 } from '../model';
 
 /** Where an image is used: a panel, a shape or balloon fill, a free image element or a page background. */
@@ -143,3 +146,39 @@ export function downscaleSuggestion(
     saves: Math.round(asset.bytes * (1 - (width * height) / (asset.width * asset.height))),
   };
 }
+
+/** The box an image target's fill covers (before the target's rotation), and that rotation. */
+export interface ImageFrame {
+  frame: Rect;
+  rotation: number;
+}
+
+/** The frame of an image target on a page, or null if the target is gone. */
+export function imageTargetFrame(project: Project, pageId: PageId, target: ImageTarget): ImageFrame | null {
+  const page = project.pages[pageId];
+  if (!page) return null;
+  if (target.kind === 'background') return { frame: bleedRect(project.settings), rotation: 0 };
+  if (target.kind === 'panel') {
+    const shape = computePanels(page.layout, project.settings).find((s) => s.id === target.id);
+    return shape ? { frame: boundingBox(shape.polygon), rotation: 0 } : null;
+  }
+  const found = findElement(page.elements, target.id)?.element;
+  if (found?.type !== 'shape') return null;
+  return {
+    frame: { x: found.x, y: found.y, width: found.width, height: found.height },
+    rotation: found.rotation,
+  };
+}
+
+/** The fill an image target currently has, or null if the target is gone. */
+export function imageTargetFill(project: Project, pageId: PageId, target: ImageTarget): Fill | null {
+  const page = project.pages[pageId];
+  if (!page) return null;
+  if (target.kind === 'background') return page.background;
+  if (target.kind === 'panel') return page.layout.panels.find((p) => p.id === target.id)?.fill ?? null;
+  const found = findElement(page.elements, target.id)?.element;
+  return found?.type === 'shape' ? found.fill : null;
+}
+
+export const sameImageTarget = (a: ImageTarget | null, b: ImageTarget | null) =>
+  !!a && !!b && a.kind === b.kind && (a.kind === 'background' || a.id === (b as { id: string }).id);
