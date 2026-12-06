@@ -23,9 +23,11 @@
   import FlipVertical2 from '@lucide/svelte/icons/flip-vertical-2';
   import { imageTargetFill } from '@core/assets';
   import {
+    FLOATING_IMAGE_SHARE,
     centerImage,
     containImage,
     coverImage,
+    floatingImageSize,
     polygonContains,
     rectPolygon,
     resetImage,
@@ -36,7 +38,9 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Unlink from '@lucide/svelte/icons/unlink';
   import { nodeAt, nodesOfEdges, panelAt } from '@canvas/layoutHit';
+  import { computePanels } from '@core/layout';
   import {
+    addElements,
     addGuide,
     deleteLayoutNode,
     setImageFill,
@@ -49,6 +53,7 @@
   } from '@core/commands';
   import {
     bleedRect,
+    createImageElement,
     createImageFill,
     findElement,
     formatLength,
@@ -58,14 +63,15 @@
     type ImageFill,
     type ImageTarget,
     type NodeId,
+    type PageId,
     type Point,
   } from '@core/model';
   import { Button, ContextMenu, IconButton, Kbd, type MenuItem } from '../components';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
-  import { getEditorContext } from '../stores/editor.svelte';
+  import { getEditorContext, type DropTarget } from '../stores/editor.svelte';
   import { theme } from '../theme/theme.svelte';
-  import { getElementActionsContext } from './elementActions';
+  import { getElementActionsContext, keepsRatio } from './elementActions';
   import { elementMenuItems } from './elementMenu';
   import Ruler from './Ruler.svelte';
 
@@ -286,7 +292,11 @@
   });
 
   $effect(() => {
-    renderer?.setKeepRatio(editor.lockRatio);
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    const selected = page
+      ? editor.selectedElementIds.flatMap((id) => findElement(page.elements, id)?.element ?? [])
+      : [];
+    renderer?.setKeepRatio(keepsRatio(selected, editor.lockRatio));
   });
 
   $effect(() => {
@@ -309,7 +319,8 @@
   });
 
   $effect(() => {
-    renderer?.setDropTarget(editor.dropTarget);
+    const target = editor.dropTarget;
+    renderer?.setDropTarget(target?.kind === 'float' ? null : target);
   });
 
   // Crop mode ends if its image goes away (undo, delete, another page).
@@ -424,12 +435,20 @@
   const carriesImage = (e: DragEvent) =>
     !!e.dataTransfer && (e.dataTransfer.types.includes(ASSET_TYPE) || e.dataTransfer.types.includes('Files'));
 
-  /** What an image dropped at this point would fill: a frame shape, a panel or the page background. */
-  function dropTargetAt(e: DragEvent): ImageTarget | null {
+  /**
+   * Where an image dropped at this point goes: into a frame shape or a panel,
+   * or (on the gutter, outside the panels, or with Shift) onto the page as a
+   * floating image. Ctrl puts it in the page background.
+   */
+  function dropTargetAt(e: DragEvent): DropTarget | null {
     const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
     if (!renderer || !page) return null;
     const screen = local(e);
     const world = screenToWorld(editor.viewTransform, screen);
+    if (e.ctrlKey || e.metaKey) {
+      return polygonContains(rectPolygon(bleedRect(settings)), world) ? { kind: 'background' } : null;
+    }
+    if (e.shiftKey) return { kind: 'float' };
     const hit = renderer.hitTest(screen);
     if (hit?.kind === 'element' && !hit.locked) {
       const element = findElement(page.elements, hit.id)?.element;
@@ -442,10 +461,11 @@
       }
     }
     if (!hit || hit.kind !== 'element' || hit.layer === 'below') {
-      const panelId = panelAt(page.layout, liveArea(settings), world);
-      if (panelId) return { kind: 'panel', id: panelId };
+      // The panel as drawn: the gutter between panels counts as empty.
+      const shape = computePanels(page.layout, settings).find((p) => polygonContains(p.polygon, world));
+      if (shape) return { kind: 'panel', id: shape.id };
     }
-    return polygonContains(rectPolygon(bleedRect(settings)), world) ? { kind: 'background' } : null;
+    return { kind: 'float' };
   }
 
   function ondragover(e: DragEvent) {
@@ -474,7 +494,25 @@
       assetId = first.id;
     }
     if (!doc.project.assets[assetId]) return;
-    placeImage(pageId, target, createImageFill(assetId));
+    if (target.kind === 'float')
+      placeFloating(pageId, assetId, screenToWorld(editor.viewTransform, local(e)));
+    else placeImage(pageId, target, createImageFill(assetId));
+  }
+
+  /** A floating image at its natural size (at most half the page each way), centered on `at`. */
+  function placeFloating(pageId: PageId, assetId: AssetId, at: Point) {
+    const asset = doc.project.assets[assetId];
+    if (!asset) return;
+    const size = floatingImageSize(asset, settings.dpi, {
+      width: settings.width * FLOATING_IMAGE_SHARE,
+      height: settings.height * FLOATING_IMAGE_SHARE,
+    });
+    const element = createImageElement(
+      { x: at.x - size.width / 2, y: at.y - size.height / 2, ...size },
+      asset,
+    );
+    const result = doc.run(addElements, { pageId, elements: [element] });
+    if (result) editor.selectElements(result.ids);
   }
 
   function placeImage(pageId: string, target: ImageTarget, image: ImageFill) {
@@ -890,9 +928,11 @@
     <div class="tool-hint" role="status">
       {editor.dropTarget.kind === 'background'
         ? 'Drop to use as the page background'
-        : editor.dropTarget.kind === 'panel'
-          ? 'Drop to fill this panel'
-          : 'Drop to fill this frame'}
+        : editor.dropTarget.kind === 'float'
+          ? 'Drop to place a floating image · Ctrl-drop for the page background'
+          : editor.dropTarget.kind === 'panel'
+            ? 'Drop to fill this panel · Shift-drop to float it on top'
+            : 'Drop to fill this frame · Shift-drop to float it on top'}
     </div>
   {:else if editor.canvasHint}
     <div class="tool-hint" role="status">{editor.canvasHint}</div>

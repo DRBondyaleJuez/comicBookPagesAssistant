@@ -13,6 +13,7 @@
   import ShapeInspector from './ShapeInspector.svelte';
   import ImageFillInspector from '../assets/ImageFillInspector.svelte';
   import BackgroundInspector from '../assets/BackgroundInspector.svelte';
+  import FloatingImageInspector from '../assets/FloatingImageInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
@@ -36,6 +37,7 @@
   });
 
   const selectedShapes = $derived(selectedElements.filter((e) => e.type === 'shape'));
+  const selectedImages = $derived(selectedElements.filter((e) => e.type === 'image'));
   const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const selectedPanels = $derived(
     page ? page.layout.panels.filter((p) => editor.selectedPanelIds.includes(p.id)) : [],
@@ -73,6 +75,9 @@
             image={selectedShapes[0]!.fill.image}
           />
         {/if}
+      {/if}
+      {#if selectedImages.length && selectedImages.length === selectedElements.length && pageId}
+        <FloatingImageInspector {pageId} images={selectedImages} />
       {/if}
       {#if selectedPanels.length === 1 && selectedPanels[0]!.fill.type === 'image' && pageId}
         <ImageFillInspector

@@ -1,15 +1,8 @@
 <script lang="ts">
+  import { BLEND_OPTIONS } from '../lib/blendModes';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import { setElementLayer, updateElement, updateShapes } from '@core/commands';
-  import {
-    fromMm,
-    toMm,
-    type BlendMode,
-    type Fill,
-    type ShapeElement,
-    type Stroke,
-    type ZLayer,
-  } from '@core/model';
+  import { fromMm, toMm, type Fill, type ShapeElement, type Stroke, type ZLayer } from '@core/model';
   import { Button, ColorPicker, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -88,21 +81,6 @@
     const style = strokeStyle === 'none' ? 'solid' : strokeStyle;
     patch({ stroke: { width, dash: dashFor(width > 0 ? style : 'none', width) } });
   }
-
-  const BLENDS: { value: BlendMode; label: string }[] = [
-    { value: 'normal', label: 'Normal' },
-    { value: 'multiply', label: 'Multiply' },
-    { value: 'screen', label: 'Screen' },
-    { value: 'overlay', label: 'Overlay' },
-    { value: 'darken', label: 'Darken' },
-    { value: 'lighten', label: 'Lighten' },
-    { value: 'color-dodge', label: 'Color dodge' },
-    { value: 'color-burn', label: 'Color burn' },
-    { value: 'hard-light', label: 'Hard light' },
-    { value: 'soft-light', label: 'Soft light' },
-    { value: 'difference', label: 'Difference' },
-    { value: 'luminosity', label: 'Luminosity' },
-  ];
 
   const DEFAULT_SHADOW = { color: '#000000', opacity: 0.35, blur: 2, offsetX: 1, offsetY: 1.5 };
   const shadow = $derived(first.shadow);
@@ -207,7 +185,7 @@
     <Select
       label="Blend mode"
       value={first.blendMode}
-      options={BLENDS}
+      options={BLEND_OPTIONS}
       onchange={(blendMode) => patch({ blendMode })}
     />
     {#if editable}

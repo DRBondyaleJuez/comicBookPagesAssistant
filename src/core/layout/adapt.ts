@@ -174,14 +174,9 @@ function transformElement(e: Element, t: ElementTransform) {
     case 'shape':
       e.stroke.width *= t.size;
       e.cornerRadius *= t.size;
-      if (e.fill.type === 'image') {
-        e.fill.image.offsetX *= t.size;
-        e.fill.image.offsetY *= t.size;
-      }
       break;
     case 'image':
-      e.image.offsetX *= t.size;
-      e.image.offsetY *= t.size;
+      // Image offsets and masks are relative to the box, so they scale with it.
       break;
     case 'text':
       e.style.fontSize *= t.size;

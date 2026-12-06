@@ -41,10 +41,16 @@ async function testImage(page: Page, width: number, height: number) {
 }
 
 /** Drags an image over the canvas and drops it at page mm (x, y): a library asset or a file from the OS. */
-async function dropAt(page: Page, x: number, y: number, what: { asset: string } | { file: string }) {
+async function dropAt(
+  page: Page,
+  x: number,
+  y: number,
+  what: { asset: string } | { file: string },
+  keys: { shiftKey?: boolean; ctrlKey?: boolean } = {},
+) {
   const p = await toScreen(page, x, y);
   return page.evaluate(
-    ({ p, what }) => {
+    ({ p, what, keys }) => {
       const dt = new DataTransfer();
       if ('asset' in what) dt.setData('application/x-cbpm-asset', what.asset);
       else {
@@ -52,14 +58,14 @@ async function dropAt(page: Page, x: number, y: number, what: { asset: string } 
         dt.items.add(new File([bytes], 'Dropped.png', { type: 'image/png' }));
       }
       const el = document.querySelector('[aria-label="Page canvas"]')!;
-      const init = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: p.x, clientY: p.y };
+      const init = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, ...keys };
       el.dispatchEvent(new DragEvent('dragover', init));
       const target = (window as unknown as { cbpmEditor: { dropTarget: { kind: string } | null } }).cbpmEditor
         .dropTarget;
       el.dispatchEvent(new DragEvent('drop', init));
       return target?.kind ?? null;
     },
-    { p, what },
+    { p, what, keys },
   );
 }
 
@@ -143,10 +149,16 @@ test('fill panels and the background with images; crop, swap and remove them', a
   await page.keyboard.up('Alt');
   await expect.poll(async () => (await panelFills(page)).map((f) => f.type)).toEqual([...before].reverse());
 
-  // A file dropped from the OS onto the margin becomes the page background.
-  expect(await dropAt(page, s.width / 2, s.padding.top / 3, { file: await testImage(page, 600, 900) })).toBe(
-    'background',
-  );
+  // A file Ctrl-dropped from the OS onto the margin becomes the page background.
+  expect(
+    await dropAt(
+      page,
+      s.width / 2,
+      s.padding.top / 3,
+      { file: await testImage(page, 600, 900) },
+      { ctrlKey: true },
+    ),
+  ).toBe('background');
   await expect.poll(async () => (await pageData(page)).background.type).toBe('image');
   expect(
     await page.evaluate(() => Object.keys((window as unknown as ImageWin).cbpmStore.project.assets).length),
@@ -156,4 +168,97 @@ test('fill panels and the background with images; crop, swap and remove them', a
   await page.mouse.click(b.x, b.y);
   await inspector.getByRole('button', { name: 'Remove image' }).click();
   await expect.poll(async () => (await panelFills(page)).every((f) => f.type !== 'image')).toBe(true);
+});
+
+type FloatWin = ImageWin & {
+  cbpmStore: {
+    project: {
+      pages: Record<
+        string,
+        {
+          elements: {
+            id: string;
+            type: string;
+            width: number;
+            height: number;
+            lockAspect: boolean;
+            mask: { line: number; side: string } | null;
+            image: { blendMode: string; flipX: boolean };
+          }[];
+        }
+      >;
+    };
+  };
+};
+
+const floating = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as FloatWin;
+    return w.cbpmStore.project.pages[w.cbpmEditor.currentPageId]!.elements;
+  });
+
+test('floating images: place, style and break out of a panel', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  const s = await settings(page);
+  await page.evaluate((s) => {
+    const w = window as unknown as ImageWin;
+    w.cbpmStore.dispatch({
+      type: 'layout.split',
+      payload: {
+        pageId: w.cbpmEditor.currentPageId,
+        through: { x: s.width / 2, y: s.height / 2 },
+        direction: { x: 1, y: 0 },
+      },
+    });
+  }, s);
+
+  // A file dropped on the gutter becomes a floating image, at most half the page each way.
+  const file = await testImage(page, 900, 1200);
+  expect(await dropAt(page, s.width / 2, s.height / 2, { file })).toBe('float');
+  await expect.poll(async () => (await floating(page)).length).toBe(1);
+  const [img] = await floating(page);
+  expect(img!.type).toBe('image');
+  expect(img!.width).toBeLessThanOrEqual(s.width / 2 + 1e-6);
+  expect(img!.height).toBeLessThanOrEqual(s.height / 2 + 1e-6);
+  expect(img!.lockAspect).toBe(true);
+  expect(await panelFills(page)).toEqual([{ type: 'none' }, { type: 'none' }]);
+
+  // Style it from the inspector: aspect lock, blend mode and flip.
+  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  await inspector.getByRole('button', { name: 'Unlock aspect ratio' }).click();
+  await expect.poll(async () => (await floating(page))[0]!.lockAspect).toBe(false);
+  await inspector.getByLabel('Blend mode').selectOption('multiply');
+  await inspector.getByRole('button', { name: 'Flip horizontally' }).click();
+  await expect
+    .poll(async () => (await floating(page))[0]!.image)
+    .toMatchObject({
+      blendMode: 'multiply',
+      flipX: true,
+    });
+
+  // Break it out of a panel: the panel gets the image and the floating copy a mask.
+  await inspector.getByRole('button', { name: 'Break out of panel' }).click();
+  await expect.poll(async () => (await panelFills(page)).filter((f) => f.type === 'image').length).toBe(1);
+  expect((await floating(page))[0]!.mask).toMatchObject({ side: 'above' });
+  await expect(inspector.getByRole('button', { name: 'Remove mask' })).toBeVisible();
+  await inspector.getByLabel('Visible outside the panel').selectOption('below');
+  await expect.poll(async () => (await floating(page))[0]!.mask?.side).toBe('below');
+
+  // Undo takes back the side change, then the whole break-out in one step.
+  await stage(page).focus();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await floating(page))[0]!.mask).toBeNull();
+  expect((await panelFills(page)).every((f) => f.type === 'none')).toBe(true);
+
+  // Shift-drop over a panel floats the image instead of filling the panel.
+  const assetId = await page.evaluate(
+    () => Object.keys((window as unknown as ImageWin).cbpmStore.project.assets)[0]!,
+  );
+  expect(await dropAt(page, s.width / 2, s.height * 0.75, { asset: assetId }, { shiftKey: true })).toBe(
+    'float',
+  );
+  await expect.poll(async () => (await floating(page)).length).toBe(2);
+  expect((await panelFills(page)).every((f) => f.type === 'none')).toBe(true);
 });

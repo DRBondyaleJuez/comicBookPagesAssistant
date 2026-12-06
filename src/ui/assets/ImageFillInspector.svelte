@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { BLEND_OPTIONS } from '../lib/blendModes';
   import Crop from '@lucide/svelte/icons/crop';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Wand from '@lucide/svelte/icons/wand-sparkles';
   import ImageIcon from '@lucide/svelte/icons/image';
   import { dpiQuality, effectiveDpi, imageTargetFrame, LOW_DPI } from '@core/assets';
   import { setImageFill, updateImageFill } from '@core/commands';
-  import type { BlendMode, ImageFill, ImageTarget, PageId } from '@core/model';
+  import type { ImageFill, ImageTarget, PageId } from '@core/model';
   import { Button, Panel, Select, Slider } from '../components';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -25,18 +26,6 @@
   );
   const quality = $derived(dpi === null ? null : dpiQuality(dpi, settings));
   const key = $derived(target.kind === 'background' ? 'background' : target.id);
-
-  const BLENDS: { value: BlendMode; label: string }[] = [
-    { value: 'normal', label: 'Normal' },
-    { value: 'multiply', label: 'Multiply' },
-    { value: 'screen', label: 'Screen' },
-    { value: 'overlay', label: 'Overlay' },
-    { value: 'darken', label: 'Darken' },
-    { value: 'lighten', label: 'Lighten' },
-    { value: 'soft-light', label: 'Soft light' },
-    { value: 'hard-light', label: 'Hard light' },
-    { value: 'luminosity', label: 'Luminosity' },
-  ];
 
   function patch(p: Partial<ImageFill>, merge?: string) {
     doc.run(updateImageFill, { pageId, target, patch: p, merge: merge && `${merge}-${key}` });
@@ -80,7 +69,7 @@
     <Select
       label="Image blend mode"
       value={image.blendMode}
-      options={BLENDS}
+      options={BLEND_OPTIONS}
       onchange={(blendMode) => patch({ blendMode })}
     />
     <div class="buttons">

@@ -21,6 +21,7 @@ import { boundingBox } from '@core/geometry';
 import { computePanels } from '@core/layout';
 import {
   createGroupElement,
+  createImageElement,
   createImageFill,
   createProject,
   createShapeElement,
@@ -46,22 +47,7 @@ function asset(overrides: Partial<AssetRef> = {}): AssetRef {
 }
 
 function imageElement(assetId: AssetRef['id']): ImageElement {
-  const base = createShapeElement({ x: 10, y: 10, width: 50, height: 50 });
-  return {
-    id: newId('element'),
-    type: 'image',
-    name: 'Image',
-    x: 10,
-    y: 10,
-    width: 50,
-    height: 50,
-    rotation: 0,
-    opacity: 1,
-    visible: true,
-    locked: false,
-    zLayer: base.zLayer,
-    image: createImageFill(assetId),
-  };
+  return createImageElement({ x: 10, y: 10, width: 50, height: 50 }, { id: assetId, name: 'Image' });
 }
 
 function setup() {

@@ -1,11 +1,13 @@
-import { DEFAULT_TEXT_STYLE } from './factories';
+import { DEFAULT_TEXT_STYLE, createImageFill } from './factories';
 import { newId } from './ids';
 import type { Rect } from './primitives';
 import type {
   BalloonElement,
   BalloonKind,
   Element,
+  AssetRef,
   GroupElement,
+  ImageElement,
   ShapeElement,
   ShapeKind,
   TextElement,
@@ -52,6 +54,22 @@ export function createShapeElement(
     blendMode: 'normal',
     shadow: null,
     knockout: false,
+    ...overrides,
+  };
+}
+
+/** A floating image showing all of `asset` in `box`. */
+export function createImageElement(
+  box: Rect,
+  asset: Pick<AssetRef, 'id' | 'name'>,
+  overrides: Partial<ImageElement> = {},
+): ImageElement {
+  return {
+    ...base(box, asset.name || 'Image'),
+    type: 'image',
+    image: createImageFill(asset.id),
+    lockAspect: true,
+    mask: null,
     ...overrides,
   };
 }

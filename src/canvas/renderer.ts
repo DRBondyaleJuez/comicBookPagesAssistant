@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
-import { boundingBox, type PathNode, type SnapGuide } from '@core/geometry';
+import { boundingBox, fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
 import { computeLayout, computePanels, panelOutlines } from '@core/layout';
 import {
   bleedRect,
@@ -162,10 +162,17 @@ interface ElementNode {
  */
 export class Renderer {
   readonly stage: Konva.Stage;
-  private readonly layers: Record<'below' | 'panels' | 'above' | 'overlays', Konva.Layer>;
+  /**
+   * Page content shares one canvas (below elements, panels, above elements as
+   * groups) so blend modes mix with everything underneath.
+   */
+  private readonly content = new Konva.Layer();
+  private readonly layers: Record<'below' | 'panels' | 'above', Konva.Group> & { overlays: Konva.Layer };
   /** The page sheet, at the bottom of the "below" layer (Konva prefers few layers). */
   private readonly backgroundGroup = new Konva.Group({ listening: false });
   private readonly overlayGroup = new Konva.Group({ listening: false });
+  /** Break-out mask of the selected floating image: kept area and line. */
+  private readonly maskGroup = new Konva.Group({ listening: false });
   private readonly guideGroup = new Konva.Group();
   private readonly previewGuide: Konva.Line = new Konva.Line({
     visible: false,
@@ -264,16 +271,18 @@ export class Renderer {
       height: container.clientHeight || 1,
     });
     this.layers = {
-      below: new Konva.Layer(),
-      panels: new Konva.Layer(),
-      above: new Konva.Layer(),
+      below: new Konva.Group(),
+      panels: new Konva.Group(),
+      above: new Konva.Group(),
       overlays: new Konva.Layer(),
     };
-    for (const layer of Object.values(this.layers)) this.stage.add(layer);
+    this.content.add(this.layers.below, this.layers.panels, this.layers.above);
+    this.stage.add(this.content, this.layers.overlays);
     this.layers.below.add(this.backgroundGroup);
     this.layers.overlays.add(
       this.overlayGroup,
       this.imageGroup,
+      this.maskGroup,
       this.layoutGroup,
       this.guideGroup,
       this.previewGuide,
@@ -345,12 +354,13 @@ export class Renderer {
   setView(view: View) {
     const zoomChanged = view.zoom !== this.view.zoom;
     this.view = view;
-    for (const layer of Object.values(this.layers)) {
+    for (const layer of [this.content, this.layers.overlays]) {
       layer.scale({ x: view.zoom, y: view.zoom });
       layer.position({ x: view.x, y: view.y });
     }
     if (zoomChanged) {
       this.drawImageOverlay();
+      this.drawMaskGuide();
       this.drawOverlays(true);
       this.drawSmartGuides();
       this.drawLayoutOverlay();
@@ -411,6 +421,37 @@ export class Renderer {
     this.transformer.nodes(entries.map((e) => e.node));
     this.transformer.setAttrs({ resizeEnabled: !locked, rotateEnabled: !locked });
     this.transformer.forceUpdate();
+    this.drawMaskGuide();
+  }
+
+  /** Shows what a selected floating image's break-out mask keeps. */
+  private drawMaskGuide() {
+    this.maskGroup.destroyChildren();
+    const only = this.selectedIds.length === 1 ? this.nodeIndex.get(this.selectedIds[0]!) : undefined;
+    const e = only?.element;
+    if (e?.type !== 'image' || !e.mask || !only!.node.visible()) {
+      this.layers.overlays.batchDraw();
+      return;
+    }
+    const z = this.view.zoom;
+    const flat = (pts: Point[]) => pts.flatMap((p) => [p.x, p.y]);
+    const keep = e.mask.keep.map((q) => fromElementUnit(e, q));
+    const line = [
+      fromElementUnit(e, { x: -0.05, y: e.mask.line }),
+      fromElementUnit(e, { x: 1.05, y: e.mask.line }),
+    ];
+    this.maskGroup.add(
+      new Konva.Line({
+        points: flat(keep),
+        closed: true,
+        stroke: this.colors.selection,
+        strokeWidth: 1 / z,
+        dash: [4 / z, 3 / z],
+        opacity: 0.8,
+      }),
+      new Konva.Line({ points: flat(line), stroke: this.colors.selection, strokeWidth: 2 / z }),
+    );
+    this.layers.overlays.batchDraw();
   }
 
   /**
@@ -432,10 +473,12 @@ export class Renderer {
       if (node === this.transformer) return { kind: 'transformer' };
       if (node.name() === 'guide') return { kind: 'guide' };
       const parent: Konva.Node | null = node.getParent();
-      const atLevel = container ? parent?.id() === container : parent instanceof Konva.Layer;
+      const atLevel = container
+        ? parent?.id() === container
+        : parent === this.layers.below || parent === this.layers.above;
       if (node.name() === 'element' && atLevel) {
         const entry = this.nodeIndex.get(node.id() as ElementId);
-        const layer = node.getLayer() === this.layers.below ? 'below' : 'above';
+        const layer = this.layers.below.isAncestorOf(node) ? 'below' : 'above';
         return entry ? { kind: 'element', id: entry.element.id, locked: entry.element.locked, layer } : null;
       }
       node = parent;
@@ -1159,7 +1202,7 @@ export class Renderer {
     for (const z of ['below', 'above'] as const) {
       const layer = this.layers[z];
       order[z].forEach((node, i) => {
-        if (node.getLayer() !== layer) node.moveTo(layer);
+        if (node.getParent() !== layer) node.moveTo(layer);
         // The page sheet stays under everything in the "below" layer.
         node.zIndex(z === 'below' ? i + 1 : i);
       });

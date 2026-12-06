@@ -1,12 +1,13 @@
 <script lang="ts">
   import Link from '@lucide/svelte/icons/link';
   import Unlink from '@lucide/svelte/icons/unlink';
-  import { moveElements, transformElements } from '@core/commands';
+  import { moveElements, transformElements, updateImageElements } from '@core/commands';
   import { elementBounds, scaleSelection, unionRects } from '@core/geometry';
   import { fromMm, toMm, type Element } from '@core/model';
   import { IconButton, NumberField, Panel } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import { keepsRatio } from './elementActions';
 
   let { elements }: { elements: Element[] } = $props();
 
@@ -28,6 +29,8 @@
   const mm = (v: number) => Math.round(toMm(v, unit, settings.dpi) * 1000) / 1000;
   const pageId = $derived(editor.currentPageId);
   const ids = $derived(elements.map((e) => e.id));
+  const images = $derived(elements.length > 0 && elements.every((e) => e.type === 'image'));
+  const lockRatio = $derived(keepsRatio(elements, editor.lockRatio));
 
   function setPosition(axis: 'x' | 'y', value: number) {
     if (!pageId) return;
@@ -41,7 +44,7 @@
     const next = Math.max(0.1, mm(value));
     const other = axis === 'width' ? 'height' : 'width';
     const ratio = box[axis] > 0 ? next / box[axis] : 1;
-    const to = { ...box, [axis]: next, [other]: editor.lockRatio ? box[other] * ratio : box[other] };
+    const to = { ...box, [axis]: next, [other]: lockRatio ? box[other] * ratio : box[other] };
     if (single) doc.run(transformElements, { pageId, changes: [{ id: single.id, ...to }] });
     else doc.run(transformElements, { pageId, changes: scaleSelection(elements, to) });
   }
@@ -53,6 +56,11 @@
   }
 
   function toggleRatio() {
+    // Floating images remember their own lock.
+    if (images) {
+      if (pageId) doc.run(updateImageElements, { pageId, ids, patch: { lockAspect: !lockRatio } });
+      return;
+    }
     editor.lockRatio = !editor.lockRatio;
     editor.persistLayout();
   }
@@ -108,10 +116,10 @@
     />
     <div class="ratio">
       <IconButton
-        icon={editor.lockRatio ? Link : Unlink}
-        label={editor.lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
-        active={editor.lockRatio}
-        aria-pressed={editor.lockRatio}
+        icon={lockRatio ? Link : Unlink}
+        label={lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+        active={lockRatio}
+        aria-pressed={lockRatio}
         onclick={toggleRatio}
       />
     </div>

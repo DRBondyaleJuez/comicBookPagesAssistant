@@ -1,4 +1,4 @@
-import { boundingBox } from '../geometry';
+import { boundingBox, elementBounds, polygonContains } from '../geometry';
 import { computePanels } from '../layout/style';
 import {
   bleedRect,
@@ -7,10 +7,12 @@ import {
   orderedPageIds,
   type AssetId,
   type AssetRef,
+  type Element,
   type Fill,
   type ImageFill,
   type ImageTarget,
   type PageId,
+  type PanelId,
   type Project,
   type ProjectSettings,
   type Rect,
@@ -182,3 +184,30 @@ export function imageTargetFill(project: Project, pageId: PageId, target: ImageT
 
 export const sameImageTarget = (a: ImageTarget | null, b: ImageTarget | null) =>
   !!a && !!b && a.kind === b.kind && (a.kind === 'background' || a.id === (b as { id: string }).id);
+
+/** A panel a floating image could break out of, with its number in layout order. */
+export interface BreakOutCandidate {
+  id: PanelId;
+  number: number;
+  /** Area (mm²) the image's bounds share with the panel's bounds. */
+  overlap: number;
+}
+
+/** Panels a floating image overlaps: the one under its center first, then the most overlapped. */
+export function breakOutCandidates(project: Project, pageId: PageId, e: Element): BreakOutCandidate[] {
+  const page = project.pages[pageId];
+  if (!page) return [];
+  const b = elementBounds(e);
+  const center = { x: e.x + e.width / 2, y: e.y + e.height / 2 };
+  return computePanels(page.layout, project.settings)
+    .map((shape, i) => {
+      const r = boundingBox(shape.polygon);
+      const w = Math.min(b.x + b.width, r.x + r.width) - Math.max(b.x, r.x);
+      const h = Math.min(b.y + b.height, r.y + r.height) - Math.max(b.y, r.y);
+      const under = polygonContains(shape.polygon, center);
+      return { id: shape.id, number: i + 1, overlap: w > 0 && h > 0 ? w * h : 0, under };
+    })
+    .filter((c) => c.overlap > 0)
+    .sort((a, b) => Number(b.under) - Number(a.under) || b.overlap - a.overlap)
+    .map(({ under: _under, ...c }) => c);
+}

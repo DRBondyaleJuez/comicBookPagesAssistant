@@ -19,6 +19,9 @@ import type {
 import { selectRange } from '../lib/sorter';
 
 /** Crop mode: the image being reframed, on which page, and its framing before. */
+/** Where a dropped image goes: into a frame, or onto the page as a floating image. */
+export type DropTarget = ImageTarget | { kind: 'float' };
+
 export interface CropSession extends CropView {
   pageId: PageId;
   original: ImageFill;
@@ -165,7 +168,7 @@ export class EditorState {
   /** An image fill being reframed (crop mode). Replaced, never mutated. */
   crop = $state.raw<CropSession | null>(null);
   /** Where a dragged image would land, for the drop hint. */
-  dropTarget = $state.raw<ImageTarget | null>(null);
+  dropTarget = $state.raw<DropTarget | null>(null);
   hoveredNodeId = $state<NodeId | null>(null);
   /** A node being dragged somewhere the layout refuses. */
   invalidNodeId = $state<NodeId | null>(null);

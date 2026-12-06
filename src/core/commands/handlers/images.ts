@@ -1,19 +1,27 @@
 import { z } from 'zod';
 import type { Draft } from 'immer';
+import { boundingBox, breakOutMask, fillForPlacement, floatingImagePlacement } from '../../geometry';
+import { computePanels } from '../../layout';
 import {
+  BlendModeSchema,
+  ElementIdSchema,
   FillSchema,
   ImageFillSchema,
+  ImageMaskSchema,
   ImageTargetSchema,
   PageIdSchema,
   PanelIdSchema,
   findElement,
   type Element,
   type Fill,
+  type ImageElement,
   type ImageFill,
   type ImageTarget,
+  type LayoutGraph,
   type Page,
   type PageId,
   type Project,
+  type ProjectSettings,
 } from '../../model';
 import { CommandError, defineCommand } from '../types';
 import { requirePage } from './helpers';
@@ -140,7 +148,90 @@ export const setPageBackground = defineCommand({
   },
 });
 
+function requireImageElement(page: Draft<Page>, id: string): Draft<ImageElement> {
+  const found = findElement(page.elements as Element[], id)?.element;
+  if (!found) throw new CommandError('not-found', `Element ${id} does not exist`);
+  if (found.type !== 'image') throw new CommandError('not-image', `Element ${id} is not an image`);
+  return found as Draft<ImageElement>;
+}
+
+/** Flips, blends, aspect lock and masks of floating images (opacity is element.update's). */
+export const updateImageElements = defineCommand({
+  type: 'image.update',
+  payload: z.object({
+    pageId: PageIdSchema,
+    ids: z.array(ElementIdSchema).min(1),
+    patch: z.object({
+      flipX: z.boolean().optional(),
+      flipY: z.boolean().optional(),
+      blendMode: BlendModeSchema.optional(),
+      lockAspect: z.boolean().optional(),
+      mask: ImageMaskSchema.nullable().optional(),
+    }),
+    merge: z.string().optional(),
+  }),
+  label: (p) =>
+    p.patch.mask !== undefined
+      ? p.patch.mask
+        ? 'Edit mask'
+        : 'Remove mask'
+      : p.patch.flipX !== undefined || p.patch.flipY !== undefined
+        ? 'Flip image'
+        : 'Style image',
+  mergeKey: (p) => (p.merge ? `image.update:${p.merge}` : undefined),
+  apply: (draft, { pageId, ids, patch }) => {
+    const page = requirePage(draft, pageId);
+    for (const id of ids) {
+      const e = requireImageElement(page, id);
+      const { flipX, flipY, blendMode, lockAspect, mask } = patch;
+      if (flipX !== undefined) e.image.flipX = flipX;
+      if (flipY !== undefined) e.image.flipY = flipY;
+      if (blendMode !== undefined) e.image.blendMode = blendMode;
+      if (lockAspect !== undefined) e.lockAspect = lockAspect;
+      if (mask !== undefined) e.mask = mask;
+    }
+  },
+});
+
+/**
+ * Makes a floating image break out of a panel: the panel gets the same image
+ * as its (clipped) fill, lined up exactly, and the floating copy is masked so
+ * only the panel area and what lies beyond one panel edge stay visible.
+ */
+export const breakOutOfPanel = defineCommand({
+  type: 'image.breakOut',
+  payload: z.object({
+    pageId: PageIdSchema,
+    elementId: ElementIdSchema,
+    panelId: PanelIdSchema,
+    /** Which panel edge the image spills over: its top ('above') or bottom ('below'). */
+    side: z.enum(['above', 'below']).optional(),
+  }),
+  label: () => 'Break out of panel',
+  apply: (draft, { pageId, elementId, panelId, side = 'above' }) => {
+    const page = requirePage(draft, pageId);
+    const e = requireImageElement(page, elementId);
+    const asset = draft.assets[e.image.assetId];
+    if (!asset) throw new CommandError('not-found', `Asset ${e.image.assetId} does not exist`);
+    const shape = computePanels(page.layout as LayoutGraph, draft.settings as ProjectSettings).find(
+      (p) => p.id === panelId,
+    );
+    if (!shape) throw new CommandError('not-found', `Panel ${panelId} does not exist`);
+    const image = JSON.parse(JSON.stringify(e.image)) as ImageFill;
+    const frame = boundingBox(shape.polygon);
+    const fill = {
+      ...image,
+      ...fillForPlacement(asset, frame, floatingImagePlacement(e as ImageElement, asset)),
+    };
+    fillHolder(page, { kind: 'panel', id: panelId }).fill = { type: 'image', image: fill };
+    e.mask = breakOutMask(e, shape.polygon, side);
+    e.zLayer = 'above';
+  },
+});
+
 export const imageCommands = [
+  updateImageElements,
+  breakOutOfPanel,
   setPanelImage,
   setImageFill,
   updateImageFill,

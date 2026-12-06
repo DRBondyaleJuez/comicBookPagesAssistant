@@ -35,6 +35,17 @@ export const PASTE_OFFSET = 5;
 type ZOrder = 'forward' | 'backward' | 'front' | 'back';
 
 /**
+ * Whether resizing keeps proportions: floating images carry their own lock;
+ * anything else follows the editor-wide toggle.
+ */
+export function keepsRatio(elements: readonly Element[], editorLock: boolean): boolean {
+  if (elements.length && elements.every((e) => e.type === 'image')) {
+    return elements.every((e) => e.type === 'image' && e.lockAspect);
+  }
+  return editorLock;
+}
+
+/**
  * Editing actions on the selected elements, shared by keyboard shortcuts,
  * the canvas context menu and the layers panel.
  */

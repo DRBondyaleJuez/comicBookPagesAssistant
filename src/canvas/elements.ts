@@ -1,9 +1,11 @@
 import Konva from 'konva';
-import { burstPoints } from '@core/geometry';
+import { burstPoints, floatingImageFrame, maskRegions } from '@core/geometry';
 import type {
   BalloonElement,
   Element,
   Fill,
+  ImageElement,
+  Point,
   ShapeElement,
   Stroke,
   TextElement,
@@ -84,16 +86,7 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       for (const node of shapeNodes(e, look)) group.add(node);
       break;
     case 'image':
-      group.add(
-        new Konva.Rect({ x: e.x, y: e.y, width: e.width, height: e.height, fill: IMAGE_PLACEHOLDER }),
-        new Konva.Line({
-          points: [e.x, e.y, e.x + e.width, e.y + e.height, e.x + e.width, e.y, e.x, e.y + e.height],
-          stroke: '#ffffff',
-          strokeWidth: 1,
-          strokeScaleEnabled: false,
-          opacity: 0.6,
-        }),
-      );
+      group.add(imageNode(e, look));
       break;
     case 'text':
       group.add(textNode(e.text, e.style, e.x, e.y, e.width, e.height));
@@ -106,6 +99,64 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       break;
   }
   return group;
+}
+
+/** The visible area of a floating image: its box, or its mask regions. */
+function traceImageArea(ctx: CanvasRenderingContext2D, e: ImageElement) {
+  ctx.beginPath();
+  if (!e.mask) {
+    ctx.rect(e.x, e.y, e.width, e.height);
+    return;
+  }
+  const trace = (poly: Point[]) => {
+    poly.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+  };
+  maskRegions(e, e.mask).forEach(trace);
+}
+
+/**
+ * A floating image: stretched to its box (its fill transform applies inside
+ * the box), clipped to the box and to its break-out mask, with its blend mode
+ * mixing into everything drawn below it.
+ */
+function imageNode(e: ImageElement, look: ElementLook): Konva.Shape {
+  // Like shapes, the node sits at the box with its size and draws relative to it.
+  const box = { x: e.x, y: e.y, width: e.width, height: e.height };
+  const local = { ...e, x: 0, y: 0 };
+  return new Konva.Shape({
+    ...box,
+    sceneFunc(ctx) {
+      const native = nativeContext(ctx as unknown as { _context: unknown });
+      const asset = look.images?.asset(e.image.assetId);
+      const frame = floatingImageFrame({ ...box, x: 0, y: 0 }, asset ?? box);
+      native.save();
+      native.beginPath();
+      native.rect(0, 0, e.width, e.height);
+      native.clip();
+      if (e.mask) {
+        traceImageArea(native, local);
+        native.clip('nonzero');
+      }
+      const cy = e.height / 2;
+      native.translate(0, cy);
+      native.scale(1, e.height / frame.height);
+      native.translate(0, -cy);
+      paintImageFill(native, look.images, e.id, e.image, frame);
+      native.restore();
+    },
+    // Clicks on erased parts go through to whatever is below.
+    hitFunc(ctx, shape) {
+      const native = nativeContext(ctx as unknown as { _context: unknown });
+      native.save();
+      native.beginPath();
+      native.rect(0, 0, e.width, e.height);
+      native.clip();
+      traceImageArea(native, local);
+      ctx.fillShape(shape);
+      native.restore();
+    },
+  });
 }
 
 const KAPPA = 0.5522847498;

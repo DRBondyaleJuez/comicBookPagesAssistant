@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -304,10 +304,29 @@ export const ShapeElementSchema = z.object({
 });
 export type ShapeElement = z.infer<typeof ShapeElementSchema>;
 
+/**
+ * A simple polygon mask for floating images, as used by panel break-outs: the
+ * image stays visible inside `keep` (usually the panel outline) and on one
+ * side of a horizontal line, and is erased everywhere else. Coordinates are
+ * normalized to the element box (0..1), so the mask moves with the image.
+ */
+export const ImageMaskSchema = z.object({
+  keep: z.array(PointSchema).min(3),
+  /** Normalized y of the break-out line. */
+  line: z.number().finite(),
+  /** Which side of the line stays visible outside `keep`. */
+  side: z.enum(['above', 'below']),
+});
+export type ImageMask = z.infer<typeof ImageMaskSchema>;
+
 export const ImageElementSchema = z.object({
   ...elementBase,
   type: z.literal('image'),
+  /** The image is stretched to the box; offset, scale and rotation then apply inside it. */
   image: ImageFillSchema,
+  /** Resizing keeps the box's proportions. */
+  lockAspect: z.boolean(),
+  mask: ImageMaskSchema.nullable(),
 });
 export type ImageElement = z.infer<typeof ImageElementSchema>;
 

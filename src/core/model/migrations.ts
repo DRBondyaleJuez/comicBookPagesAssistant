@@ -66,6 +66,29 @@ export const MIGRATIONS: Migration[] = [
       };
     },
   },
+  {
+    from: 4,
+    description: 'Floating images gained lock-aspect and break-out masks.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; children?: Raw[] };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'image'
+            ? { lockAspect: true, mask: null, ...e }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        schemaVersion: 5,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}
