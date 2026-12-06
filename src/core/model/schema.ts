@@ -106,11 +106,17 @@ export const AdjustmentTypeSchema = z.enum([
 ]);
 export type AdjustmentType = z.infer<typeof AdjustmentTypeSchema>;
 
+const AdjustmentScalarSchema = z.union([z.number(), z.string(), z.boolean(), z.array(z.number())]);
+
 export const AdjustmentSchema = z.object({
   id: AdjustmentIdSchema,
   type: AdjustmentTypeSchema,
   enabled: z.boolean(),
-  params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.array(z.number())])),
+  /** Values, or lists of records for repeated groups (such as color keys). */
+  params: z.record(
+    z.string(),
+    z.union([AdjustmentScalarSchema, z.array(z.record(z.string(), AdjustmentScalarSchema))]),
+  ),
 });
 export type Adjustment = z.infer<typeof AdjustmentSchema>;
 
@@ -133,10 +139,11 @@ export const ImageFillSchema = z.object({
 });
 export type ImageFill = z.infer<typeof ImageFillSchema>;
 
-/** Something that can show an image fill: a panel, a shape (frame) or the page background. */
+/** Something that shows an image: a panel, a shape (frame), a floating image or the page background. */
 export const ImageTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('panel'), id: PanelIdSchema }),
   z.object({ kind: z.literal('shape'), id: ElementIdSchema }),
+  z.object({ kind: z.literal('image'), id: ElementIdSchema }),
   z.object({ kind: z.literal('background') }),
 ]);
 export type ImageTarget = z.infer<typeof ImageTargetSchema>;

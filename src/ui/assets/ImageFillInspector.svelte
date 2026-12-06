@@ -11,12 +11,14 @@
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getElementActionsContext } from '../editor/elementActions';
+  import { getEditorContext } from '../stores/editor.svelte';
 
   let { pageId, target, image }: { pageId: PageId; target: ImageTarget; image: ImageFill } = $props();
 
   const doc = getDocumentContext();
   const actions = getElementActionsContext();
   const manager = getAssetManager();
+  const editor = getEditorContext();
 
   const settings = $derived(doc.project.settings);
   const asset = $derived(doc.project.assets[image.assetId]);
@@ -74,7 +76,7 @@
     />
     <div class="buttons">
       <Button icon={Crop} size="sm" onclick={() => actions.startCrop(target)}>Crop…</Button>
-      <Button icon={Wand} size="sm" disabled title="Filters and color tools arrive with the image editor">
+      <Button icon={Wand} size="sm" onclick={() => (editor.imageEdit = { pageId, target })}>
         Edit image…
       </Button>
       <Button

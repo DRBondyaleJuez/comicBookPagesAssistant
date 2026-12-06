@@ -697,6 +697,12 @@
       editor.selectElements([hit.id]);
     else if (!hit || hit.kind !== 'element') {
       if (hit?.kind !== 'transformer') editor.selectElements([]);
+      // A right-click on a panel selects it, so its image can be edited from the menu.
+      if (!hit && currentPage && pointerTool === 'select') {
+        const panelId = panelAt(currentPage.layout, liveArea(settings), world);
+        if (panelId && !editor.selectedPanelIds.includes(panelId))
+          editor.selectLayout({ panels: [panelId], edges: [] });
+      }
     }
     stageEl?.focus({ preventScroll: true });
     menu = { open: true, x: e.clientX, y: e.clientY };

@@ -4,6 +4,7 @@ import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
 import type {
+  Adjustment,
   EdgeId,
   Element,
   ElementId,
@@ -167,6 +168,10 @@ export class EditorState {
   editingShapeId = $state<ElementId | null>(null);
   /** An image fill being reframed (crop mode). Replaced, never mutated. */
   crop = $state.raw<CropSession | null>(null);
+  /** The image open in the image editor (filters, color to transparent). */
+  imageEdit = $state.raw<{ pageId: PageId; target: ImageTarget } | null>(null);
+  /** An adjustment stack copied with "Copy adjustments". */
+  adjustmentClipboard = $state.raw<Adjustment[] | null>(null);
   /** Where a dragged image would land, for the drop hint. */
   dropTarget = $state.raw<DropTarget | null>(null);
   hoveredNodeId = $state<NodeId | null>(null);

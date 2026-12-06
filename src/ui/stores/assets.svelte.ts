@@ -1,7 +1,17 @@
-import { downscaleSuggestion } from '@core/assets';
-import { addAssets, replaceAsset } from '@core/commands';
-import { bleedRect, newId, type AssetId, type AssetRef, type ProjectSettings } from '@core/model';
+import { downscaleSuggestion, imageTargetFill } from '@core/assets';
+import { addAssets, replaceAsset, setImageFill } from '@core/commands';
+import {
+  bleedRect,
+  newId,
+  type Adjustment,
+  type AssetId,
+  type AssetRef,
+  type ImageTarget,
+  type PageId,
+  type ProjectSettings,
+} from '@core/model';
 import { getImageProcessor, importType, prepareImage, type ImageProcessor } from '@services/assets';
+import { getImagingPipeline } from '@services/imaging';
 import { AssetService, getDatabase } from '@services/storage';
 import { toasts } from '../components';
 import { formatBytes } from '../lib/format';
@@ -210,6 +220,75 @@ export class AssetManager {
     toasts.show(`Downscaled ${plural(changes.length, 'image')}, saved ${formatBytes(saved)}`, {
       kind: 'success',
     });
+  }
+
+  /** The full-size image of an asset, decoded with straight alpha (for editing pixels). */
+  async decode(hash: string): Promise<ImageBitmap | undefined> {
+    const blob = await this.service.getBlob(hash);
+    return blob ? createImageBitmap(blob, { premultiplyAlpha: 'none' }) : undefined;
+  }
+
+  /**
+   * Renders an adjustment stack into a new PNG asset (with alpha) and points
+   * the target at it, without adjustments, as one undo step. The original asset
+   * stays in the library.
+   */
+  async bake(
+    doc: DocumentState,
+    pageId: PageId,
+    target: ImageTarget,
+    adjustments: readonly Adjustment[],
+  ): Promise<AssetRef | undefined> {
+    const current = imageTargetFill(doc.project, pageId, target);
+    const fill = current?.type === 'image' ? current.image : null;
+    const asset = fill && doc.project.assets[fill.assetId];
+    if (!fill || !asset) return undefined;
+    const progress = toasts.show('Baking image…', { timeoutMs: 0 });
+    try {
+      const source = await this.decode(asset.hash);
+      if (!source) throw new Error('missing');
+      const { width, height } = source;
+      const result = await getImagingPipeline().renderUncached({
+        hash: asset.hash,
+        source,
+        adjustments,
+        width,
+        height,
+        sourceWidth: width,
+      });
+      const canvas = new OffscreenCanvas(width, height);
+      canvas.getContext('2d')!.drawImage(result, 0, 0);
+      if (result !== source) result.close();
+      source.close();
+      const blob = await canvas.convertToBlob({ type: 'image/png' });
+      const analyzed = await this.processor.analyze(blob);
+      const info = await this.service.put(blob, { width, height, hasAlpha: analyzed.hasAlpha });
+      await this.service.putThumbnail(info.hash, analyzed.thumbnail);
+      const existing = Object.values(doc.project.assets).find((a) => a.hash === info.hash);
+      const ref: AssetRef = existing ?? {
+        id: newId('asset'),
+        hash: info.hash,
+        name: `${asset.name} (edited)`,
+        mime: info.mime,
+        bytes: info.bytes,
+        width: info.width,
+        height: info.height,
+        hasAlpha: analyzed.hasAlpha,
+        // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a timestamp, not state
+        createdAt: new Date().toISOString(),
+      };
+      doc.transaction('Bake image', (tx) => {
+        if (!existing) tx.run(addAssets, { assets: [ref] });
+        tx.run(setImageFill, { pageId, target, image: { ...fill, assetId: ref.id, adjustments: [] } });
+      });
+      toasts.show(`Saved ${ref.name} to the library`, { kind: 'success' });
+      return ref;
+    } catch {
+      toasts.show('Baking the image failed', { kind: 'error' });
+      return undefined;
+    } finally {
+      toasts.dismiss(progress);
+    }
   }
 
   /** Swaps an asset's image for a new file; every use keeps its framing. */

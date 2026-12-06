@@ -13,6 +13,7 @@ export const ID_PREFIX = {
   font: 'fnt',
   template: 'tpl',
   adjustment: 'adj',
+  preset: 'pst',
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIX;

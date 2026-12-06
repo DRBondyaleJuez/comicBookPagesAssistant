@@ -13,6 +13,7 @@
   import TopBar from './TopBar.svelte';
   import TemplateGallery from '../templates/TemplateGallery.svelte';
   import AssetLibrary from '../assets/AssetLibrary.svelte';
+  import ImageEditor from '../imaging/ImageEditor.svelte';
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
@@ -178,6 +179,9 @@
     </div>
   </div>
   <StatusBar />
+  {#key editor.imageEdit}
+    {#if editor.imageEdit}<ImageEditor />{/if}
+  {/key}
   {#if fileDrag > 0 && !editor.dropTarget}
     <div class="drop-hint" aria-hidden="true"><span>Drop images to add them to the library</span></div>
   {/if}
