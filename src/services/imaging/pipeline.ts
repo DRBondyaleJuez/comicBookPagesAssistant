@@ -1,5 +1,5 @@
 import type { Adjustment } from '@core/model';
-import { activeAdjustments, adjustmentsKey } from '@core/imaging';
+import { activeAdjustments, adjustmentsKey, keyMasks, type PreparedKey } from '@core/imaging';
 import { cpuRender } from './cpu';
 import { WebGLAdjuster } from './webgl';
 
@@ -17,6 +17,12 @@ export interface RenderRequest {
 
 type Engine = 'webgl' | 'cpu';
 
+interface WorkerReply {
+  result?: ImageBitmap;
+  mask?: Uint8Array;
+  error?: string;
+}
+
 /**
  * Turns an image and an adjustment stack into an adjusted bitmap: on the GPU
  * when WebGL2 works, otherwise with the CPU reference in a Worker. Results are
@@ -27,7 +33,7 @@ export class ImagingPipeline {
   private worker: Worker | null = null;
   private workerFailed = false;
   private nextId = 1;
-  private readonly waiting = new Map<number, (r: { result?: ImageBitmap; error?: string }) => void>();
+  private readonly waiting = new Map<number, (r: WorkerReply) => void>();
   private readonly cache = new Map<string, ImageBitmap>();
   private readonly inflight = new Map<string, Promise<ImageBitmap>>();
 
@@ -73,6 +79,12 @@ export class ImagingPipeline {
     return job;
   }
 
+  /** Renders without touching the cache (one-off full-size renders such as baking). */
+  renderUncached(r: RenderRequest): Promise<ImageBitmap> {
+    if (!activeAdjustments(r.adjustments).length) return Promise.resolve(r.source);
+    return this.process(r);
+  }
+
   dispose() {
     for (const bitmap of this.cache.values()) bitmap.close();
     this.cache.clear();
@@ -98,7 +110,9 @@ export class ImagingPipeline {
     const gpu = this.prefer === 'webgl' ? this.getGpu() : null;
     if (gpu && !gpu.lost) {
       try {
-        return gpu.render(r.source, r.width, r.height, r.adjustments, scale);
+        return await gpu.render(r.source, r.width, r.height, r.adjustments, scale, (pixels, w, h, keys) =>
+          this.masks(pixels, w, h, keys),
+        );
       } catch {
         // Too large for the GPU or a shader problem: use the CPU path.
       }
@@ -123,9 +137,7 @@ export class ImagingPipeline {
       this.workerFailed = true;
       return null;
     }
-    this.worker.onmessage = ({
-      data,
-    }: MessageEvent<{ id: number; result?: ImageBitmap; error?: string }>) => {
+    this.worker.onmessage = ({ data }: MessageEvent<WorkerReply & { id: number }>) => {
       this.waiting.get(data.id)?.(data);
       this.waiting.delete(data.id);
     };
@@ -145,10 +157,10 @@ export class ImagingPipeline {
     if (worker) {
       const id = this.nextId++;
       const source = await createImageBitmap(r.source, { premultiplyAlpha: 'none' });
-      const reply = await new Promise<{ result?: ImageBitmap; error?: string }>((resolve) => {
+      const reply = await new Promise<WorkerReply>((resolve) => {
         this.waiting.set(id, resolve);
         worker.postMessage(
-          { id, source, width: r.width, height: r.height, adjustments: r.adjustments, scale },
+          { kind: 'render', id, source, width: r.width, height: r.height, adjustments: r.adjustments, scale },
           [source],
         );
       });
@@ -156,6 +168,27 @@ export class ImagingPipeline {
       if (reply.error !== 'worker-failed') throw new Error(reply.error);
     }
     return cpuRender(r.source, r.width, r.height, r.adjustments, scale);
+  }
+
+  /** Contiguous-key masks (flood fills), computed in the Worker when there is one. */
+  private async masks(
+    pixels: Uint8ClampedArray,
+    width: number,
+    height: number,
+    keys: PreparedKey[],
+  ): Promise<Uint8Array> {
+    const worker = this.getWorker();
+    if (worker) {
+      const id = this.nextId++;
+      const copy = new Uint8ClampedArray(pixels);
+      const reply = await new Promise<WorkerReply>((resolve) => {
+        this.waiting.set(id, resolve);
+        worker.postMessage({ kind: 'mask', id, pixels: copy, width, height, keys }, [copy.buffer]);
+      });
+      if (reply.mask) return reply.mask;
+      if (reply.error !== 'worker-failed') throw new Error(reply.error);
+    }
+    return keyMasks({ width, height, data: pixels }, keys);
   }
 }
 

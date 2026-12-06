@@ -21,7 +21,9 @@ export type ParamSpec =
       default: string;
     }
   | { kind: 'color'; key: string; label: string; default: string }
-  | { kind: 'boolean'; key: string; label: string; default: boolean };
+  | { kind: 'boolean'; key: string; label: string; default: boolean }
+  /** Up to `max` color keys (color to transparent). */
+  | { kind: 'keys'; key: string; label: string; max: number; default: [] };
 
 export type AdjustmentCategory = 'light' | 'color' | 'tone' | 'detail' | 'transparency';
 
@@ -35,6 +37,82 @@ export interface AdjustmentDef {
 }
 
 export type ParamValue = Adjustment['params'][string];
+
+/** Most color keys one "Color to transparent" step can hold. */
+export const MAX_KEYS = 4;
+
+/** One key of "Color to transparent". */
+export interface ColorKey {
+  /** #rrggbb */
+  color: string;
+  /** How far (perceptually, in OKLab) a color may be from the key and still vanish: 0..100. */
+  tolerance: number;
+  /** Width of the soft edge beyond the tolerance: 0..100. */
+  softness: number;
+  /** Global keys every matching pixel; contiguous only the regions connected to the seeds. */
+  mode: 'global' | 'contiguous';
+  /** Seed points for contiguous mode, normalized to the image: x0, y0, x1, y1, … */
+  seeds: number[];
+}
+
+export const DEFAULT_KEY: Omit<ColorKey, 'color'> = { tolerance: 12, softness: 8, mode: 'global', seeds: [] };
+
+/** OKLab distance at tolerance 100 and the soft-edge width at softness 100. */
+export const KEY_TOLERANCE_RANGE = 0.35;
+export const KEY_SOFTNESS_RANGE = 0.25;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The valid keys of an adjustment, with defaults filled in. */
+export function colorKeys(adj: Adjustment): ColorKey[] {
+  const raw = adj.params.keys;
+  if (!Array.isArray(raw)) return [];
+  const out: ColorKey[] = [];
+  for (const k of raw.slice(0, MAX_KEYS)) {
+    if (typeof k !== 'object' || k === null || Array.isArray(k)) continue;
+    const r = k as Record<string, unknown>;
+    if (typeof r.color !== 'string' || !HEX.test(r.color)) continue;
+    const n = (v: unknown, d: number) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : d;
+    out.push({
+      color: r.color.toLowerCase(),
+      tolerance: n(r.tolerance, DEFAULT_KEY.tolerance),
+      softness: n(r.softness, DEFAULT_KEY.softness),
+      mode: r.mode === 'contiguous' ? 'contiguous' : 'global',
+      seeds: Array.isArray(r.seeds)
+        ? (r.seeds as unknown[]).filter((v): v is number => typeof v === 'number')
+        : [],
+    });
+  }
+  return out;
+}
+
+function keysIssue(value: unknown, max: number): string | null {
+  if (!Array.isArray(value)) return 'must be a list';
+  if (value.length > max) return `can hold at most ${max} colors`;
+  for (const k of value) {
+    if (typeof k !== 'object' || k === null || Array.isArray(k)) return 'must be a list of keys';
+    const r = k as Record<string, unknown>;
+    if (typeof r.color !== 'string' || !HEX.test(r.color)) return 'colors must be #rrggbb';
+    for (const f of ['tolerance', 'softness'] as const) {
+      const v = r[f];
+      if (v !== undefined && (typeof v !== 'number' || v < 0 || v > 100)) return `${f} must be 0 to 100`;
+    }
+    if (r.mode !== undefined && r.mode !== 'global' && r.mode !== 'contiguous') {
+      return 'mode must be global or contiguous';
+    }
+    const seeds = r.seeds;
+    if (
+      seeds !== undefined &&
+      (!Array.isArray(seeds) ||
+        seeds.length % 2 !== 0 ||
+        seeds.some((v) => typeof v !== 'number' || v < 0 || v > 1))
+    ) {
+      return 'seeds must be pairs of numbers from 0 to 1';
+    }
+  }
+  return null;
+}
 export type Params = Record<string, ParamValue>;
 
 const num = (
@@ -141,6 +219,17 @@ export const ADJUSTMENT_DEFS: Partial<Record<AdjustmentType, AdjustmentDef>> = {
     spatial: true,
     params: [num('radius', 'Radius', 0, 100, 4, 0.1, 'px')],
   },
+  colorToTransparent: {
+    type: 'colorToTransparent',
+    label: 'Color to transparent',
+    category: 'transparency',
+    spatial: true,
+    params: [
+      { kind: 'keys', key: 'keys', label: 'Key colors', max: MAX_KEYS, default: [] },
+      num('despill', 'Despill', 0, 100, 0, 1, '%'),
+      num('choke', 'Choke / expand', -10, 10, 0, 0.5, 'px'),
+    ],
+  },
   sharpen: {
     type: 'sharpen',
     label: 'Unsharp mask',
@@ -189,6 +278,9 @@ export function adjustmentIssue(adj: Adjustment): string | null {
     } else if (spec.kind === 'choice') {
       if (!spec.options.some((o) => o.value === v))
         return `${def.label}: unknown ${spec.label} "${String(v)}"`;
+    } else if (spec.kind === 'keys') {
+      const issue = keysIssue(v, spec.max);
+      if (issue) return `${def.label}: ${spec.label} ${issue}`;
     } else if (spec.kind === 'color') {
       if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v))
         return `${def.label}: ${spec.label} must be #rrggbb`;
@@ -222,6 +314,8 @@ export function isNoop(adj: Adjustment): boolean {
       return p('radius') === 0;
     case 'sharpen':
       return p('amount') === 0;
+    case 'colorToTransparent':
+      return colorKeys(adj).every((k) => k.mode === 'contiguous' && !k.seeds.length);
     default:
       return false;
   }

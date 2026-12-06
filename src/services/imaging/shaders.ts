@@ -175,3 +175,88 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   outColor = texelFetch(uTex, ivec2(p.x, size.y - 1 - p.y), 0);
 }`;
+
+const OKLAB = `
+vec3 oklab(vec3 c) {
+  vec3 l = srgb2lin(c);
+  vec3 lms = vec3(
+    0.4122214708 * l.r + 0.5363325363 * l.g + 0.0514459929 * l.b,
+    0.2119034982 * l.r + 0.6806995451 * l.g + 0.1073969566 * l.b,
+    0.0883024619 * l.r + 0.2817188376 * l.g + 0.6299787005 * l.b);
+  lms = pow(max(lms, vec3(0.0)), vec3(1.0 / 3.0));
+  return vec3(
+    0.2104542553 * lms.x + 0.793617785 * lms.y - 0.0040720468 * lms.z,
+    1.9779984951 * lms.x - 2.428592205 * lms.y + 0.4505937099 * lms.z,
+    0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.808675766 * lms.z);
+}
+vec3 oklabToRgb(vec3 c) {
+  float l = pow(c.x + 0.3963377774 * c.y + 0.2158037573 * c.z, 3.0);
+  float m = pow(c.x - 0.1055613458 * c.y - 0.0638541728 * c.z, 3.0);
+  float s = pow(c.x - 0.0894841775 * c.y - 1.291485548 * c.z, 3.0);
+  vec3 lin = vec3(
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s);
+  return lin2srgb(clamp(lin, 0.0, 1.0));
+}
+`;
+
+/**
+ * Color to transparent. uKeys[k] = (OKLab color, mode: 0 off, 1 global, 2 contiguous),
+ * uKeyP[k] = (d0, d1), uMask bit k = inside key k's contiguous region, uP0.x = despill.
+ */
+export const KEY_OUT = `${HEADER}${OKLAB}
+uniform highp usampler2D uMask;
+uniform vec4 uKeys[4];
+uniform vec4 uKeyP[4];
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 src = texelFetch(uTex, p, 0);
+  vec3 lab = oklab(src.rgb);
+  uint m = texelFetch(uMask, p, 0).r;
+  float f = 1.0;
+  for (int k = 0; k < 4; k++) {
+    if (uKeys[k].w < 0.5) continue;
+    if (uKeys[k].w > 1.5 && ((m >> uint(k)) & 1u) == 0u) continue;
+    float d = distance(lab, uKeys[k].xyz);
+    float d0 = uKeyP[k].x;
+    float d1 = uKeyP[k].y;
+    f = min(f, d1 > 0.0 ? smoothstep(d0, d0 + d1, d) : (d > d0 ? 1.0 : 0.0));
+  }
+  vec3 rgb = src.rgb;
+  if (uP0.x > 0.0) {
+    vec2 ab = lab.yz;
+    bool changed = false;
+    for (int k = 0; k < 4; k++) {
+      if (uKeys[k].w < 0.5) continue;
+      float len = length(uKeys[k].yz);
+      if (len <= 0.02) continue;
+      vec2 dir = uKeys[k].yz / len;
+      float along = dot(ab, dir);
+      if (along > 0.0) {
+        ab -= dir * along * uP0.x;
+        changed = true;
+      }
+    }
+    if (changed) rgb = oklabToRgb(vec3(lab.x, ab));
+  }
+  outColor = vec4(clamp(rgb, 0.0, 1.0), src.a * f);
+}`;
+
+/** One direction of choke (min alpha) or expand (color of the most opaque neighbour). uP0 = (n, erode, dx, dy). */
+export const MORPH = `${HEADER}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  ivec2 size = textureSize(uTex, 0);
+  int n = int(uP0.x);
+  ivec2 dir = ivec2(uP0.zw);
+  vec4 own = texelFetch(uTex, p, 0);
+  vec4 best = own;
+  float a = own.a;
+  for (int i = -n; i <= n; i++) {
+    vec4 s = texelFetch(uTex, clamp(p + dir * i, ivec2(0), size - 1), 0);
+    if (uP0.y > 0.5) a = min(a, s.a);
+    else if (s.a > best.a) best = s;
+  }
+  outColor = uP0.y > 0.5 ? vec4(own.rgb, a) : best;
+}`;

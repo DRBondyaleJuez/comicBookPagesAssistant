@@ -4,6 +4,7 @@
   import ImageIcon from '@lucide/svelte/icons/image';
   import Scissors from '@lucide/svelte/icons/scissors';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Wand from '@lucide/svelte/icons/wand-sparkles';
   import { breakOutCandidates, dpiQuality, effectiveDpi, LOW_DPI } from '@core/assets';
   import { breakOutOfPanel, setElementLayer, updateElement, updateImageElements } from '@core/commands';
   import type { ImageElement, ImageMask, PageId, PanelId, ZLayer } from '@core/model';
@@ -11,11 +12,13 @@
   import { BLEND_OPTIONS } from '../lib/blendModes';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
+  import { getEditorContext } from '../stores/editor.svelte';
 
   let { pageId, images }: { pageId: PageId; images: ImageElement[] } = $props();
 
   const doc = getDocumentContext();
   const manager = getAssetManager();
+  const editor = getEditorContext();
 
   const settings = $derived(doc.project.settings);
   const first = $derived(images[0]!);
@@ -124,6 +127,15 @@
         onclick={() => patch({ flipY: !first.image.flipY })}
       />
     </div>
+    {#if single}
+      <Button
+        icon={Wand}
+        size="sm"
+        onclick={() => (editor.imageEdit = { pageId, target: { kind: 'image', id: single.id } })}
+      >
+        Edit image…
+      </Button>
+    {/if}
     {#if allTop}
       <Select
         label="Layer"

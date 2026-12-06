@@ -58,6 +58,10 @@
   --color-guide-project: #d066ff;
   --color-selection: var(--color-accent);
   --color-smart-guide: #ff3d8b;
+  /* Transparency checkerboard behind images. */
+  --color-checker-a: #3a3846;
+  --color-checker-b: #2a2934;
+  --color-mask-seed: #19d3ff;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 4px 14px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
@@ -111,6 +115,9 @@
   --color-guide-center: rgb(184 134 11 / 0.7);
   --color-guide: #0095c8;
   --color-guide-project: #9b30d9;
+  --color-checker-a: #ffffff;
+  --color-checker-b: #dcd6cc;
+  --color-mask-seed: #0095c8;
   --color-selection: var(--color-accent);
   --color-smart-guide: #d6246e;
 

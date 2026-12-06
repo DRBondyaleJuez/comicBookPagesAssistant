@@ -106,11 +106,17 @@ export const AdjustmentTypeSchema = z.enum([
 ]);
 export type AdjustmentType = z.infer<typeof AdjustmentTypeSchema>;
 
+const AdjustmentScalarSchema = z.union([z.number(), z.string(), z.boolean(), z.array(z.number())]);
+
 export const AdjustmentSchema = z.object({
   id: AdjustmentIdSchema,
   type: AdjustmentTypeSchema,
   enabled: z.boolean(),
-  params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.array(z.number())])),
+  /** Values, or lists of records for repeated groups (such as color keys). */
+  params: z.record(
+    z.string(),
+    z.union([AdjustmentScalarSchema, z.array(z.record(z.string(), AdjustmentScalarSchema))]),
+  ),
 });
 export type Adjustment = z.infer<typeof AdjustmentSchema>;
 

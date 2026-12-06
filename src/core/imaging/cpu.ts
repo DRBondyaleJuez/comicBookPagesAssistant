@@ -1,6 +1,26 @@
 import type { Adjustment } from '../model';
-import { activeAdjustments, numParam } from './adjustments';
-import { clamp01, hsl2rgb, hsv2rgb, lin2srgb, luma, rgb2hsv, smoothstep, srgb2lin, type RGB } from './color';
+import {
+  KEY_SOFTNESS_RANGE,
+  KEY_TOLERANCE_RANGE,
+  activeAdjustments,
+  colorKeys,
+  numParam,
+  type ColorKey,
+} from './adjustments';
+import {
+  clamp01,
+  hexToRgb,
+  hsl2rgb,
+  hsv2rgb,
+  lin2srgb,
+  luma,
+  oklabToRgb,
+  rgb2hsv,
+  rgbToOklab,
+  smoothstep,
+  srgb2lin,
+  type RGB,
+} from './color';
 
 /** Straight-alpha RGBA pixels, row by row from the top (like ImageData). */
 export interface PixelImage {
@@ -209,6 +229,178 @@ export function unsharpMask(img: PixelImage, amount: number, sigma: number, thre
   return { ...img, data: out };
 }
 
+/** A color key ready for matching: OKLab color and distance thresholds. */
+export interface PreparedKey {
+  lab: RGB;
+  /** Fully transparent up to this OKLab distance… */
+  d0: number;
+  /** …fading back to opaque over this much more. */
+  d1: number;
+  contiguous: boolean;
+  seeds: number[];
+}
+
+export function prepareKeys(keys: readonly ColorKey[]): PreparedKey[] {
+  return keys.map((k) => ({
+    lab: rgbToOklab(hexToRgb(k.color)),
+    d0: (k.tolerance / 100) * KEY_TOLERANCE_RANGE,
+    d1: (k.softness / 100) * KEY_SOFTNESS_RANGE,
+    contiguous: k.mode === 'contiguous',
+    seeds: k.seeds,
+  }));
+}
+
+/** How much of a pixel at OKLab distance `d` from a key stays visible (0..1). */
+export const keyFactor = (d: number, k: Pick<PreparedKey, 'd0' | 'd1'>) =>
+  k.d1 > 0 ? smoothstep(k.d0, k.d0 + k.d1, d) : d > k.d0 ? 1 : 0;
+
+const labDistance = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+function labPixels(img: PixelImage): Float32Array {
+  const out = new Float32Array(img.width * img.height * 3);
+  const d = img.data;
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) {
+    const lab = rgbToOklab([d[i]! / 255, d[i + 1]! / 255, d[i + 2]! / 255]);
+    out[j] = lab[0];
+    out[j + 1] = lab[1];
+    out[j + 2] = lab[2];
+  }
+  return out;
+}
+
+/**
+ * Regions connected to each contiguous key's seed points (4-neighbours whose
+ * color is within the key's tolerance plus softness). Bit k of a pixel's
+ * byte is set when it belongs to key k's region.
+ */
+export function keyMasks(img: PixelImage, keys: readonly PreparedKey[], lab = labPixels(img)): Uint8Array {
+  const { width: w, height: h } = img;
+  const mask = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  keys.forEach((k, bit) => {
+    if (!k.contiguous) return;
+    const flag = 1 << bit;
+    const limit = k.d0 + k.d1;
+    const inside = (i: number) =>
+      Math.hypot(lab[i * 3]! - k.lab[0], lab[i * 3 + 1]! - k.lab[1], lab[i * 3 + 2]! - k.lab[2]) <= limit;
+    let head = 0;
+    let tail = 0;
+    const visit = (i: number) => {
+      if (mask[i]! & flag || !inside(i)) return;
+      mask[i] = mask[i]! | flag;
+      queue[tail++] = i;
+    };
+    for (let s = 0; s + 1 < k.seeds.length; s += 2) {
+      const x = Math.min(w - 1, Math.max(0, Math.floor(k.seeds[s]! * w)));
+      const y = Math.min(h - 1, Math.max(0, Math.floor(k.seeds[s + 1]! * h)));
+      visit(y * w + x);
+    }
+    while (head < tail) {
+      const i = queue[head++]!;
+      const x = i % w;
+      if (x > 0) visit(i - 1);
+      if (x < w - 1) visit(i + 1);
+      if (i >= w) visit(i - w);
+      if (i < w * (h - 1)) visit(i + w);
+    }
+  });
+  return mask;
+}
+
+/**
+ * Makes key colors transparent, then removes the key's tint (despill, 0..1)
+ * from what is left.
+ */
+export function keyOut(
+  img: PixelImage,
+  keys: readonly PreparedKey[],
+  despill: number,
+  masks?: Uint8Array,
+): PixelImage {
+  if (!keys.length) return img;
+  const lab = labPixels(img);
+  const mask = masks ?? (keys.some((k) => k.contiguous) ? keyMasks(img, keys, lab) : new Uint8Array(0));
+  const spill = keys
+    .map((k) => ({ len: Math.hypot(k.lab[1], k.lab[2]), a: k.lab[1], b: k.lab[2] }))
+    .filter((k) => k.len > 0.02)
+    .map((k) => [k.a / k.len, k.b / k.len] as const);
+  const src = img.data;
+  const out = new Uint8ClampedArray(src.length);
+  for (let i = 0, p = 0; i < src.length; i += 4, p++) {
+    const c: RGB = [lab[p * 3]!, lab[p * 3 + 1]!, lab[p * 3 + 2]!];
+    let f = 1;
+    keys.forEach((k, bit) => {
+      if (k.contiguous && !(mask[p]! & (1 << bit))) return;
+      f = Math.min(f, keyFactor(labDistance(c, k.lab), k));
+    });
+    let rgb: RGB = [src[i]! / 255, src[i + 1]! / 255, src[i + 2]! / 255];
+    if (despill > 0) {
+      let a = c[1];
+      let b = c[2];
+      let changed = false;
+      for (const [da, db] of spill) {
+        const along = a * da + b * db;
+        if (along > 0) {
+          a -= da * along * despill;
+          b -= db * along * despill;
+          changed = true;
+        }
+      }
+      if (changed) rgb = oklabToRgb([c[0], a, b]);
+    }
+    out[i] = q(rgb[0]);
+    out[i + 1] = q(rgb[1]);
+    out[i + 2] = q(rgb[2]);
+    out[i + 3] = q((src[i + 3]! / 255) * f);
+  }
+  return { ...img, data: out };
+}
+
+/**
+ * Shrinks (choke) or grows (expand) the opaque area by `n` px with a square
+ * window, as two separable passes. Grown pixels take the color of their most
+ * opaque neighbour.
+ */
+export function morphAlpha(img: PixelImage, n: number, erode: boolean): PixelImage {
+  if (n < 1) return img;
+  const pass = (data: Uint8ClampedArray, dx: number, dy: number) => {
+    const { width: w, height: h } = img;
+    const out = new Uint8ClampedArray(data.length);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        let best = o;
+        let a = data[o + 3]!;
+        for (let i = -n; i <= n; i++) {
+          const sx = Math.min(w - 1, Math.max(0, x + dx * i));
+          const sy = Math.min(h - 1, Math.max(0, y + dy * i));
+          const j = (sy * w + sx) * 4;
+          if (erode) a = Math.min(a, data[j + 3]!);
+          else if (data[j + 3]! > data[best + 3]!) best = j;
+        }
+        out[o] = data[best]!;
+        out[o + 1] = data[best + 1]!;
+        out[o + 2] = data[best + 2]!;
+        out[o + 3] = erode ? a : data[best + 3]!;
+      }
+    }
+    return out;
+  };
+  return { ...img, data: pass(pass(img.data, 1, 0), 0, 1) };
+}
+
+/** "Color to transparent" at an output scale (choke radius is in asset pixels). */
+export function colorToTransparent(
+  img: PixelImage,
+  adj: Adjustment,
+  scale = 1,
+  masks?: Uint8Array,
+): PixelImage {
+  const keyed = keyOut(img, prepareKeys(colorKeys(adj)), numParam(adj, 'despill') / 100, masks);
+  const choke = numParam(adj, 'choke');
+  return morphAlpha(keyed, Math.round(Math.abs(choke) * scale), choke > 0);
+}
+
 /**
  * Applies an adjustment stack to pixels. `scale` is the image's size relative
  * to the original asset, so radii (given in asset pixels) look the same in a
@@ -218,6 +410,7 @@ export function applyAdjustments(img: PixelImage, adjustments: readonly Adjustme
   let out = img;
   for (const adj of activeAdjustments(adjustments)) {
     if (adj.type === 'blur') out = gaussianBlur(out, numParam(adj, 'radius') * scale);
+    else if (adj.type === 'colorToTransparent') out = colorToTransparent(out, adj, scale);
     else if (adj.type === 'sharpen') {
       out = unsharpMask(
         out,

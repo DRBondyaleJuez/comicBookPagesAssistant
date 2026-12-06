@@ -167,6 +167,8 @@ export class EditorState {
   editingShapeId = $state<ElementId | null>(null);
   /** An image fill being reframed (crop mode). Replaced, never mutated. */
   crop = $state.raw<CropSession | null>(null);
+  /** The image open in the image editor (filters, color to transparent). */
+  imageEdit = $state.raw<{ pageId: PageId; target: ImageTarget } | null>(null);
   /** Where a dragged image would land, for the drop hint. */
   dropTarget = $state.raw<DropTarget | null>(null);
   hoveredNodeId = $state<NodeId | null>(null);

@@ -31,7 +31,7 @@ test('WebGL adjustments match the CPU reference', async ({ page }) => {
       }
     }
     const bitmap = await createImageBitmap(new ImageData(data, W, H), { premultiplyAlpha: 'none' });
-    const cases: [string, Record<string, number>][] = [
+    const cases: [string, Record<string, unknown>][] = [
       ['brightness', { amount: 40 }],
       ['contrast', { amount: 60 }],
       ['contrast', { amount: -50 }],
@@ -48,12 +48,31 @@ test('WebGL adjustments match the CPU reference', async ({ page }) => {
       ['levels', { black: 30, white: 220, gamma: 1.6 }],
       ['blur', { radius: 2.5 }],
       ['sharpen', { amount: 150, radius: 1.2, threshold: 5 }],
+      ['colorToTransparent', { keys: [{ color: '#25b5d8', tolerance: 40, softness: 30 }] }],
+      [
+        'colorToTransparent',
+        {
+          keys: [
+            { color: '#808080', tolerance: 30, softness: 0 },
+            {
+              color: '#ff2050',
+              tolerance: 25,
+              softness: 20,
+              mode: 'contiguous',
+              seeds: [0.5, 0.5, 0.1, 0.9],
+            },
+          ],
+          despill: 60,
+        },
+      ],
+      ['colorToTransparent', { keys: [{ color: '#25b5d8', tolerance: 50, softness: 10 }], choke: 2 }],
+      ['colorToTransparent', { keys: [{ color: '#25b5d8', tolerance: 50, softness: 10 }], choke: -1.5 }],
     ];
     const diffs: Record<string, number> = {};
     for (const [type, params] of cases) {
       const stack = [core.createAdjustment(type, params)];
       const cpu = core.applyAdjustments({ width: W, height: H, data }, stack, 1).data as Uint8ClampedArray;
-      const gl = gpu.renderPixels(bitmap, W, H, stack, 1) as Uint8ClampedArray;
+      const gl = (await gpu.renderPixels(bitmap, W, H, stack, 1)) as Uint8ClampedArray;
       let max = 0;
       for (let i = 0; i < cpu.length; i += 4) {
         // Colors of (nearly) transparent pixels don't matter.
@@ -145,4 +164,99 @@ test('adjustments show on the canvas and undo in one step', async ({ page }) => 
 
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await canvasColor(page, at.x, at.y))[1]).toBeLessThan(80);
+});
+
+test('image editor keys out a picked color, applies in one step and bakes a new asset', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  const s = await page.evaluate(() => (window as unknown as ImagingWin).cbpmStore.project.settings);
+  const center = { x: s.width / 2, y: s.height / 2 };
+  const side = { x: s.width / 2 + 30, y: s.height / 2 };
+  const p = await toScreen(page, center.x, center.y);
+
+  // A green screen with a red disc in the middle.
+  await page.evaluate(async (p) => {
+    const canvas = new OffscreenCanvas(600, 900);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#20c040';
+    ctx.fillRect(0, 0, 600, 900);
+    ctx.fillStyle = '#d02020';
+    ctx.beginPath();
+    ctx.arc(300, 450, 60, 0, Math.PI * 2);
+    ctx.fill();
+    const file = new File([await canvas.convertToBlob({ type: 'image/png' })], 'Screen.png', {
+      type: 'image/png',
+    });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const el = document.querySelector('[aria-label="Page canvas"]')!;
+    const init = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: p.x, clientY: p.y };
+    el.dispatchEvent(new DragEvent('dragover', init));
+    el.dispatchEvent(new DragEvent('drop', init));
+  }, p);
+  await expect.poll(async () => (await canvasColor(page, side.x, side.y))[1]).toBeGreaterThan(150);
+
+  await page.mouse.click(p.x, p.y);
+  await page.getByRole('button', { name: 'Edit image…' }).click();
+  const dialog = page.getByRole('dialog', { name: /Edit image/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Add adjustment').selectOption('colorToTransparent');
+  const preview = dialog.getByLabel('Image preview');
+  await expect(preview).toBeVisible();
+  // Picking stays armed after adding the step: click the green.
+  const box = (await preview.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.1);
+  await expect(dialog.getByRole('option', { name: /Key 1: #20c040/ })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The green is gone (white paper shows), the red stays.
+  await expect
+    .poll(async () => {
+      const [r, g, b] = await canvasColor(page, side.x, side.y);
+      return r > 200 && g > 200 && b > 200;
+    })
+    .toBe(true);
+  expect((await canvasColor(page, center.x, center.y))[0]).toBeGreaterThan(180);
+  const label = await page.evaluate(() => {
+    const st = (window as unknown as Win).cbpmStore as unknown as {
+      history: { entries: { label: string }[]; index: number };
+    };
+    return st.history.entries[st.history.index - 1]!.label;
+  });
+  expect(label).toBe('Edit image');
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await canvasColor(page, side.x, side.y))[1]).toBeGreaterThan(150);
+  await page.keyboard.press('Control+Shift+z');
+
+  // Bake: a new PNG asset with alpha replaces the use; the original stays.
+  await page.getByRole('button', { name: 'Edit image…' }).click();
+  await dialog.getByRole('button', { name: 'Bake to new asset' }).click();
+  await expect(dialog).toBeHidden();
+  const baked = await page.evaluate(() => {
+    const w = window as unknown as ImagingWin & {
+      cbpmStore: { project: { assets: Record<string, { name: string; hasAlpha: boolean }> } };
+    };
+    const panel = w.cbpmStore.project.pages[w.cbpmEditor.currentPageId]!.layout.panels.find(
+      (x) => x.fill.type === 'image',
+    )!;
+    const fill = panel.fill as unknown as { image: { assetId: string; adjustments: unknown[] } };
+    return {
+      count: Object.keys(w.cbpmStore.project.assets).length,
+      asset: w.cbpmStore.project.assets[fill.image.assetId],
+      adjustments: fill.image.adjustments.length,
+    };
+  });
+  expect(baked).toEqual({
+    count: 2,
+    asset: expect.objectContaining({ name: 'Screen (edited)', hasAlpha: true }),
+    adjustments: 0,
+  });
+  await expect
+    .poll(async () => {
+      const [r, g, b] = await canvasColor(page, side.x, side.y);
+      return r > 200 && g > 200 && b > 200;
+    })
+    .toBe(true);
 });
