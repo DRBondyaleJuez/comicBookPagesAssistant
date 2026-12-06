@@ -133,10 +133,11 @@ export const ImageFillSchema = z.object({
 });
 export type ImageFill = z.infer<typeof ImageFillSchema>;
 
-/** Something that can show an image fill: a panel, a shape (frame) or the page background. */
+/** Something that shows an image: a panel, a shape (frame), a floating image or the page background. */
 export const ImageTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('panel'), id: PanelIdSchema }),
   z.object({ kind: z.literal('shape'), id: ElementIdSchema }),
+  z.object({ kind: z.literal('image'), id: ElementIdSchema }),
   z.object({ kind: z.literal('background') }),
 ]);
 export type ImageTarget = z.infer<typeof ImageTargetSchema>;

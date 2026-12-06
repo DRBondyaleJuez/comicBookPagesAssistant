@@ -1,5 +1,7 @@
-import type { AssetId, AssetRef, ImageFill, Rect } from '@core/model';
+import type { Adjustment, AssetId, AssetRef, ImageFill, Rect } from '@core/model';
 import { placeImage } from '@core/geometry';
+import { activeAdjustments } from '@core/imaging';
+import { getImagingPipeline, type ImagingPipeline } from '@services/imaging';
 
 /** Resolves an asset hash to a URL of its bytes. */
 export type ImageUrlResolver = (hash: string) => Promise<string | undefined>;
@@ -18,7 +20,40 @@ export class ImageLoader {
   constructor(
     private readonly resolveUrl: ImageUrlResolver,
     private readonly onLoad: (hash: string) => void,
+    private readonly pipeline: ImagingPipeline = getImagingPipeline(),
   ) {}
+
+  /**
+   * The image with its adjustments applied at screen resolution. While the
+   * adjusted copy renders, the plain image stands in for it.
+   */
+  getAdjusted(
+    hash: string,
+    adjustments: readonly Adjustment[],
+    assetWidth: number,
+  ): CanvasImageSource | null {
+    const source = this.get(hash);
+    if (!source || !(source instanceof ImageBitmap) || !activeAdjustments(adjustments).length) return source;
+    const request = {
+      hash,
+      source,
+      adjustments,
+      width: source.width,
+      height: source.height,
+      sourceWidth: assetWidth,
+    };
+    const ready = this.pipeline.peek(request);
+    if (ready) return ready;
+    this.pipeline
+      .render(request)
+      .then(() => {
+        if (!this.disposed) this.onLoad(hash);
+      })
+      .catch(() => {
+        // Could not adjust: keep showing the plain image.
+      });
+    return source;
+  }
 
   /** The decoded image, or null while it loads (or if it cannot be read). */
   get(hash: string): CanvasImageSource | null {
@@ -36,7 +71,8 @@ export class ImageLoader {
       const url = await this.resolveUrl(hash);
       if (!url) return;
       const blob = await (await fetch(url)).blob();
-      let bitmap = await createImageBitmap(blob);
+      // Straight alpha, so the imaging pipeline gets the original colors.
+      let bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none' });
       const long = Math.max(bitmap.width, bitmap.height);
       if (long > SCREEN_IMAGE_MAX) {
         const s = SCREEN_IMAGE_MAX / long;
@@ -44,6 +80,7 @@ export class ImageLoader {
           resizeWidth: Math.max(1, Math.round(bitmap.width * s)),
           resizeHeight: Math.max(1, Math.round(bitmap.height * s)),
           resizeQuality: 'high',
+          premultiplyAlpha: 'none',
         });
         bitmap.close();
         bitmap = small;
@@ -70,8 +107,8 @@ export class ImageLoader {
 export interface ImageResolver {
   /** Pixel size and data of an asset, from the project. */
   asset(assetId: AssetId): AssetRef | null;
-  /** The decoded image, or null while it loads. */
-  source(assetId: AssetId): CanvasImageSource | null;
+  /** The decoded image (adjusted when adjustments are given), or null while it loads. */
+  source(assetId: AssetId, adjustments?: readonly Adjustment[]): CanvasImageSource | null;
   /** The fill to draw for a target id, so a live crop shows before it is committed. */
   fill(targetId: string, fill: ImageFill): ImageFill;
 }
@@ -96,7 +133,7 @@ export function paintImageFill(
 ) {
   const fill = images?.fill(targetId, base) ?? base;
   const asset = images?.asset(fill.assetId);
-  const source = asset ? images?.source(fill.assetId) : null;
+  const source = asset ? images?.source(fill.assetId, fill.adjustments) : null;
   ctx.save();
   if (!asset || !source) {
     ctx.fillStyle = IMAGE_PLACEHOLDER;

@@ -165,7 +165,7 @@ export function imageTargetFrame(project: Project, pageId: PageId, target: Image
     return shape ? { frame: boundingBox(shape.polygon), rotation: 0 } : null;
   }
   const found = findElement(page.elements, target.id)?.element;
-  if (found?.type !== 'shape') return null;
+  if (found?.type !== target.kind) return null;
   return {
     frame: { x: found.x, y: found.y, width: found.width, height: found.height },
     rotation: found.rotation,
@@ -179,6 +179,7 @@ export function imageTargetFill(project: Project, pageId: PageId, target: ImageT
   if (target.kind === 'background') return page.background;
   if (target.kind === 'panel') return page.layout.panels.find((p) => p.id === target.id)?.fill ?? null;
   const found = findElement(page.elements, target.id)?.element;
+  if (target.kind === 'image') return found?.type === 'image' ? { type: 'image', image: found.image } : null;
   return found?.type === 'shape' ? found.fill : null;
 }
 

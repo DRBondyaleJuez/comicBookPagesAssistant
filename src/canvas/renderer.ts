@@ -210,9 +210,12 @@ export class Renderer {
   private readonly imageGroup = new Konva.Group({ listening: false });
   private readonly images: ImageResolver = {
     asset: (id) => this.store.project.assets[id] ?? null,
-    source: (id) => {
+    source: (id, adjustments) => {
       const asset = this.store.project.assets[id];
-      return asset && this.imageLoader ? this.imageLoader.get(asset.hash) : null;
+      if (!asset || !this.imageLoader) return null;
+      return adjustments?.length
+        ? this.imageLoader.getAdjusted(asset.hash, adjustments, asset.width)
+        : this.imageLoader.get(asset.hash);
     },
     fill: (targetId, fill) => (this.crop && this.crop.targetId === targetId ? this.crop.fill : fill),
   };

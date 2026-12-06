@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import type { Draft } from 'immer';
 import { boundingBox, breakOutMask, fillForPlacement, floatingImagePlacement } from '../../geometry';
+import { adjustmentIssue } from '../../imaging';
 import { computePanels } from '../../layout';
 import {
+  AdjustmentSchema,
   BlendModeSchema,
   ElementIdSchema,
   FillSchema,
@@ -26,8 +28,8 @@ import {
 import { CommandError, defineCommand } from '../types';
 import { requirePage } from './helpers';
 
-/** What a target shows when its image is removed. */
-const CLEARED: Record<ImageTarget['kind'], Fill> = {
+/** What a target shows when its image is removed (floating images are deleted instead). */
+const CLEARED: Record<Exclude<ImageTarget['kind'], 'image'>, Fill> = {
   panel: { type: 'none' },
   shape: { type: 'none' },
   background: { type: 'color', color: '#ffffff' },
@@ -52,6 +54,21 @@ function fillHolder(page: Draft<Page>, target: ImageTarget): { fill: Fill } {
   }
   const found = findElement(page.elements as Element[], target.id)?.element;
   if (!found) throw new CommandError('not-found', `Element ${target.id} does not exist`);
+  if (target.kind === 'image') {
+    if (found.type !== 'image') throw new CommandError('not-image', `Element ${target.id} is not an image`);
+    const image = found as Draft<ImageElement>;
+    return {
+      get fill(): Fill {
+        return { type: 'image', image: image.image as ImageFill };
+      },
+      set fill(f: Fill) {
+        if (f.type !== 'image') {
+          throw new CommandError('not-removable', 'Delete a floating image instead of removing its image');
+        }
+        image.image = f.image;
+      },
+    };
+  }
   if (found.type !== 'shape') throw new CommandError('not-shape', `Element ${target.id} is not a shape`);
   return found as { fill: Fill };
 }
@@ -64,7 +81,12 @@ function requireAsset(draft: Draft<Project>, image: ImageFill) {
 function setImage(draft: Draft<Project>, pageId: PageId, target: ImageTarget, image: ImageFill | null) {
   const page = requirePage(draft, pageId);
   if (image) requireAsset(draft, image);
-  fillHolder(page, target).fill = image ? { type: 'image', image } : CLEARED[target.kind];
+  if (!image && target.kind === 'image') {
+    throw new CommandError('not-removable', 'Delete a floating image instead of removing its image');
+  }
+  fillHolder(page, target).fill = image
+    ? { type: 'image', image }
+    : CLEARED[target.kind as Exclude<ImageTarget['kind'], 'image'>];
 }
 
 /** Puts an image in a panel (or takes it out with null). */
@@ -117,6 +139,30 @@ export const updateImageFill = defineCommand({
     const holder = fillHolder(requirePage(draft, pageId), target);
     if (holder.fill.type !== 'image') throw new CommandError('no-image', 'There is no image to adjust');
     Object.assign(holder.fill.image, patch);
+  },
+});
+
+/** Replaces the adjustment stack of a target's image (filters never touch the asset itself). */
+export const setImageAdjustments = defineCommand({
+  type: 'image.setAdjustments',
+  payload: z.object({
+    pageId: PageIdSchema,
+    target: ImageTargetSchema,
+    adjustments: z.array(AdjustmentSchema),
+    /** Slider drags: one undo step. */
+    merge: z.string().optional(),
+    label: z.string().optional(),
+  }),
+  label: (p) => p.label ?? 'Adjust image',
+  mergeKey: (p) => (p.merge ? `image.setAdjustments:${p.merge}` : undefined),
+  apply: (draft, { pageId, target, adjustments }) => {
+    for (const adj of adjustments) {
+      const issue = adjustmentIssue(adj);
+      if (issue) throw new CommandError('invalid-adjustment', issue);
+    }
+    const holder = fillHolder(requirePage(draft, pageId), target);
+    if (holder.fill.type !== 'image') throw new CommandError('no-image', 'There is no image to adjust');
+    holder.fill.image.adjustments = adjustments;
   },
 });
 
@@ -230,6 +276,7 @@ export const breakOutOfPanel = defineCommand({
 });
 
 export const imageCommands = [
+  setImageAdjustments,
   updateImageElements,
   breakOutOfPanel,
   setPanelImage,
