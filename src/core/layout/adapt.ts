@@ -9,6 +9,7 @@ import {
   type ProjectSettings,
   type Rect,
 } from '../model';
+import { validateLayout } from './graph/validate';
 
 /**
  * How existing pages follow a change of page size or padding.
@@ -22,7 +23,6 @@ export type AdaptMode = 'scale' | 'keep' | 'refit';
 export const ADAPT_MODES: readonly AdaptMode[] = ['scale', 'keep', 'refit'];
 
 const EPS = 1e-6;
-const MIN_EDGE = 0.01;
 
 /** True when a settings change moves the trim or the live area. */
 export function geometryChanged(a: ProjectSettings, b: ProjectSettings): boolean {
@@ -48,44 +48,7 @@ const trim = (s: ProjectSettings): Rect => ({ x: 0, y: 0, width: s.width, height
 
 /** Problems that make a layout graph unusable for the given settings. Empty when valid. */
 export function layoutIssues(layout: LayoutGraph, settings: ProjectSettings): string[] {
-  const live = liveArea(settings);
-  const issues: string[] = [];
-  const byId = new Map(layout.nodes.map((n) => [n.id, n]));
-  for (const n of layout.nodes) {
-    if (
-      n.x < live.x - EPS ||
-      n.y < live.y - EPS ||
-      n.x > live.x + live.width + EPS ||
-      n.y > live.y + live.height + EPS
-    ) {
-      issues.push(`Node ${n.id} is outside the live area`);
-    }
-    if (n.constraint.type === 'border') {
-      const off =
-        n.constraint.side === 'top'
-          ? Math.abs(n.y - live.y)
-          : n.constraint.side === 'bottom'
-            ? Math.abs(n.y - live.y - live.height)
-            : n.constraint.side === 'left'
-              ? Math.abs(n.x - live.x)
-              : Math.abs(n.x - live.x - live.width);
-      if (off > EPS) issues.push(`Node ${n.id} is off its ${n.constraint.side} border`);
-    }
-  }
-  for (const e of layout.edges) {
-    const a = byId.get(e.a);
-    const b = byId.get(e.b);
-    if (!a || !b) issues.push(`Edge ${e.id} has a missing node`);
-    else if (Math.hypot(a.x - b.x, a.y - b.y) < MIN_EDGE) issues.push(`Edge ${e.id} has no length`);
-  }
-  for (let i = 0; i < layout.nodes.length; i++) {
-    for (let j = i + 1; j < layout.nodes.length; j++) {
-      const a = layout.nodes[i]!;
-      const b = layout.nodes[j]!;
-      if (Math.hypot(a.x - b.x, a.y - b.y) < MIN_EDGE) issues.push(`Nodes ${a.id} and ${b.id} coincide`);
-    }
-  }
-  return issues;
+  return validateLayout(layout, liveArea(settings)).map((i) => i.message);
 }
 
 /** Puts border nodes exactly on their side and T-junction nodes on their edge, and updates `t`. */

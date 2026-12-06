@@ -1,31 +1,9 @@
-import { liveArea, type LayoutGraph, type PanelId, type Point, type ProjectSettings } from '../model';
+import { liveArea, type LayoutGraph, type Point, type ProjectSettings } from '../model';
+import { computeLayout, type PanelShape } from './graph';
 
-export interface PanelShape {
-  id: PanelId;
-  /** Closed polygon in page mm, clockwise. */
-  polygon: Point[];
-}
-
-/**
- * Panel outlines for a page layout. Until the planar-graph engine lands
- * (ROADMAP 3.1), only layouts without dividers are supported: the single
- * panel covers the whole live area.
- */
+/** Gutter-inset panel outlines for a page layout, in page mm. */
 export function computePanels(layout: LayoutGraph, settings: ProjectSettings): PanelShape[] {
-  const [panel] = layout.panels;
-  if (!panel || layout.edges.length > 0) return [];
-  const r = liveArea(settings);
-  return [
-    {
-      id: panel.id,
-      polygon: [
-        { x: r.x, y: r.y },
-        { x: r.x + r.width, y: r.y },
-        { x: r.x + r.width, y: r.y + r.height },
-        { x: r.x, y: r.y + r.height },
-      ],
-    },
-  ];
+  return computeLayout(layout, liveArea(settings)).panels;
 }
 
 export function polygonPath(points: readonly Point[]): string {
@@ -36,3 +14,4 @@ export function polygonPath(points: readonly Point[]): string {
 const round = (v: number) => Math.round(v * 100) / 100;
 
 export * from './adapt';
+export * from './graph';
