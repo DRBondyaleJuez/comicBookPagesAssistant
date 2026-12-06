@@ -132,7 +132,8 @@ test('line tool draws bent dividers and T-junctions; nodes drag', async ({ page 
   await createComic(page);
   await settle(page);
   const [live] = await panels(page);
-  const at = (fx: number, fy: number) => toScreen(page, live!.x + live!.width * fx, live!.y + live!.height * fy);
+  const at = (fx: number, fy: number) =>
+    toScreen(page, live!.x + live!.width * fx, live!.y + live!.height * fy);
   const click = async (fx: number, fy: number) => {
     const p = await at(fx, fy);
     await page.mouse.click(p.x, p.y);
@@ -175,7 +176,9 @@ test('line tool draws bent dividers and T-junctions; nodes drag', async ({ page 
   expect((await panels(page)).length).toBe(3);
 
   await page.keyboard.press('Control+z');
-  await expect.poll(async () => (await nodes(page)).find((n) => n.id === corner.id)!.x).toBeCloseTo(corner.x, 3);
+  await expect
+    .poll(async () => (await nodes(page)).find((n) => n.id === corner.id)!.x)
+    .toBeCloseTo(corner.x, 3);
 });
 
 test('row gutter ratio, bleeding panels and border looks', async ({ page }) => {

@@ -2,7 +2,17 @@ import { getContext, setContext } from 'svelte';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
-import type { EdgeId, Element, ElementId, NodeId, PageId, PanelId, Point, Rect, ShapeKind } from '@core/model';
+import type {
+  EdgeId,
+  Element,
+  ElementId,
+  NodeId,
+  PageId,
+  PanelId,
+  Point,
+  Rect,
+  ShapeKind,
+} from '@core/model';
 import { selectRange } from '../lib/sorter';
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';

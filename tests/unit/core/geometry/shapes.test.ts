@@ -9,7 +9,13 @@ import {
   shapeNodes,
   shapePointToPage,
 } from '@core/geometry';
-import { createProject, createShapeElement, loadProject, orderedPageIds, type ShapeElement } from '@core/model';
+import {
+  createProject,
+  createShapeElement,
+  loadProject,
+  orderedPageIds,
+  type ShapeElement,
+} from '@core/model';
 
 describe('shape geometry', () => {
   it('bursts have two points per spike, stay in their box and are seeded', () => {
@@ -94,7 +100,8 @@ describe('shape commands', () => {
       ],
     });
     store.run(addElements, { pageId, elements: [star, poly] });
-    const get = (id: string) => store.project.pages[pageId]!.elements.find((e) => e.id === id) as ShapeElement;
+    const get = (id: string) =>
+      store.project.pages[pageId]!.elements.find((e) => e.id === id) as ShapeElement;
     return { store, pageId, star, poly, get };
   }
 
@@ -167,7 +174,13 @@ describe('shape commands', () => {
       delete doc.pages[pageId].elements[1][k];
     const loaded = loadProject(doc);
     const [top, group] = loaded.pages[pageId]!.elements;
-    expect(top).toMatchObject({ curves: [], closed: true, blendMode: 'normal', shadow: null, knockout: false });
+    expect(top).toMatchObject({
+      curves: [],
+      closed: true,
+      blendMode: 'normal',
+      shadow: null,
+      knockout: false,
+    });
     expect(group?.type === 'group' && group.children[0]).toMatchObject({ knockout: false });
   });
 });

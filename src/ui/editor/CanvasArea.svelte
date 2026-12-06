@@ -335,7 +335,11 @@
       const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
       const element = page ? findElement(page.elements, hit.id)?.element : undefined;
       if (element?.type === 'group' && !hit.locked) actions.enterGroup(hit.id);
-      else if (element?.type === 'shape' && (element.shape === 'polygon' || element.shape === 'path') && !hit.locked) {
+      else if (
+        element?.type === 'shape' &&
+        (element.shape === 'polygon' || element.shape === 'path') &&
+        !hit.locked
+      ) {
         editor.selectElements([hit.id]);
         editor.editingShapeId = hit.id;
       }

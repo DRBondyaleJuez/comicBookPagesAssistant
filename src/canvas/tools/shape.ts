@@ -1,6 +1,13 @@
 import { addElements } from '@core/commands';
 import { fitPath, type PathNode } from '@core/geometry';
-import { createShapeElement, newId, type ElementId, type Point, type ShapeElement, type ShapeKind } from '@core/model';
+import {
+  createShapeElement,
+  newId,
+  type ElementId,
+  type Point,
+  type ShapeElement,
+  type ShapeKind,
+} from '@core/model';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
 /** Size (mm) of a shape placed with a click instead of a drag. */
@@ -15,7 +22,14 @@ const ANGLE_STEP = Math.PI / 4;
 
 export const DEFAULT_BURST = { points: 12, innerRadius: 0.55, jitter: 0.3 };
 
-type BoxGesture = { start: Point; current: Point; startScreen: Point; id: ElementId; alt: boolean; shift: boolean };
+type BoxGesture = {
+  start: Point;
+  current: Point;
+  startScreen: Point;
+  id: ElementId;
+  alt: boolean;
+  shift: boolean;
+};
 
 const isBoxKind = (kind: ShapeKind) => kind === 'rect' || kind === 'ellipse' || kind === 'star';
 
@@ -53,7 +67,14 @@ export class ShapeTool implements Tool {
     if (p.button !== 0 || !ctx.pageId) return;
     const kind = ctx.shapeKind;
     if (isBoxKind(kind)) {
-      this.box = { start: p.world, current: p.world, startScreen: p.screen, id: newId('element'), alt: p.alt, shift: p.shift };
+      this.box = {
+        start: p.world,
+        current: p.world,
+        startScreen: p.screen,
+        id: newId('element'),
+        alt: p.alt,
+        shift: p.shift,
+      };
       this.previewBox(ctx);
       return;
     }
@@ -89,7 +110,8 @@ export class ShapeTool implements Tool {
     }
     const anchor = this.nodes.at(-1);
     if (this.pulling && anchor) {
-      const far = Math.hypot(p.screen.x - this.pulling.screen.x, p.screen.y - this.pulling.screen.y) > CLICK_PX;
+      const far =
+        Math.hypot(p.screen.x - this.pulling.screen.x, p.screen.y - this.pulling.screen.y) > CLICK_PX;
       anchor.out = far ? { ...p.world } : null;
       anchor.in = far ? { x: 2 * anchor.p.x - p.world.x, y: 2 * anchor.p.y - p.world.y } : null;
     }
@@ -176,7 +198,11 @@ export class ShapeTool implements Tool {
     };
   }
 
-  private boxShape(kind: ShapeKind, box: { x: number; y: number; width: number; height: number }, id: ElementId) {
+  private boxShape(
+    kind: ShapeKind,
+    box: { x: number; y: number; width: number; height: number },
+    id: ElementId,
+  ) {
     return createShapeElement(box, kind, {
       id,
       ...(kind === 'star' && { burst: { ...DEFAULT_BURST } }),
@@ -225,7 +251,9 @@ export class ShapeTool implements Tool {
     const shape = enough ? this.pathShape(kind, closed) : null;
     this.reset(ctx);
     if (!shape) {
-      ctx.setHint(kind === 'polygon' ? 'A polygon needs at least 3 corners' : 'A path needs at least 2 points');
+      ctx.setHint(
+        kind === 'polygon' ? 'A polygon needs at least 3 corners' : 'A path needs at least 2 points',
+      );
       return;
     }
     this.create(ctx, closed ? shape : { ...shape, fill: { type: 'none' } });

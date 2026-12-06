@@ -43,7 +43,8 @@ export const updateShapes = defineCommand({
     }),
     merge: z.string().optional(),
   }),
-  label: (p) => (p.patch.actsAsPanel !== undefined ? 'Toggle frame' : p.ids.length > 1 ? 'Style shapes' : 'Style shape'),
+  label: (p) =>
+    p.patch.actsAsPanel !== undefined ? 'Toggle frame' : p.ids.length > 1 ? 'Style shapes' : 'Style shape',
   mergeKey: (p) => (p.merge ? `shape.update:${p.merge}` : undefined),
   apply: (draft, { pageId, ids, patch }) => {
     const page = requirePage(draft, pageId);

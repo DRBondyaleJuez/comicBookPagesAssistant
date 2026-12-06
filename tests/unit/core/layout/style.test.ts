@@ -123,9 +123,7 @@ describe('border looks', () => {
     expect(a).toEqual(b);
     expect(a.length).toBeGreaterThan(square.length);
     for (const p of a) {
-      const d = Math.min(
-        ...square.map((q, i) => distanceToSegment(p, q, square[(i + 1) % square.length]!)),
-      );
+      const d = Math.min(...square.map((q, i) => distanceToSegment(p, q, square[(i + 1) % square.length]!)));
       expect(d).toBeLessThanOrEqual(ROUGH_AMPLITUDE + 1e-9);
     }
     for (const c of square) expect(a).toContainEqual(c);
@@ -171,7 +169,9 @@ describe('gutters and metrics', () => {
     store.run(setLayoutGutter, { pageId, gutter: 4, rowRatio: 2 });
     expect(layout().gutter).toBe(4);
     expect(rowGutterRatio(layout(), live)).toBeCloseTo(2);
-    const gutters = layout().edges.map((e) => e.gutter ?? layout().gutter).sort();
+    const gutters = layout()
+      .edges.map((e) => e.gutter ?? layout().gutter)
+      .sort();
     expect(gutters).toEqual([4, 8]);
 
     // Changing a single divider breaks the ratio; setting one again resets every divider.

@@ -1,5 +1,15 @@
 import type { CommandDefinition } from '@core/commands';
-import type { EdgeId, ElementId, NodeId, PageId, PanelId, Point, Project, Rect, ShapeKind } from '@core/model';
+import type {
+  EdgeId,
+  ElementId,
+  NodeId,
+  PageId,
+  PanelId,
+  Point,
+  Project,
+  Rect,
+  ShapeKind,
+} from '@core/model';
 import type { Renderer } from '../renderer';
 import type { SnapSettings } from './snapping';
 

@@ -96,7 +96,12 @@ describe('built-in templates', () => {
 describe('normalizing and reading order', () => {
   it('round-trips a page layout through template space', () => {
     const { store, pageIds, live, layout } = setup();
-    store.run(splitPanelGrid, { pageId: pageIds[0]!, panelId: layout().panels[0]!.id, axis: 'rows', ratios: [1, 2] });
+    store.run(splitPanelGrid, {
+      pageId: pageIds[0]!,
+      panelId: layout().panels[0]!.id,
+      axis: 'rows',
+      ratios: [1, 2],
+    });
     const template = normalizeLayout(layout(), live);
     const again = instantiateLayout(template, live, layout().gutter);
     const boxes = (l: typeof again) =>
@@ -120,7 +125,10 @@ describe('normalizing and reading order', () => {
     const center = (id: string) => {
       const s = computeLayout(grid, live).panels.find((p) => p.id === id)!;
       const box = boundingBox(s.polygon);
-      return { x: box.x + box.width / 2 > live.x + live.width / 2, y: box.y + box.height / 2 > live.y + live.height / 2 };
+      return {
+        x: box.x + box.width / 2 > live.x + live.width / 2,
+        y: box.y + box.height / 2 > live.y + live.height / 2,
+      };
     };
     expect(panelReadingOrder(grid, live, 'ltr').map(center)).toEqual([
       { x: false, y: false },

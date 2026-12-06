@@ -75,8 +75,14 @@ function bounds(points: readonly Point[]): Rect {
   return { x: (x1 + x2) / 2 - w / 2, y: (y1 + y2) / 2 - h / 2, width: w, height: h };
 }
 
-const normalize = (p: Point, box: Rect): Point => ({ x: (p.x - box.x) / box.width, y: (p.y - box.y) / box.height });
-const denormalize = (p: Point, box: Rect): Point => ({ x: box.x + p.x * box.width, y: box.y + p.y * box.height });
+const normalize = (p: Point, box: Rect): Point => ({
+  x: (p.x - box.x) / box.width,
+  y: (p.y - box.y) / box.height,
+});
+const denormalize = (p: Point, box: Rect): Point => ({
+  x: box.x + p.x * box.width,
+  y: box.y + p.y * box.height,
+});
 
 export interface FittedShape {
   box: Rect;
@@ -127,7 +133,9 @@ export function pageToShapeFrame(e: RotatedBox, p: Point): Point {
 }
 
 /** The path nodes of a shape in its unrotated frame (page mm). */
-export function shapeNodes(e: RotatedBox & { points: readonly Point[]; curves: readonly BezierHandles[] }): PathNode[] {
+export function shapeNodes(
+  e: RotatedBox & { points: readonly Point[]; curves: readonly BezierHandles[] },
+): PathNode[] {
   return e.points.map((q, i) => {
     const c = e.curves[i];
     return {

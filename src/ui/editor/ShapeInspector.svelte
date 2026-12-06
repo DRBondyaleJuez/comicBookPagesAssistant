@@ -38,7 +38,11 @@
   type FillKind = 'none' | 'color' | 'gradient';
   const fillKind = $derived<FillKind>(first.fill.type === 'image' ? 'color' : first.fill.type);
   const baseColor = $derived(
-    first.fill.type === 'color' ? first.fill.color : first.fill.type === 'gradient' ? first.fill.from : '#ffffff',
+    first.fill.type === 'color'
+      ? first.fill.color
+      : first.fill.type === 'gradient'
+        ? first.fill.from
+        : '#ffffff',
   );
   function setFillKind(kind: FillKind) {
     const fill: Fill =
@@ -136,7 +140,11 @@
         onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
       />
     {:else if first.fill.type === 'gradient'}
-      <ColorPicker label="From" value={first.fill.from} onchange={(from) => setGradient({ from }, 'grad-from')} />
+      <ColorPicker
+        label="From"
+        value={first.fill.from}
+        onchange={(from) => setGradient({ from }, 'grad-from')}
+      />
       <ColorPicker label="To" value={first.fill.to} onchange={(to) => setGradient({ to }, 'grad-to')} />
       <NumberField
         label="Angle"
@@ -193,7 +201,12 @@
       oninput={setOpacity}
       onchange={setOpacity}
     />
-    <Select label="Blend mode" value={first.blendMode} options={BLENDS} onchange={(blendMode) => patch({ blendMode })} />
+    <Select
+      label="Blend mode"
+      value={first.blendMode}
+      options={BLENDS}
+      onchange={(blendMode) => patch({ blendMode })}
+    />
     {#if editable}
       <Button icon={PenTool} size="sm" onclick={() => (editor.editingShapeId = first.id)}>Edit points</Button>
     {/if}
@@ -244,7 +257,11 @@
       onchange={(on) => patch({ shadow: on ? { ...DEFAULT_SHADOW } : null })}
     />
     {#if shadow}
-      <ColorPicker label="Shadow color" value={shadow.color} onchange={(color) => setShadow({ color }, 'shadow-color')} />
+      <ColorPicker
+        label="Shadow color"
+        value={shadow.color}
+        onchange={(color) => setShadow({ color }, 'shadow-color')}
+      />
       <Slider
         label="Shadow opacity"
         min={0}
@@ -290,7 +307,11 @@
       checked={first.actsAsPanel}
       onchange={(actsAsPanel) => patch({ actsAsPanel, ...(actsAsPanel && { knockout: true }) })}
     />
-    <Toggle label="Knock out panels below" checked={first.knockout} onchange={(knockout) => patch({ knockout })} />
+    <Toggle
+      label="Knock out panels below"
+      checked={first.knockout}
+      onchange={(knockout) => patch({ knockout })}
+    />
     {#if allTop}
       <Select
         label="Layer"

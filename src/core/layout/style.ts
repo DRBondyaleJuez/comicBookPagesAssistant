@@ -223,7 +223,10 @@ export function roughPolygon(points: readonly Point[], rough: number, seed: stri
       offset = Math.max(-amp, Math.min(amp, offset * 0.6 + (next() * 2 - 1) * amp * 0.7));
       const ease = Math.min(1, k, count - k);
       const f = k / count;
-      out.push({ x: a.x + (b.x - a.x) * f + nx * offset * ease, y: a.y + (b.y - a.y) * f + ny * offset * ease });
+      out.push({
+        x: a.x + (b.x - a.x) * f + nx * offset * ease,
+        y: a.y + (b.y - a.y) * f + ny * offset * ease,
+      });
     }
   }
   return out;

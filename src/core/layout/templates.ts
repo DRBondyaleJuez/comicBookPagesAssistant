@@ -85,7 +85,11 @@ export function instantiateLayout(template: LayoutGraph, live: Rect, gutter: num
       b: nodeIds.get(e.b)!,
       ...(e.gutter !== undefined && { gutter: e.gutter * scale }),
     })),
-    panels: template.panels.map((p) => ({ ...panelStyle(p), id: newId('panel'), seed: fromUnit(p.seed, live) })),
+    panels: template.panels.map((p) => ({
+      ...panelStyle(p),
+      id: newId('panel'),
+      seed: fromUnit(p.seed, live),
+    })),
   };
   applyConstraints(layout, live);
   relayout(layout, live, snapshotPanels(layout, live));
@@ -97,7 +101,11 @@ export function instantiateLayout(template: LayoutGraph, live: Rect, gutter: num
  * its top lies above the middle of the row's first panel), then across each
  * row in the reading direction.
  */
-export function panelReadingOrder(layout: LayoutGraph, live: Rect, direction: 'ltr' | 'rtl' = 'ltr'): PanelId[] {
+export function panelReadingOrder(
+  layout: LayoutGraph,
+  live: Rect,
+  direction: 'ltr' | 'rtl' = 'ltr',
+): PanelId[] {
   const boxes = computeLayout(layout, live)
     .panels.map((s) => ({ id: s.id, box: boundingBox(s.face) }))
     .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
@@ -117,8 +125,7 @@ export function panelReadingOrder(layout: LayoutGraph, live: Rect, direction: 'l
 /** Whether replacing a layout would throw away work: dividers, images, colors or notes. */
 export function layoutHasContent(layout: LayoutGraph): boolean {
   return (
-    layout.edges.length > 0 ||
-    layout.panels.some((p) => p.fill.type !== 'none' || p.notes.trim() !== '')
+    layout.edges.length > 0 || layout.panels.some((p) => p.fill.type !== 'none' || p.notes.trim() !== '')
   );
 }
 
@@ -202,7 +209,18 @@ type BuiltinSpec = [slug: string, name: string, category: LayoutTemplate['catego
 const BUILTINS: BuiltinSpec[] = [
   ['splash', 'Full splash', 'splash', () => []],
   ['splash-strip', 'Splash + bottom strip', 'splash', () => [h(0.78), v(0.5, 0.78, 1)]],
-  ['splash-inset', 'Splash with corner inset', 'splash', () => [[[0, 0.3], [0.36, 0.3], [0.36, 0]]]],
+  [
+    'splash-inset',
+    'Splash with corner inset',
+    'splash',
+    () => [
+      [
+        [0, 0.3],
+        [0.36, 0.3],
+        [0.36, 0],
+      ],
+    ],
+  ],
   ['big-top-3', 'Big top + 3 bottom', 'splash', () => [h(0.6), v(1 / 3, 0.6), v(2 / 3, 0.6)]],
   ['rows-2', '2 rows', 'grid', () => [h(0.5)]],
   ['rows-3', '3 rows', 'grid', () => [h(1 / 3), h(2 / 3)]],

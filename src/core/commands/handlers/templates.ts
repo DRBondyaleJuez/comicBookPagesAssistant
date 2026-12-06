@@ -52,7 +52,10 @@ export const applyLayoutTemplate = defineCommand({
       );
       const issues = validateLayout(next, live, { minPanelSize: MIN_PANEL_SIZE });
       if (issues.length) {
-        throw new CommandError('invalid-layout', `The template does not fit this page: ${issues[0]!.message}`);
+        throw new CommandError(
+          'invalid-layout',
+          `The template does not fit this page: ${issues[0]!.message}`,
+        );
       }
       page.layout = next;
       relinkBalloons(page.elements, moved);
@@ -66,7 +69,8 @@ export const addTemplate = defineCommand({
   payload: z.object({ template: LayoutTemplateSchema }),
   label: () => 'Save layout as template',
   apply: (draft, { template }) => {
-    if (isBuiltinTemplate(template.id)) throw new CommandError('invalid', 'Built-in template ids are reserved');
+    if (isBuiltinTemplate(template.id))
+      throw new CommandError('invalid', 'Built-in template ids are reserved');
     if (draft.templates.some((t) => t.id === template.id)) {
       throw new CommandError('duplicate', `Template ${template.id} already exists`);
     }

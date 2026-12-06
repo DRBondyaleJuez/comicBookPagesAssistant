@@ -134,7 +134,13 @@
     <h2>Layout templates</h2>
     <IconButton icon={X} label="Close templates" size="sm" onclick={() => (editor.templatesOpen = false)} />
   </header>
-  <input class="search" type="search" placeholder="Search templates" aria-label="Search templates" bind:value={query} />
+  <input
+    class="search"
+    type="search"
+    placeholder="Search templates"
+    aria-label="Search templates"
+    bind:value={query}
+  />
   <div class="chips" role="group" aria-label="Template categories">
     {#each CATEGORIES as c (c.id)}
       <button type="button" class="chip" aria-pressed={category === c.id} onclick={() => (category = c.id)}>
@@ -182,15 +188,19 @@
   </ul>
 
   <footer>
-    <Button icon={Save} size="sm" onclick={openSave} disabled={!editor.currentPageId}>Save current layout as template</Button>
+    <Button icon={Save} size="sm" onclick={openSave} disabled={!editor.currentPageId}>
+      Save current layout as template
+    </Button>
   </footer>
 </aside>
 
 <Modal open={confirming !== null} title="Replace page layout?" onclose={() => (confirming = null)}>
   <p class="copy">
-    {targets.length > 1 ? `${targets.length} pages` : 'This page'} already {targets.length > 1 ? 'have' : 'has'}
-    a layout. Panel images and notes move to the new panels in reading order; panels beyond the new count lose
-    theirs. You can undo this.
+    {targets.length > 1 ? `${targets.length} pages` : 'This page'} already {targets.length > 1
+      ? 'have'
+      : 'has'}
+    a layout. Panel images and notes move to the new panels in reading order; panels beyond the new count lose theirs.
+    You can undo this.
   </p>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (confirming = null)}>Cancel</Button>

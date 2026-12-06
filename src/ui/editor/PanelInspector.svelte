@@ -2,7 +2,14 @@
   import Combine from '@lucide/svelte/icons/combine';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import { mergePanels, splitPanelGrid, updatePanels } from '@core/commands';
-  import { computeLayout, computePanels, panelBorderSides, panelMetrics, SIDES, type Side } from '@core/layout';
+  import {
+    computeLayout,
+    computePanels,
+    panelBorderSides,
+    panelMetrics,
+    SIDES,
+    type Side,
+  } from '@core/layout';
   import {
     formatLength,
     fromMm,

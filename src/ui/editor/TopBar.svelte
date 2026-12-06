@@ -335,7 +335,13 @@
 </header>
 
 <ProjectSettingsDialog bind:open={settingsOpen} />
-<ContextMenu bind:open={shapeMenu.open} x={shapeMenu.x} y={shapeMenu.y} items={shapeItems} label="Shape kind" />
+<ContextMenu
+  bind:open={shapeMenu.open}
+  x={shapeMenu.x}
+  y={shapeMenu.y}
+  items={shapeItems}
+  label="Shape kind"
+/>
 <ContextMenu bind:open={viewMenu.open} x={viewMenu.x} y={viewMenu.y} items={viewItems} label="View options" />
 
 <style>

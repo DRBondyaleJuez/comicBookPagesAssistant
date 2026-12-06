@@ -641,7 +641,15 @@ export class Renderer {
             strokeWidth: 1,
             strokeScaleEnabled: false,
           }),
-          new Konva.Circle({ x: h.x, y: h.y, radius: 3 / z, fill: '#ffffff', stroke: color, strokeWidth: 1, strokeScaleEnabled: false }),
+          new Konva.Circle({
+            x: h.x,
+            y: h.y,
+            radius: 3 / z,
+            fill: '#ffffff',
+            stroke: color,
+            strokeWidth: 1,
+            strokeScaleEnabled: false,
+          }),
         );
       }
       const big = (i === 0 && preview.closing) || i === preview.active;
