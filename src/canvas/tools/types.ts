@@ -1,5 +1,5 @@
 import type { CommandDefinition } from '@core/commands';
-import type { ElementId, PageId, Point, Project } from '@core/model';
+import type { EdgeId, ElementId, PageId, PanelId, Point, Project, Rect } from '@core/model';
 import type { Renderer } from '../renderer';
 import type { SnapSettings } from './snapping';
 
@@ -16,6 +16,11 @@ export interface ToolPointer {
   mod: boolean;
 }
 
+export interface LayoutSelection {
+  panels: readonly PanelId[];
+  edges: readonly EdgeId[];
+}
+
 /** What tools may read and do. The UI provides it; tools never touch Svelte state directly. */
 export interface ToolContext {
   readonly renderer: Renderer;
@@ -30,7 +35,16 @@ export interface ToolContext {
   /** Grid spacing in mm when the grid is shown, otherwise null. */
   readonly gridSpacing: number | null;
   readonly guidesVisible: boolean;
+  /** The live area of the current page settings (where panels live). */
+  readonly live: Rect;
+  /** Selected panels and dividers (exclusive with the element selection). */
+  readonly layoutSelection: LayoutSelection;
+  /** Split tool orientation: vertical cuts when true (Tab toggles). */
+  readonly splitVertical: boolean;
   setSelection(ids: readonly ElementId[]): void;
+  setLayoutSelection(selection: Partial<LayoutSelection>): void;
+  /** Panel or divider under the pointer, for hover outlines. */
+  setLayoutHover(hover: { panel?: PanelId | null; edge?: EdgeId | null }): void;
   panBy(dx: number, dy: number): void;
   /** Runs a command through the UI's document store (rejections become toasts). */
   run<P, R>(def: CommandDefinition<string, P, R>, payload: NoInfer<P>): R | undefined;
@@ -43,6 +57,10 @@ export interface Tool {
   down(ctx: ToolContext, p: ToolPointer): void;
   move(ctx: ToolContext, p: ToolPointer): void;
   up(ctx: ToolContext, p: ToolPointer): void;
+  /** Pointer moves with no gesture in progress; returns the cursor to show (null for the default). */
+  hover?(ctx: ToolContext, p: ToolPointer): string | null;
+  /** The pointer left the canvas or the tool was switched away. */
+  leave?(ctx: ToolContext): void;
   /** Abandons the current gesture (Escape, lost capture, page change). Returns true if one was active. */
   cancel(ctx: ToolContext): boolean;
   /** Whether a gesture is in progress. */

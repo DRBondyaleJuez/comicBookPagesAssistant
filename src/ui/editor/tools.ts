@@ -20,7 +20,7 @@ export interface ToolInfo {
 export const TOOLS: readonly ToolInfo[] = [
   { id: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
   { id: 'hand', label: 'Hand (pan)', key: 'H', icon: Hand },
-  { id: 'split', label: 'Split panels', key: 'S', icon: SquareSplitHorizontal, comingIn: 'Phase 3' },
+  { id: 'split', label: 'Split panels', key: 'S', icon: SquareSplitHorizontal },
   { id: 'line', label: 'Divider lines', key: 'L', icon: PenLine, comingIn: 'Phase 3' },
   { id: 'shape', label: 'Shapes', key: 'R', icon: Shapes, comingIn: 'Phase 3' },
   { id: 'text', label: 'Text', key: 'T', icon: Type, comingIn: 'Phase 6' },

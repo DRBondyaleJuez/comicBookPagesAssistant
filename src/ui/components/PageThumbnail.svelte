@@ -15,7 +15,7 @@
     showBleed ? bleedRect(settings) : { x: 0, y: 0, width: settings.width, height: settings.height },
   );
   const panels = $derived(computePanels(page.layout, settings));
-  const panelStroke = $derived(page.layout.panels[0]?.border);
+  const panelData = $derived(new Map(page.layout.panels.map((p) => [p.id, p])));
   const background = $derived(page.background.type === 'color' ? page.background.color : '#ffffff');
 
   function flatten(elements: Element[]): Element[] {
@@ -81,12 +81,13 @@
 >
   <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
   {#each below as e (e.id)}{@render element(e)}{/each}
-  {#each panels as panel (panel.id)}
+  {#each panels as shape (shape.id)}
+    {@const panel = panelData.get(shape.id)}
     <path
-      d={polygonPath(panel.polygon)}
-      fill="none"
-      stroke={panelStroke?.color ?? '#17161c'}
-      stroke-width={Math.max(panelStroke?.width ?? 0.5, settings.width / 160)}
+      d={polygonPath(shape.polygon)}
+      fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
+      stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
+      stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
     />
   {/each}
   {#each above as e (e.id)}{@render element(e)}{/each}

@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { ProjectRepository } from '@services/storage';
+  import { computePanels } from '@core/layout';
+  import type { PageId } from '@core/model';
   import { onDestroy } from 'svelte';
   import { toasts } from '../components';
   import { router } from '../router.svelte';
@@ -24,7 +26,17 @@
       }
       if (loaded.recovered) toasts.show('Recovered unsaved changes from your last session.');
       session = new ProjectSession(loaded.project, repo);
-      if (import.meta.env.DEV) (window as unknown as { cbpmStore?: unknown }).cbpmStore = session.store;
+      if (import.meta.env.DEV) {
+        const store = session.store;
+        const w = window as unknown as { cbpmStore?: unknown; cbpmPanels?: unknown };
+        w.cbpmStore = store;
+        // Panel outlines (after gutters) for end-to-end tests.
+        w.cbpmPanels = (pageId: PageId) =>
+          computePanels(store.project.pages[pageId]!.layout, store.project.settings).map((p) => ({
+            id: p.id,
+            polygon: p.polygon,
+          }));
+      }
     } catch (err) {
       failed = err instanceof Error ? err.message : String(err);
     }

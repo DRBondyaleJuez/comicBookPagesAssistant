@@ -2,7 +2,7 @@ import { getContext, setContext } from 'svelte';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
-import type { Element, ElementId, PageId, Point, Rect } from '@core/model';
+import type { EdgeId, Element, ElementId, PageId, PanelId, Point, Rect } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
@@ -123,6 +123,14 @@ export class EditorState {
   isolatedGroupId = $state<ElementId | null>(null);
   /** What the align buttons line elements up with. */
   alignTo = $state<AlignTarget>('selection');
+  /** Selected panels and dividers on the current page (never together with elements). */
+  selectedPanelIds = $state<PanelId[]>([]);
+  selectedEdgeIds = $state<EdgeId[]>([]);
+  /** Panel or divider under the pointer, outlined on the canvas. */
+  hoveredPanelId = $state<PanelId | null>(null);
+  hoveredEdgeId = $state<EdgeId | null>(null);
+  /** The split tool cuts vertically when true (Tab toggles). */
+  splitVertical = $state(false);
 
   leftWidth = $state(240);
   rightWidth = $state(288);
@@ -147,6 +155,23 @@ export class EditorState {
       unique.length === this.selectedElementIds.length &&
       unique.every((id, i) => id === this.selectedElementIds[i]);
     if (!same) this.selectedElementIds = unique;
+    if (unique.length) this.selectLayout({ panels: [], edges: [] });
+  }
+
+  /** Selects panels and/or dividers; selecting any clears the element selection. */
+  selectLayout(selection: { panels?: readonly PanelId[]; edges?: readonly EdgeId[] }) {
+    const unique = <T>(list: readonly T[]) => list.filter((x, i) => list.indexOf(x) === i);
+    const panels = selection.panels ? unique(selection.panels) : this.selectedPanelIds;
+    const edges = selection.edges ? unique(selection.edges) : this.selectedEdgeIds;
+    const same = (a: readonly string[], b: readonly string[]) =>
+      a.length === b.length && a.every((x, i) => x === b[i]);
+    if (!same(panels, this.selectedPanelIds)) this.selectedPanelIds = panels;
+    if (!same(edges, this.selectedEdgeIds)) this.selectedEdgeIds = edges;
+    if ((panels.length || edges.length) && this.selectedElementIds.length) this.selectedElementIds = [];
+  }
+
+  get hasLayoutSelection() {
+    return this.selectedPanelIds.length > 0 || this.selectedEdgeIds.length > 0;
   }
 
   /** The current world-to-screen transform. */

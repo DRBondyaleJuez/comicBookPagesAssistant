@@ -265,4 +265,42 @@ function burst(e: BalloonElement, config: Konva.ShapeConfig): Konva.Line {
   return new Konva.Line({ ...config, points, closed: true });
 }
 
+/**
+ * Traces a closed polygon with rounded corners. The radius is limited at each
+ * corner to half the shorter neighbouring side.
+ */
+export function tracePolygon(
+  ctx: Konva.Context,
+  points: readonly { x: number; y: number }[],
+  radius: number,
+) {
+  const n = points.length;
+  if (n < 3) return;
+  ctx.beginPath();
+  if (radius <= 0) {
+    ctx.moveTo(points[0]!.x, points[0]!.y);
+    for (let i = 1; i < n; i++) ctx.lineTo(points[i]!.x, points[i]!.y);
+    ctx.closePath();
+    return;
+  }
+  const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  });
+  const start = mid(points[n - 1]!, points[0]!);
+  ctx.moveTo(start.x, start.y);
+  for (let i = 0; i < n; i++) {
+    const prev = points[(i - 1 + n) % n]!;
+    const p = points[i]!;
+    const next = points[(i + 1) % n]!;
+    const r = Math.min(
+      radius,
+      Math.hypot(p.x - prev.x, p.y - prev.y) / 2,
+      Math.hypot(next.x - p.x, next.y - p.y) / 2,
+    );
+    ctx.arcTo(p.x, p.y, next.x, next.y, r);
+  }
+  ctx.closePath();
+}
+
 export type { TextElement };

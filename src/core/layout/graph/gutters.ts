@@ -17,6 +17,7 @@ import {
   perp,
   scale,
   signedArea,
+  simplifyPolygon,
   sub,
 } from '../../geometry/vec';
 import type { Face, PlanarGraph } from './faces';
@@ -88,7 +89,11 @@ export function gutterRegion(layout: LayoutGraph, graph: PlanarGraph, faces: rea
     const b = graph.positions.get(e.b);
     const g = gutterOf(e.id);
     if (!a || !b || g <= 0 || length(sub(b, a)) <= EPS) continue;
-    clips.push(stripPolygon(a, b, g));
+    // Run strips past the live-area border so their ends never sit exactly on a
+    // face's outline (Clipper would leave zero-width slivers there).
+    const out = scale(normalize(sub(b, a)), g);
+    const onBorder = (id: string) => layout.nodes.find((n) => n.id === id)?.constraint.type === 'border';
+    clips.push(stripPolygon(onBorder(e.a) ? sub(a, out) : a, onBorder(e.b) ? add(b, out) : b, g));
   }
   for (const f of faces) clips.push(...reflexKites(f, gutterOf));
   return clips.length ? Clipper.Union(paths(clips), undefined, FillRule.NonZero) : ([] as unknown as Paths64);
@@ -109,7 +114,7 @@ export function insetFace(face: Face, gutters: Paths64): Point[] | null {
     }
   }
   if (!best || bestArea < MIN_PANEL_AREA) return null;
-  return cw(best);
+  return cw(simplifyPolygon(best));
 }
 
 /** Area of the overlap of two polygons. */

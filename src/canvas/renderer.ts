@@ -1,20 +1,23 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
 import type { SnapGuide } from '@core/geometry';
-import { computePanels } from '@core/layout';
+import { computeLayout } from '@core/layout';
 import {
   bleedRect,
   liveArea,
+  type EdgeId,
   type Element,
   type ElementId,
   type Guides,
+  type LayoutGraph,
   type Page,
+  type PanelId,
   type PageId,
   type Point,
   type Project,
   type Rect,
 } from '@core/model';
-import { buildElement, fillColor } from './elements';
+import { buildElement, fillColor, tracePolygon } from './elements';
 import { screenToWorld, worldToScreen, type View } from './viewport';
 
 export interface OverlayOptions {
@@ -66,7 +69,25 @@ export interface ElementTransform {
 }
 
 export type HitResult =
-  { kind: 'element'; id: ElementId; locked: boolean } | { kind: 'transformer' } | { kind: 'guide' } | null;
+  | { kind: 'element'; id: ElementId; locked: boolean; layer: 'below' | 'above' }
+  | { kind: 'transformer' }
+  | { kind: 'guide' }
+  | null;
+
+/** Panels and dividers to highlight on the canvas. */
+export interface LayoutHighlight {
+  hoverPanel: PanelId | null;
+  hoverEdge: EdgeId | null;
+  panels: readonly PanelId[];
+  edges: readonly EdgeId[];
+}
+
+/** A divider cut being previewed by the split tool, with an error flag. */
+export interface SplitPreview {
+  a: Point;
+  b: Point;
+  invalid?: boolean;
+}
 
 export interface RendererOptions {
   /** Called when the user finishes dragging a guide. */
@@ -123,6 +144,11 @@ export class Renderer {
   private readonly interaction = new Konva.Layer();
   private readonly transformer: Konva.Transformer;
   private readonly smartGroup = new Konva.Group({ listening: false });
+  private readonly layoutGroup = new Konva.Group({ listening: false });
+  private highlight: LayoutHighlight = { hoverPanel: null, hoverEdge: null, panels: [], edges: [] };
+  private splitPreview: SplitPreview | null = null;
+  /** A layout shown instead of the page's while a divider is dragged. */
+  private layoutPreview: LayoutGraph | null = null;
   private readonly marquee: Konva.Rect = new Konva.Rect({
     visible: false,
     listening: false,
@@ -185,6 +211,7 @@ export class Renderer {
     this.layers.below.add(this.backgroundGroup);
     this.layers.overlays.add(
       this.overlayGroup,
+      this.layoutGroup,
       this.guideGroup,
       this.previewGuide,
       this.hoverRect,
@@ -234,6 +261,7 @@ export class Renderer {
     if (zoomChanged) {
       this.drawOverlays(true);
       this.drawSmartGuides();
+      this.drawLayoutOverlay();
     }
     this.transformer.forceUpdate();
     this.stage.batchDraw();
@@ -242,6 +270,8 @@ export class Renderer {
   setPage(pageId: PageId | null) {
     if (pageId === this.pageId) return;
     this.pageId = pageId;
+    this.layoutPreview = null;
+    this.splitPreview = null;
     this.clearElements();
     this.selectedIds = [];
     this.transformer.nodes([]);
@@ -306,7 +336,8 @@ export class Renderer {
       const atLevel = container ? parent?.id() === container : parent instanceof Konva.Layer;
       if (node.name() === 'element' && atLevel) {
         const entry = this.nodeIndex.get(node.id() as ElementId);
-        return entry ? { kind: 'element', id: entry.element.id, locked: entry.element.locked } : null;
+        const layer = node.getLayer() === this.layers.below ? 'below' : 'above';
+        return entry ? { kind: 'element', id: entry.element.id, locked: entry.element.locked, layer } : null;
       }
       node = parent;
     }
@@ -352,6 +383,122 @@ export class Renderer {
     this.previewOrigin = null;
     this.transformer.forceUpdate();
     this.stage.batchDraw();
+  }
+
+  /** Panels and dividers to outline (hover and selection). */
+  setLayoutHighlight(highlight: LayoutHighlight) {
+    this.highlight = { ...highlight, panels: [...highlight.panels], edges: [...highlight.edges] };
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Shows the split tool's cut line; null hides it. */
+  setSplitPreview(preview: SplitPreview | null) {
+    this.splitPreview = preview;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Draws panels from `layout` instead of the page's (live divider drags); null goes back. */
+  previewLayout(layout: LayoutGraph | null) {
+    this.layoutPreview = layout;
+    const project = this.store.project;
+    const page = this.pageId ? project.pages[this.pageId] : undefined;
+    if (page) this.drawPanels(project, page);
+    this.drawLayoutOverlay();
+    this.stage.batchDraw();
+  }
+
+  private currentLayout(): LayoutGraph | null {
+    if (this.layoutPreview) return this.layoutPreview;
+    const page = this.pageId ? this.store.project.pages[this.pageId] : undefined;
+    return page?.layout ?? null;
+  }
+
+  private drawLayoutOverlay() {
+    const group = this.layoutGroup;
+    group.destroyChildren();
+    const layout = this.currentLayout();
+    if (!layout) return;
+    const live = liveArea(this.store.project.settings);
+    const { panels, positions } = computeLayout(layout, live);
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    const outline = (id: PanelId, width: number, dash?: number[]) => {
+      const shape = panels.find((p) => p.id === id);
+      if (!shape) return;
+      group.add(
+        new Konva.Line({
+          points: shape.polygon.flatMap((p) => [p.x, p.y]),
+          closed: true,
+          stroke: color,
+          strokeWidth: width,
+          strokeScaleEnabled: false,
+          dash,
+        }),
+      );
+    };
+    const { hoverPanel, hoverEdge, panels: selectedPanels, edges: selectedEdges } = this.highlight;
+    if (hoverPanel && !selectedPanels.includes(hoverPanel)) outline(hoverPanel, 1, [4 / z, 3 / z]);
+    for (const id of selectedPanels) outline(id, 2);
+
+    const divider = (id: EdgeId, selected: boolean) => {
+      const edge = layout.edges.find((e) => e.id === id);
+      const a = edge && positions.get(edge.a);
+      const b = edge && positions.get(edge.b);
+      if (!a || !b) return;
+      group.add(
+        new Konva.Line({
+          points: [a.x, a.y, b.x, b.y],
+          stroke: color,
+          strokeWidth: selected ? 2.5 : 1.5,
+          strokeScaleEnabled: false,
+        }),
+      );
+      const size = (selected ? 10 : 8) / z;
+      group.add(
+        new Konva.Rect({
+          x: (a.x + b.x) / 2 - size / 2,
+          y: (a.y + b.y) / 2 - size / 2,
+          width: size,
+          height: size,
+          cornerRadius: 2 / z,
+          fill: '#ffffff',
+          stroke: color,
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+        }),
+      );
+    };
+    if (hoverEdge && !selectedEdges.includes(hoverEdge)) divider(hoverEdge, false);
+    for (const id of selectedEdges) divider(id, true);
+
+    const cut = this.splitPreview;
+    if (cut) {
+      const stroke = cut.invalid ? this.colors.trim : color;
+      group.add(
+        new Konva.Line({
+          points: [cut.a.x, cut.a.y, cut.b.x, cut.b.y],
+          stroke,
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+          dash: [5 / z, 3 / z],
+        }),
+      );
+      for (const p of [cut.a, cut.b]) {
+        group.add(
+          new Konva.Circle({
+            x: p.x,
+            y: p.y,
+            radius: 3.5 / z,
+            fill: '#ffffff',
+            stroke,
+            strokeWidth: 1.5,
+            strokeScaleEnabled: false,
+          }),
+        );
+      }
+    }
   }
 
   setSmartGuides(guides: readonly SnapGuide[]) {
@@ -495,6 +642,7 @@ export class Renderer {
       this.clearElements();
       this.backgroundGroup.destroyChildren();
       this.layers.panels.destroyChildren();
+      this.layoutGroup.destroyChildren();
       this.overlayGroup.destroyChildren();
       this.guideGroup.destroyChildren();
       this.last = { project };
@@ -503,7 +651,11 @@ export class Renderer {
     }
 
     if (settingsChanged || prev.page?.background !== page.background) this.drawBackground(project, page);
-    if (settingsChanged || prev.page?.layout !== page.layout) this.drawPanels(project, page);
+    if (settingsChanged || prev.page?.layout !== page.layout) {
+      this.layoutPreview = null;
+      this.drawPanels(project, page);
+      this.drawLayoutOverlay();
+    }
     if (prev.page?.elements !== page.elements) {
       this.previewOrigin = null;
       this.drawElements(page);
@@ -542,21 +694,28 @@ export class Renderer {
   private drawPanels(project: Project, page: Page) {
     const layer = this.layers.panels;
     layer.destroyChildren();
-    const shapes = computePanels(page.layout, project.settings);
-    for (const shape of shapes) {
-      const panel = page.layout.panels.find((p) => p.id === shape.id);
+    const layout = this.layoutPreview ?? page.layout;
+    const { panels } = computeLayout(layout, liveArea(project.settings));
+    for (const shape of panels) {
+      const panel = layout.panels.find((p) => p.id === shape.id);
       if (!panel) continue;
+      const points = shape.polygon;
+      const radius = panel.cornerRadius;
       layer.add(
-        new Konva.Line({
+        new Konva.Shape({
           id: panel.id,
           name: 'panel',
-          points: shape.polygon.flatMap((p) => [p.x, p.y]),
-          closed: true,
+          listening: false,
           fill: fillColor(panel.fill),
           stroke: panel.border.width > 0 ? panel.border.color : undefined,
           strokeWidth: panel.border.width,
+          strokeEnabled: panel.border.width > 0,
           dash: panel.border.dash.length ? panel.border.dash : undefined,
-          lineJoin: 'miter',
+          lineJoin: radius > 0 ? 'round' : 'miter',
+          sceneFunc(ctx, node) {
+            tracePolygon(ctx, points, radius);
+            ctx.fillStrokeShape(node);
+          },
         }),
       );
     }

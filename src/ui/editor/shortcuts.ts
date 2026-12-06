@@ -1,3 +1,4 @@
+import { removeDividers } from '@core/commands';
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ElementActions } from './elementActions';
@@ -90,6 +91,27 @@ function elementShortcut(e: KeyboardEvent, editor: EditorState, actions: Element
   return false;
 }
 
+/** Shortcuts for selected panels and dividers. */
+function layoutShortcut(e: KeyboardEvent, doc: DocumentState, editor: EditorState): boolean {
+  if (editor.view !== 'canvas' || !editor.hasLayoutSelection || isTyping(e.target) || ownsKeys(e.target))
+    return false;
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === 'Escape') {
+    editor.selectLayout({ panels: [], edges: [] });
+    return true;
+  }
+  if (
+    (e.key === 'Delete' || e.key === 'Backspace') &&
+    editor.selectedEdgeIds.length &&
+    editor.currentPageId
+  ) {
+    doc.run(removeDividers, { pageId: editor.currentPageId, edgeIds: editor.selectedEdgeIds });
+    editor.selectLayout({ edges: [] });
+    return true;
+  }
+  return false;
+}
+
 /** Global editor shortcuts. Returns true when the event was handled. */
 export function handleShortcut(
   e: KeyboardEvent,
@@ -124,6 +146,7 @@ export function handleShortcut(
     editor.fit();
     return true;
   }
+  if (layoutShortcut(e, doc, editor)) return true;
   if (actions && elementShortcut(e, editor, actions)) return true;
   if (mod || e.altKey || isTyping(e.target)) return false;
 

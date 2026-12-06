@@ -5,3 +5,4 @@ export * from './identity';
 export * from './validate';
 export * from './compute';
 export * from './edit';
+export * from './moves';

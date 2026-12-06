@@ -18,7 +18,7 @@
   } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
   import { addGuide, moveGuide, removeGuide, transformElements } from '@core/commands';
-  import { bleedRect, findElement, formatLength, type ElementId, type Point } from '@core/model';
+  import { bleedRect, findElement, formatLength, liveArea, type ElementId, type Point } from '@core/model';
   import { Button, ContextMenu, Kbd, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -138,7 +138,22 @@
     get guidesVisible() {
       return editor.overlays.guides;
     },
+    get live() {
+      return liveArea(doc.project.settings);
+    },
+    get layoutSelection() {
+      return { panels: editor.selectedPanelIds, edges: editor.selectedEdgeIds };
+    },
+    get splitVertical() {
+      return editor.splitVertical;
+    },
     setSelection: (ids) => editor.selectElements(ids),
+    setLayoutSelection: (selection) => editor.selectLayout(selection),
+    setLayoutHover: (hover) => {
+      if (hover.panel !== undefined && hover.panel !== editor.hoveredPanelId)
+        editor.hoveredPanelId = hover.panel;
+      if (hover.edge !== undefined && hover.edge !== editor.hoveredEdgeId) editor.hoveredEdgeId = hover.edge;
+    },
     panBy: (dx, dy) => editor.panBy(dx, dy),
     run: (def, payload) => doc.run(def, payload),
   };
@@ -207,6 +222,29 @@
 
   $effect(() => {
     renderer?.setIsolation(editor.isolatedGroupId);
+  });
+
+  $effect(() => {
+    renderer?.setLayoutHighlight({
+      hoverPanel: editor.hoveredPanelId,
+      hoverEdge: editor.hoveredEdgeId,
+      panels: editor.selectedPanelIds,
+      edges: editor.selectedEdgeIds,
+    });
+  });
+
+  /** The tool that handles plain pointer input on the canvas. */
+  const pointerTool = $derived<CanvasToolId>(editor.tool === 'split' ? 'split' : 'select');
+  let lastPointer: ToolPointer | null = null;
+
+  // Switching tools clears the previous tool's hover feedback.
+  $effect(() => {
+    void pointerTool;
+    untrack(() => {
+      tools.leave();
+      hoverCursor = null;
+      if (lastPointer && renderer && !handMode) hoverCursor = tools.hover(pointerTool, lastPointer);
+    });
   });
 
   const isolatedLabel = $derived.by(() => {
@@ -295,7 +333,9 @@
     if (e.button === 2) return;
     stageEl?.focus({ preventScroll: true });
     const tool: CanvasToolId =
-      handMode || e.button === 1 || e.pointerType === 'touch' || editor.tool === 'hand' ? 'hand' : 'select';
+      handMode || e.button === 1 || e.pointerType === 'touch' || editor.tool === 'hand'
+        ? 'hand'
+        : pointerTool;
     tools.down(tool, pointer(e));
     if (tools.busy) {
       if (tool === 'hand') {
@@ -327,10 +367,10 @@
       tools.move(pointer(e));
       return;
     }
-    // Hover feedback for the select tool.
-    if (!handMode && renderer && e.pointerType === 'mouse') {
-      const hit = renderer.hitTest(p, editor.isolatedGroupId);
-      hoverCursor = hit?.kind === 'element' && !hit.locked ? 'move' : null;
+    // Hover feedback from the active tool.
+    if (!handMode && renderer && e.pointerType !== 'touch') {
+      lastPointer = pointer(e);
+      hoverCursor = tools.hover(pointerTool, lastPointer);
     }
   }
 
@@ -367,6 +407,20 @@
       return;
     }
     if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')) return;
+    // Tab flips the split tool between horizontal and vertical cuts.
+    if (
+      down &&
+      e.key === 'Tab' &&
+      editor.tool === 'split' &&
+      editor.view === 'canvas' &&
+      !e.ctrlKey &&
+      !e.altKey
+    ) {
+      e.preventDefault();
+      editor.splitVertical = !editor.splitVertical;
+      if (lastPointer && renderer) hoverCursor = tools.hover('split', lastPointer);
+      return;
+    }
     if (e.code === 'Space') {
       spaceHeld = down;
       if (down) e.preventDefault();
@@ -475,8 +529,16 @@
     onpointerleave={() => {
       editor.cursor = null;
       screenCursor = null;
+      lastPointer = null;
+      if (!tools.busy) tools.leave();
     }}
   ></div>
+  {#if editor.tool === 'split'}
+    <div class="tool-hint" role="status">
+      Click a panel to split it {editor.splitVertical ? 'vertically' : 'horizontally'} · <Kbd>Tab</Kbd> switch ·
+      drag for an angle
+    </div>
+  {/if}
   {#if isolatedLabel}
     <div class="isolation" role="status">
       <span>Editing <strong>{isolatedLabel}</strong></span>
@@ -538,6 +600,21 @@
     box-shadow: var(--shadow-md);
     font-size: var(--text-sm);
     color: var(--color-text-muted);
+  }
+  .tool-hint {
+    position: absolute;
+    bottom: var(--space-5);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--space-2) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    pointer-events: none;
   }
   .isolation strong {
     color: var(--color-text);

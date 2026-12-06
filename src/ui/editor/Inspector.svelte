@@ -7,6 +7,8 @@
   import { getElementActionsContext } from './elementActions';
   import TransformPanel from './TransformPanel.svelte';
   import ArrangePanel from './ArrangePanel.svelte';
+  import PanelInspector from './PanelInspector.svelte';
+  import DividerInspector from './DividerInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
@@ -29,10 +31,18 @@
     return actions.selectedElements;
   });
 
+  const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
+  const selectedPanels = $derived(
+    page ? page.layout.panels.filter((p) => editor.selectedPanelIds.includes(p.id)) : [],
+  );
+  const selectedEdges = $derived(
+    page ? page.layout.edges.filter((e) => editor.selectedEdgeIds.includes(e.id)) : [],
+  );
+
   // Selecting something on an empty selection shows its properties.
   let hadSelection = false;
   $effect(() => {
-    const has = selectedElements.length > 0;
+    const has = selectedElements.length > 0 || selectedPanels.length > 0 || selectedEdges.length > 0;
     if (has && !hadSelection && editor.inspectorTab === 'page') editor.inspectorTab = 'design';
     hadSelection = has;
   });
@@ -48,6 +58,12 @@
       {#if selectedElements.length}
         <TransformPanel elements={selectedElements} />
         <ArrangePanel elements={selectedElements} />
+      {/if}
+      {#if selectedPanels.length}
+        <PanelInspector panels={selectedPanels} />
+      {/if}
+      {#if selectedEdges.length && page}
+        <DividerInspector edges={selectedEdges} pageGutter={page.layout.gutter} />
       {/if}
       <Panel title="Page format">
         <dl class="facts">

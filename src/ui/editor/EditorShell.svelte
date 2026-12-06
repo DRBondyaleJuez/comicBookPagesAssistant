@@ -57,9 +57,20 @@
       if (pageId !== selectionPage) {
         selectionPage = pageId;
         editor.selectElements([]);
+        editor.selectLayout({ panels: [], edges: [] });
+        editor.hoveredPanelId = null;
+        editor.hoveredEdgeId = null;
         editor.isolatedGroupId = null;
         return;
       }
+      const panels = new Set(page?.layout.panels.map((p) => p.id));
+      const edges = new Set(page?.layout.edges.map((e) => e.id));
+      editor.selectLayout({
+        panels: editor.selectedPanelIds.filter((id) => panels.has(id)),
+        edges: editor.selectedEdgeIds.filter((id) => edges.has(id)),
+      });
+      if (editor.hoveredPanelId && !panels.has(editor.hoveredPanelId)) editor.hoveredPanelId = null;
+      if (editor.hoveredEdgeId && !edges.has(editor.hoveredEdgeId)) editor.hoveredEdgeId = null;
       const ids = new Set(page ? allElementIds(page.elements) : []);
       if (editor.isolatedGroupId && !ids.has(editor.isolatedGroupId)) editor.isolatedGroupId = null;
       editor.selectElements(editor.selectedElementIds.filter((id) => ids.has(id)));
