@@ -135,6 +135,8 @@ export class EditorState {
   splitVertical = $state(false);
   /** Show every layout node's handle (N); otherwise only the selected dividers' nodes. */
   showNodes = $state(false);
+  /** The layout template drawer beside the canvas. */
+  templatesOpen = $state(false);
   hoveredNodeId = $state<NodeId | null>(null);
   /** A node being dragged somewhere the layout refuses. */
   invalidNodeId = $state<NodeId | null>(null);

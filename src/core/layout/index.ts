@@ -10,3 +10,4 @@ const round = (v: number) => Math.round(v * 100) / 100;
 export * from './adapt';
 export * from './graph';
 export * from './style';
+export * from './templates';

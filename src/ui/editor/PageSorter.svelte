@@ -12,6 +12,7 @@
   import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
   import PencilLine from '@lucide/svelte/icons/pencil-line';
   import Plus from '@lucide/svelte/icons/plus';
+  import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import {
     addChapter,
@@ -292,6 +293,11 @@
     const own = new Set(ids.map((p) => getChapterOfPage(project, p)?.id));
     const items: MenuItem[] = [
       { label: 'Add page after', icon: Plus, run: addPageAfterSelection },
+      {
+        label: many ? `Apply layout template to ${ids.length} pages…` : 'Apply layout template…',
+        icon: LayoutTemplate,
+        run: () => (editor.templatesOpen = true),
+      },
       {
         label: many ? `Duplicate ${ids.length} pages` : 'Duplicate page',
         icon: Copy,

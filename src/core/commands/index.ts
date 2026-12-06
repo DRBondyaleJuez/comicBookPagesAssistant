@@ -5,6 +5,7 @@ import { pageCommands } from './handlers/page';
 import { guideCommands } from './handlers/guide';
 import { layoutCommands } from './handlers/layout';
 import { projectCommands } from './handlers/project';
+import { templateCommands } from './handlers/templates';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -15,6 +16,7 @@ registerCommands([
   ...elementCommands,
   ...groupCommands,
   ...layoutCommands,
+  ...templateCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -24,6 +26,7 @@ export * from './handlers/guide';
 export * from './handlers/layout';
 export * from './handlers/page';
 export * from './handlers/project';
+export * from './handlers/templates';
 export { getCommand, listCommandTypes } from './registry';
 export * from './store';
 export * from './types';

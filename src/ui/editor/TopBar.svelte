@@ -21,6 +21,7 @@
   import { theme } from '../theme/theme.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import { TOOLS } from './tools';
+  import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -245,6 +246,14 @@
         onclick={() => (tool.comingIn ? comingSoon(tool.label, tool.comingIn) : (editor.tool = tool.id))}
       />
     {/each}
+    <div class="divider"></div>
+    <IconButton
+      icon={LayoutTemplate}
+      label="Layout templates"
+      active={editor.templatesOpen}
+      disabled={editor.view === 'storyboard'}
+      onclick={() => (editor.templatesOpen = !editor.templatesOpen)}
+    />
   </div>
 
   <div class="right">

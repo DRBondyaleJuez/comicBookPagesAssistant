@@ -11,6 +11,7 @@
   import PageSorter from './PageSorter.svelte';
   import StatusBar from './StatusBar.svelte';
   import TopBar from './TopBar.svelte';
+  import TemplateGallery from '../templates/TemplateGallery.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
 
@@ -105,7 +106,10 @@
         label="Resize pages panel"
         onresize={() => editor.persistLayout()}
       />
-      <CanvasArea />
+      <div class="canvas-wrap">
+        <CanvasArea />
+        {#if editor.templatesOpen}<TemplateGallery />{/if}
+      </div>
     {/if}
     <Resizer
       bind:size={editor.rightWidth}
@@ -123,6 +127,12 @@
 </div>
 
 <style>
+  .canvas-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    min-width: 0;
+  }
   .shell {
     display: flex;
     flex-direction: column;
