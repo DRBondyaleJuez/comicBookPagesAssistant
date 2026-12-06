@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -136,6 +136,8 @@ export type ImageFill = z.infer<typeof ImageFillSchema>;
 export const FillSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('color'), color: ColorSchema }),
+  /** Two-color linear gradient across the box; angle in degrees (0 = left to right, clockwise). */
+  z.object({ type: z.literal('gradient'), from: ColorSchema, to: ColorSchema, angle: z.number().finite() }),
   z.object({ type: z.literal('image'), image: ImageFillSchema }),
 ]);
 export type Fill = z.infer<typeof FillSchema>;
@@ -239,6 +241,34 @@ export const ShapeKindSchema = z.enum(['rect', 'ellipse', 'polygon', 'star', 'pa
 export type ShapeKind = z.infer<typeof ShapeKindSchema>;
 export type ZLayer = z.infer<typeof ZLayerSchema>;
 
+export const BezierHandlesSchema = z.object({
+  /** Incoming handle (toward the previous point), or null for a sharp corner. */
+  in: PointSchema.nullable(),
+  /** Outgoing handle (toward the next point), or null. */
+  out: PointSchema.nullable(),
+});
+export type BezierHandles = z.infer<typeof BezierHandlesSchema>;
+
+export const BurstSchema = z.object({
+  /** Number of spikes. */
+  points: z.number().int().min(3).max(64),
+  /** Inner radius as a share of the outer radius. */
+  innerRadius: z.number().min(0.05).max(1),
+  /** Random variation of spike length and angle: 0 is a regular star. */
+  jitter: z.number().min(0).max(1),
+});
+export type Burst = z.infer<typeof BurstSchema>;
+
+export const ShadowSchema = z.object({
+  color: ColorSchema,
+  opacity: unitInterval,
+  /** Blur radius in mm. */
+  blur: nonNegLength,
+  offsetX: length,
+  offsetY: length,
+});
+export type Shadow = z.infer<typeof ShadowSchema>;
+
 export const ShapeElementSchema = z.object({
   ...elementBase,
   type: z.literal('shape'),
@@ -250,6 +280,19 @@ export const ShapeElementSchema = z.object({
   cornerRadius: nonNegLength,
   /** When true the shape is an image frame that behaves like a panel. */
   actsAsPanel: z.boolean(),
+  /** Bézier handles for `path` shapes, one per point (normalized like the points); empty otherwise. */
+  curves: z.array(BezierHandlesSchema),
+  /** Whether a `path` closes back to its first point. Other shapes are always closed. */
+  closed: z.boolean(),
+  /** Star/burst parameters; when set, the outline is generated from them. */
+  burst: BurstSchema.optional(),
+  blendMode: BlendModeSchema,
+  shadow: ShadowSchema.nullable(),
+  /**
+   * Draws a gutter-wide, page-colored outline around the shape so it looks cut
+   * into the panels below it.
+   */
+  knockout: z.boolean(),
 });
 export type ShapeElement = z.infer<typeof ShapeElementSchema>;
 

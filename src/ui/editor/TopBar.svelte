@@ -20,7 +20,7 @@
   import { getSessionContext } from '../stores/session.svelte';
   import { theme } from '../theme/theme.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
-  import { TOOLS } from './tools';
+  import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 
   const doc = getDocumentContext();
@@ -47,6 +47,19 @@
   }
 
   let viewMenu = $state({ open: false, x: 0, y: 0 });
+  let shapeMenu = $state({ open: false, x: 0, y: 0 });
+  const shapeItems = $derived<MenuItem[]>(
+    SHAPE_KINDS.map((k) => ({
+      label: k.label,
+      shortcut: k.key,
+      checked: editor.tool === 'shape' && editor.shapeKind === k.kind,
+      run: () => {
+        editor.shapeKind = k.kind;
+        editor.tool = 'shape';
+      },
+    })),
+  );
+  const shapeLabel = $derived(SHAPE_KINDS.find((k) => k.kind === editor.shapeKind)?.label ?? 'Shapes');
 
   function overlayItem(
     label: string,
@@ -238,12 +251,23 @@
     {#each TOOLS as tool (tool.id)}
       <IconButton
         icon={tool.icon}
-        label={tool.comingIn ? `${tool.label} (coming in ${tool.comingIn})` : tool.label}
+        label={tool.comingIn
+          ? `${tool.label} (coming in ${tool.comingIn})`
+          : tool.id === 'shape'
+            ? `Shapes: ${shapeLabel}`
+            : tool.label}
         shortcut={tool.key}
         active={editor.tool === tool.id}
         aria-disabled={tool.comingIn ? 'true' : undefined}
         class={tool.comingIn ? 'soon' : ''}
-        onclick={() => (tool.comingIn ? comingSoon(tool.label, tool.comingIn) : (editor.tool = tool.id))}
+        onclick={(e) => {
+          if (tool.comingIn) comingSoon(tool.label, tool.comingIn);
+          else if (tool.id === 'shape') {
+            const r = e.currentTarget.getBoundingClientRect();
+            editor.tool = 'shape';
+            shapeMenu = { open: true, x: r.left, y: r.bottom + 6 };
+          } else editor.tool = tool.id;
+        }}
       />
     {/each}
     <div class="divider"></div>
@@ -311,6 +335,7 @@
 </header>
 
 <ProjectSettingsDialog bind:open={settingsOpen} />
+<ContextMenu bind:open={shapeMenu.open} x={shapeMenu.x} y={shapeMenu.y} items={shapeItems} label="Shape kind" />
 <ContextMenu bind:open={viewMenu.open} x={viewMenu.x} y={viewMenu.y} items={viewItems} label="View options" />
 
 <style>

@@ -9,6 +9,7 @@
   } from '@canvas/renderer';
   import {
     ToolController,
+    pageNodes,
     snapMovingBox,
     snapTargets,
     type CanvasToolId,
@@ -171,6 +172,15 @@
     get visibleNodes() {
       return visibleNodes;
     },
+    get shapeKind() {
+      return editor.shapeKind;
+    },
+    get editingShapeId() {
+      return editor.editingShapeId;
+    },
+    setEditingShape: (id) => {
+      editor.editingShapeId = id;
+    },
     setSelection: (ids) => editor.selectElements(ids),
     setLayoutSelection: (selection) => editor.selectLayout(selection),
     setLayoutHover: (hover) => {
@@ -240,7 +250,8 @@
   });
 
   $effect(() => {
-    renderer?.setSelection(editor.selectedElementIds);
+    // While editing points the anchors replace the transformer.
+    renderer?.setSelection(editor.editingShapeId ? [] : editor.selectedElementIds);
   });
 
   $effect(() => {
@@ -276,8 +287,25 @@
 
   /** The tool that handles plain pointer input on the canvas. */
   const pointerTool = $derived<CanvasToolId>(
-    editor.tool === 'split' || editor.tool === 'line' ? editor.tool : 'select',
+    editor.editingShapeId && editor.tool === 'select'
+      ? 'points'
+      : editor.tool === 'split' || editor.tool === 'line' || editor.tool === 'shape'
+        ? editor.tool
+        : 'select',
   );
+
+  /** The shape in point-editing mode, while it still exists on this page. */
+  const editingShape = $derived.by(() => {
+    const id = editor.editingShapeId;
+    const found = id && currentPage ? findElement(currentPage.elements, id)?.element : undefined;
+    return found?.type === 'shape' ? found : null;
+  });
+  $effect(() => {
+    if (editor.editingShapeId && !editingShape) editor.editingShapeId = null;
+  });
+  $effect(() => {
+    renderer?.setShapeHandles(editingShape ? { nodes: pageNodes(editingShape) } : null);
+  });
   let lastPointer: ToolPointer | null = null;
 
   // Switching tools clears the previous tool's hover feedback.
@@ -307,6 +335,10 @@
       const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
       const element = page ? findElement(page.elements, hit.id)?.element : undefined;
       if (element?.type === 'group' && !hit.locked) actions.enterGroup(hit.id);
+      else if (element?.type === 'shape' && (element.shape === 'polygon' || element.shape === 'path') && !hit.locked) {
+        editor.selectElements([hit.id]);
+        editor.editingShapeId = hit.id;
+      }
     } else if (!hit && editor.isolatedGroupId) {
       actions.exitGroup();
     }
@@ -493,10 +525,16 @@
     menu.open ? (menuNode ? nodeMenuItems(menuNode) : elementMenuItems(actions)) : [],
   );
 
+  function stopEditingShape() {
+    if (!editor.editingShapeId) return false;
+    editor.editingShapeId = null;
+    return true;
+  }
+
   function onkey(e: KeyboardEvent, down: boolean) {
     modHeld = e.ctrlKey || e.metaKey;
     const target = e.target as HTMLElement | null;
-    if (down && e.key === 'Escape' && tools.cancel()) {
+    if (down && e.key === 'Escape' && (tools.cancel() || stopEditingShape())) {
       e.preventDefault();
       e.stopImmediatePropagation();
       return;
@@ -651,6 +689,18 @@
     </div>
   {:else if editor.tool === 'line'}
     <div class="tool-hint" role="status">Click on the border or a divider to start a line</div>
+  {:else if editingShape}
+    <div class="tool-hint" role="status">
+      Drag points and handles · <Kbd>Alt</Kbd> click a point to delete it · <Kbd>Esc</Kbd> done
+    </div>
+  {:else if editor.tool === 'shape'}
+    <div class="tool-hint" role="status">
+      {editor.shapeKind === 'polygon'
+        ? 'Click to place corners'
+        : editor.shapeKind === 'path'
+          ? 'Click for corners, drag for curves'
+          : 'Drag to draw · Shift for square · Alt from the center · click for a default size'}
+    </div>
   {/if}
   {#if isolatedLabel}
     <div class="isolation" role="status">

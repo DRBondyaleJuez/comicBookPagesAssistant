@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
-import type { SnapGuide } from '@core/geometry';
+import type { PathNode, SnapGuide } from '@core/geometry';
 import { computeLayout, computePanels, panelOutlines } from '@core/layout';
 import {
   bleedRect,
@@ -15,10 +15,11 @@ import {
   type PanelId,
   type PageId,
   type Point,
+  type ShapeElement,
   type Project,
   type Rect,
 } from '@core/model';
-import { buildElement, fillColor, tracePolygon } from './elements';
+import { buildElement, fillColor, tracePolygon, traceShape, type ElementLook } from './elements';
 import { screenToWorld, worldToScreen, type View } from './viewport';
 
 export interface OverlayOptions {
@@ -88,6 +89,20 @@ export interface LayoutHighlight {
   invalidNode?: NodeId | null;
 }
 
+/** A shape being drawn, or the points of the shape being edited. */
+export interface ShapePreview {
+  /** The shape as it would be created, drawn as an outline. */
+  shape?: ShapeElement | null;
+  /** Anchors and Bézier handles in page mm. */
+  nodes?: readonly PathNode[];
+  /** Rubber band from the last anchor while drawing. */
+  cursor?: Point | null;
+  /** The cursor is on the first anchor: a click closes the shape. */
+  closing?: boolean;
+  /** Anchor index to highlight. */
+  active?: number | null;
+}
+
 /** The divider path being drawn with the line tool. */
 export interface LinePreview {
   points: readonly Point[];
@@ -126,6 +141,8 @@ const GUIDE_EXTENT = 10000;
 interface ElementNode {
   element: Element;
   node: Konva.Group;
+  /** Page context the node was built with (gutter and paper color). */
+  look?: string;
 }
 
 /**
@@ -164,6 +181,10 @@ export class Renderer {
   private highlight: LayoutHighlight = { hoverPanel: null, hoverEdge: null, panels: [], edges: [] };
   private splitPreview: SplitPreview | null = null;
   private linePreview: LinePreview | null = null;
+  private shapePreview: ShapePreview | null = null;
+  private shapeHandles: ShapePreview | null = null;
+  /** Elements changed since the hit canvas was last drawn. */
+  private hitStale = false;
   /** A layout shown instead of the page's while a divider is dragged. */
   private layoutPreview: LayoutGraph | null = null;
   private readonly marquee: Konva.Rect = new Konva.Rect({
@@ -344,6 +365,12 @@ export class Renderer {
    * outside the container count as nothing.
    */
   hitTest(screen: Point, container: ElementId | null = null): HitResult {
+    // The hit canvas is redrawn with the next frame; a click can arrive before
+    // it (the browser may hold frames back after a big DOM change).
+    if (this.hitStale) {
+      this.hitStale = false;
+      for (const layer of this.stage.getLayers()) if (layer.isListening()) layer.drawHit();
+    }
     const shape = this.stage.getIntersection(screen);
     if (!shape) return null;
     let node: Konva.Node | null = shape;
@@ -413,6 +440,20 @@ export class Renderer {
   /** Shows the split tool's cut line; null hides it. */
   setSplitPreview(preview: SplitPreview | null) {
     this.splitPreview = preview;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Shows a shape being drawn; null hides it. */
+  setShapePreview(preview: ShapePreview | null) {
+    this.shapePreview = preview;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Shows the anchors and handles of the shape whose points are being edited; null hides them. */
+  setShapeHandles(handles: ShapePreview | null) {
+    this.shapeHandles = handles;
     this.drawLayoutOverlay();
     this.layers.overlays.batchDraw();
   }
@@ -501,6 +542,8 @@ export class Renderer {
 
     this.drawNodeHandles(layout, positions);
     this.drawLinePreview();
+    if (this.shapeHandles) this.drawShapePreview(this.shapeHandles);
+    if (this.shapePreview) this.drawShapePreview(this.shapePreview);
 
     const cut = this.splitPreview;
     if (cut) {
@@ -547,6 +590,75 @@ export class Renderer {
         }),
       );
     }
+  }
+
+  private drawShapePreview(preview: ShapePreview) {
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    const group = this.layoutGroup;
+    const shape = preview.shape;
+    if (shape) {
+      const cx = shape.x + shape.width / 2;
+      const cy = shape.y + shape.height / 2;
+      group.add(
+        new Konva.Shape({
+          x: cx,
+          y: cy,
+          offsetX: cx,
+          offsetY: cy,
+          rotation: shape.rotation,
+          stroke: color,
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+          dash: [5 / z, 3 / z],
+          sceneFunc(ctx, node) {
+            traceShape(ctx, shape);
+            ctx.strokeShape(node);
+          },
+        }),
+      );
+    }
+    const nodes = preview.nodes ?? [];
+    const last = nodes.at(-1);
+    if (last && preview.cursor) {
+      group.add(
+        new Konva.Line({
+          points: [last.p.x, last.p.y, preview.cursor.x, preview.cursor.y],
+          stroke: color,
+          strokeWidth: 1,
+          strokeScaleEnabled: false,
+          dash: [4 / z, 3 / z],
+        }),
+      );
+    }
+    nodes.forEach((n, i) => {
+      for (const h of [n.in, n.out]) {
+        if (!h) continue;
+        group.add(
+          new Konva.Line({
+            points: [n.p.x, n.p.y, h.x, h.y],
+            stroke: color,
+            strokeWidth: 1,
+            strokeScaleEnabled: false,
+          }),
+          new Konva.Circle({ x: h.x, y: h.y, radius: 3 / z, fill: '#ffffff', stroke: color, strokeWidth: 1, strokeScaleEnabled: false }),
+        );
+      }
+      const big = (i === 0 && preview.closing) || i === preview.active;
+      const size = (big ? 9 : 7) / z;
+      group.add(
+        new Konva.Rect({
+          x: n.p.x - size / 2,
+          y: n.p.y - size / 2,
+          width: size,
+          height: size,
+          fill: big ? color : '#ffffff',
+          stroke: color,
+          strokeWidth: 1,
+          strokeScaleEnabled: false,
+        }),
+      );
+    });
   }
 
   private drawLinePreview() {
@@ -739,7 +851,11 @@ export class Renderer {
       this.drawPanels(project, page);
       this.drawLayoutOverlay();
     }
-    if (prev.page?.elements !== page.elements) {
+    if (
+      prev.page?.elements !== page.elements ||
+      prev.page?.layout.gutter !== page.layout.gutter ||
+      prev.page?.background !== page.background
+    ) {
       this.previewOrigin = null;
       this.drawElements(page);
       this.attachTransformer();
@@ -826,14 +942,20 @@ export class Renderer {
   }
 
   private drawElements(page: Page) {
+    this.hitStale = true;
+    const look: ElementLook = {
+      gutter: page.layout.gutter,
+      paper: page.background.type === 'color' ? page.background.color : '#ffffff',
+    };
+    const lookKey = `${look.gutter}|${look.paper}`;
     const seen = new Set<ElementId>();
     const order: Record<'below' | 'above', Konva.Group[]> = { below: [], above: [] };
     for (const element of page.elements) {
       seen.add(element.id);
       let entry = this.elementNodes.get(element.id);
-      if (!entry || entry.element !== element) {
+      if (!entry || entry.element !== element || entry.look !== lookKey) {
         entry?.node.destroy();
-        entry = { element, node: buildElement(element) };
+        entry = { element, node: buildElement(element, look), look: lookKey };
         this.elementNodes.set(element.id, entry);
       }
       order[element.zLayer].push(entry.node);

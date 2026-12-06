@@ -10,6 +10,7 @@
   import PanelInspector from './PanelInspector.svelte';
   import DividerInspector from './DividerInspector.svelte';
   import LayoutInspector from './LayoutInspector.svelte';
+  import ShapeInspector from './ShapeInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
@@ -32,6 +33,7 @@
     return actions.selectedElements;
   });
 
+  const selectedShapes = $derived(selectedElements.filter((e) => e.type === 'shape'));
   const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const selectedPanels = $derived(
     page ? page.layout.panels.filter((p) => editor.selectedPanelIds.includes(p.id)) : [],
@@ -59,6 +61,9 @@
       {#if selectedElements.length}
         <TransformPanel elements={selectedElements} />
         <ArrangePanel elements={selectedElements} />
+      {/if}
+      {#if selectedShapes.length && selectedShapes.length === selectedElements.length}
+        <ShapeInspector shapes={selectedShapes} />
       {/if}
       {#if selectedPanels.length}
         <PanelInspector panels={selectedPanels} />

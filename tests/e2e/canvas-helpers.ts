@@ -58,6 +58,11 @@ export function shape(id: string, x: number, y: number, width: number, height: n
     points: [],
     cornerRadius: 0,
     actsAsPanel: false,
+    curves: [],
+    closed: true,
+    blendMode: 'normal',
+    shadow: null,
+    knockout: false,
     fill: { type: 'color', color: '#4a90d9' },
     stroke: { color: '#111111', width: 0.5, dash: [] },
   };

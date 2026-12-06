@@ -1,4 +1,5 @@
 import Konva from 'konva';
+import { burstPoints } from '@core/geometry';
 import type {
   BalloonElement,
   Element,
@@ -15,9 +16,37 @@ const IMAGE_PLACEHOLDER = '#b9b2a6';
 
 export function fillColor(fill: Fill): string | undefined {
   if (fill.type === 'color') return fill.color;
+  if (fill.type === 'gradient') return fill.from;
   if (fill.type === 'image') return IMAGE_PLACEHOLDER;
   return undefined;
 }
+
+/** Konva fill settings for a fill inside a box (gradients run across the box at their angle). */
+export function fillProps(fill: Fill, box: { x: number; y: number; width: number; height: number }) {
+  if (fill.type !== 'gradient') return { fill: fillColor(fill) };
+  const a = (fill.angle * Math.PI) / 180;
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const half = (Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  return {
+    fillPriority: 'linear-gradient',
+    fillLinearGradientStartPoint: { x: cx - dx * half, y: cy - dy * half },
+    fillLinearGradientEndPoint: { x: cx + dx * half, y: cy + dy * half },
+    fillLinearGradientColorStops: [0, fill.from, 1, fill.to],
+  } satisfies Konva.ShapeConfig;
+}
+
+/** Page context some elements need to draw themselves. */
+export interface ElementLook {
+  /** Gutter width (mm), for knockout outlines. */
+  gutter: number;
+  /** Page color, for knockout outlines. */
+  paper: string;
+}
+
+export const DEFAULT_LOOK: ElementLook = { gutter: 3, paper: '#ffffff' };
 
 function strokeProps(stroke: Stroke): Partial<Konva.ShapeConfig> {
   if (stroke.width <= 0) return { strokeEnabled: false };
@@ -33,7 +62,7 @@ function strokeProps(stroke: Stroke): Partial<Konva.ShapeConfig> {
  * is its center, so child shapes use page coordinates and rotation happens
  * around the center.
  */
-export function buildElement(e: Element): Konva.Group {
+export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konva.Group {
   const cx = e.x + e.width / 2;
   const cy = e.y + e.height / 2;
   const group = new Konva.Group({
@@ -49,7 +78,7 @@ export function buildElement(e: Element): Konva.Group {
   });
   switch (e.type) {
     case 'shape':
-      group.add(shapeNode(e));
+      for (const node of shapeNodes(e, look)) group.add(node);
       break;
     case 'image':
       group.add(
@@ -70,38 +99,110 @@ export function buildElement(e: Element): Konva.Group {
       for (const node of balloonNodes(e)) group.add(node);
       break;
     case 'group':
-      for (const child of e.children) group.add(buildElement(child));
+      for (const child of e.children) group.add(buildElement(child, look));
       break;
   }
   return group;
 }
 
-function shapeNode(e: ShapeElement): Konva.Shape {
-  const common: Konva.ShapeConfig = { fill: fillColor(e.fill), ...strokeProps(e.stroke) };
+const KAPPA = 0.5522847498;
+
+/** Traces a shape's outline (in page mm, before rotation). */
+export function traceShape(ctx: Konva.Context, e: ShapeElement) {
+  const { x, y, width: w, height: h } = e;
+  const at = (q: { x: number; y: number }) => [x + q.x * w, y + q.y * h] as const;
+  ctx.beginPath();
   if (e.shape === 'ellipse') {
-    return new Konva.Ellipse({
-      ...common,
-      x: e.x + e.width / 2,
-      y: e.y + e.height / 2,
-      radiusX: e.width / 2,
-      radiusY: e.height / 2,
-    });
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const rx = w / 2;
+    const ry = h / 2;
+    const ox = rx * KAPPA;
+    const oy = ry * KAPPA;
+    ctx.moveTo(cx - rx, cy);
+    ctx.bezierCurveTo(cx - rx, cy - oy, cx - ox, cy - ry, cx, cy - ry);
+    ctx.bezierCurveTo(cx + ox, cy - ry, cx + rx, cy - oy, cx + rx, cy);
+    ctx.bezierCurveTo(cx + rx, cy + oy, cx + ox, cy + ry, cx, cy + ry);
+    ctx.bezierCurveTo(cx - ox, cy + ry, cx - rx, cy + oy, cx - rx, cy);
+    ctx.closePath();
+    return;
   }
-  if (e.shape !== 'rect' && e.points.length >= 2) {
-    return new Konva.Line({
-      ...common,
-      points: e.points.flatMap((p) => [e.x + p.x * e.width, e.y + p.y * e.height]),
-      closed: true,
-    });
+  const points = e.shape === 'star' && e.burst ? burstPoints(e.burst, e.id) : e.points;
+  if (e.shape === 'rect' || points.length < 2) {
+    const r = Math.min(e.cornerRadius, w / 2, h / 2);
+    if (r <= 0) {
+      ctx.rect(x, y, w, h);
+      return;
+    }
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    return;
   }
-  return new Konva.Rect({
-    ...common,
-    x: e.x,
-    y: e.y,
-    width: e.width,
-    height: e.height,
-    cornerRadius: e.cornerRadius,
-  });
+  const curves = e.shape === 'path' ? e.curves : [];
+  const closed = e.shape !== 'path' || e.closed;
+  ctx.moveTo(...at(points[0]!));
+  const n = points.length;
+  for (let i = 1; i <= (closed ? n : n - 1); i++) {
+    const from = points[i - 1]!;
+    const to = points[i % n]!;
+    const out = curves[i - 1]?.out;
+    const inn = curves[i % n]?.in;
+    if (out || inn) ctx.bezierCurveTo(...at(out ?? from), ...at(inn ?? to), ...at(to));
+    else ctx.lineTo(...at(to));
+  }
+  if (closed) ctx.closePath();
+}
+
+function shapeNodes(e: ShapeElement, look: ElementLook): Konva.Shape[] {
+  const blend = e.blendMode === 'normal' ? 'source-over' : e.blendMode;
+  // Nodes sit at the box with its size (so Konva knows their bounds for the
+  // transformer) and trace the outline relative to it.
+  const box = { x: e.x, y: e.y, width: e.width, height: e.height };
+  const local = { ...e, x: 0, y: 0 };
+  const nodes: Konva.Shape[] = [];
+  if (e.knockout && look.gutter > 0) {
+    nodes.push(
+      new Konva.Shape({
+        name: 'knockout',
+        ...box,
+        listening: false,
+        stroke: look.paper,
+        strokeWidth: Math.max(e.stroke.width, 0) + look.gutter * 2,
+        lineJoin: 'round',
+        sceneFunc(ctx, shape) {
+          traceShape(ctx, local);
+          ctx.strokeShape(shape);
+        },
+      }),
+    );
+  }
+  nodes.push(
+    new Konva.Shape({
+      ...box,
+      ...fillProps(e.fill, local),
+      ...strokeProps(e.stroke),
+      // Thin outlines (open paths especially) stay easy to click.
+      hitStrokeWidth: Math.max(e.stroke.width, 4),
+      lineJoin: 'round',
+      globalCompositeOperation: blend as GlobalCompositeOperation,
+      ...(e.shadow && {
+        shadowColor: e.shadow.color,
+        shadowOpacity: e.shadow.opacity,
+        shadowBlur: e.shadow.blur,
+        shadowOffset: { x: e.shadow.offsetX, y: e.shadow.offsetY },
+        shadowForStrokeEnabled: false,
+      }),
+      sceneFunc(ctx, shape) {
+        traceShape(ctx, local);
+        ctx.fillStrokeShape(shape);
+      },
+    }),
+  );
+  return nodes;
 }
 
 export function textNode(

@@ -6,3 +6,5 @@ export { ToolController, type CanvasToolId } from './controller';
 export { SplitTool } from './split';
 export * from './layoutSnap';
 export { LineTool } from './line';
+export { ShapeTool, DEFAULT_BURST, DEFAULT_SHAPE_SIZE } from './shape';
+export { PointsTool, pageNodes } from './points';

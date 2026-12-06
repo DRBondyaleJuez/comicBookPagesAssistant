@@ -2,9 +2,11 @@ import { HandTool } from './hand';
 import { SelectTool } from './select';
 import { SplitTool } from './split';
 import { LineTool } from './line';
+import { PointsTool } from './points';
+import { ShapeTool } from './shape';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
-export type CanvasToolId = 'select' | 'hand' | 'split' | 'line';
+export type CanvasToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'points';
 
 /**
  * The shared pointer pipeline: a press picks the tool that owns the gesture
@@ -17,6 +19,8 @@ export class ToolController {
     hand: new HandTool(),
     split: new SplitTool(),
     line: new LineTool(),
+    shape: new ShapeTool(),
+    points: new PointsTool(),
   };
   private hovered: Tool | null = null;
   private owner: Tool | null = null;

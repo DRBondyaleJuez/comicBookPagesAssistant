@@ -2,7 +2,7 @@ import { removeDividers } from '@core/commands';
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ElementActions } from './elementActions';
-import { TOOLS } from './tools';
+import { SHAPE_KINDS, TOOLS } from './tools';
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -159,6 +159,12 @@ export function handleShortcut(
 
   if (key === 'n' && editor.view === 'canvas') {
     editor.toggleNodes();
+    return true;
+  }
+  const shape = SHAPE_KINDS.find((k) => k.key.toLowerCase() === key);
+  if (shape && editor.view === 'canvas') {
+    editor.shapeKind = shape.kind;
+    editor.tool = 'shape';
     return true;
   }
   const tool = TOOLS.find((t) => t.key.toLowerCase() === key && !t.comingIn);

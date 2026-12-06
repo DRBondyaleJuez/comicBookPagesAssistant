@@ -2,7 +2,7 @@ import { getContext, setContext } from 'svelte';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
-import type { EdgeId, Element, ElementId, NodeId, PageId, PanelId, Point, Rect } from '@core/model';
+import type { EdgeId, Element, ElementId, NodeId, PageId, PanelId, Point, Rect, ShapeKind } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
@@ -137,6 +137,10 @@ export class EditorState {
   showNodes = $state(false);
   /** The layout template drawer beside the canvas. */
   templatesOpen = $state(false);
+  /** What the shape tool draws. */
+  shapeKind = $state<ShapeKind>('rect');
+  /** Polygon or path in point-editing mode. */
+  editingShapeId = $state<ElementId | null>(null);
   hoveredNodeId = $state<NodeId | null>(null);
   /** A node being dragged somewhere the layout refuses. */
   invalidNodeId = $state<NodeId | null>(null);
@@ -173,6 +177,10 @@ export class EditorState {
       unique.every((id, i) => id === this.selectedElementIds[i]);
     if (!same) this.selectedElementIds = unique;
     if (unique.length) this.selectLayout({ panels: [], edges: [] });
+    // Point editing ends when its shape is no longer the selection.
+    if (this.editingShapeId && !(unique.length === 1 && unique[0] === this.editingShapeId)) {
+      this.editingShapeId = null;
+    }
   }
 
   /** Selects panels and/or dividers; selecting any clears the element selection. */

@@ -1,5 +1,5 @@
 import type { CommandDefinition } from '@core/commands';
-import type { EdgeId, ElementId, NodeId, PageId, PanelId, Point, Project, Rect } from '@core/model';
+import type { EdgeId, ElementId, NodeId, PageId, PanelId, Point, Project, Rect, ShapeKind } from '@core/model';
 import type { Renderer } from '../renderer';
 import type { SnapSettings } from './snapping';
 
@@ -43,6 +43,11 @@ export interface ToolContext {
   readonly splitVertical: boolean;
   /** Node handles that can be grabbed: every node, or only these. */
   readonly visibleNodes: 'all' | readonly NodeId[];
+  /** What the shape tool draws. */
+  readonly shapeKind: ShapeKind;
+  /** The polygon or path whose points are being edited, if any. */
+  readonly editingShapeId: ElementId | null;
+  setEditingShape(id: ElementId | null): void;
   setSelection(ids: readonly ElementId[]): void;
   setLayoutSelection(selection: Partial<LayoutSelection>): void;
   /** Panel or divider under the pointer, for hover outlines. */

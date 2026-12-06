@@ -43,6 +43,29 @@ export const MIGRATIONS: Migration[] = [
       };
     },
   },
+  {
+    from: 3,
+    description: 'Shapes gained Bézier curves, blend modes, drop shadows and knockout outlines.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; children?: Raw[] };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'shape'
+            ? { curves: [], closed: true, blendMode: 'normal', shadow: null, knockout: false, ...e }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        schemaVersion: 4,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}

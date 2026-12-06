@@ -25,13 +25,21 @@ const base = (box: Rect, name: string) => ({
   zLayer: 'above' as const,
 });
 
+const SHAPE_NAMES: Record<ShapeKind, string> = {
+  rect: 'Rectangle',
+  ellipse: 'Ellipse',
+  polygon: 'Polygon',
+  star: 'Burst',
+  path: 'Path',
+};
+
 export function createShapeElement(
   box: Rect,
   shape: ShapeKind = 'rect',
   overrides: Partial<ShapeElement> = {},
 ): ShapeElement {
   return {
-    ...base(box, shape === 'ellipse' ? 'Ellipse' : 'Rectangle'),
+    ...base(box, SHAPE_NAMES[shape]),
     type: 'shape',
     shape,
     points: [],
@@ -39,6 +47,11 @@ export function createShapeElement(
     stroke: { color: '#17161c', width: 0.5, dash: [] },
     cornerRadius: 0,
     actsAsPanel: false,
+    curves: [],
+    closed: true,
+    blendMode: 'normal',
+    shadow: null,
+    knockout: false,
     ...overrides,
   };
 }

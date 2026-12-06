@@ -65,6 +65,7 @@
         editor.invalidNodeId = null;
         editor.canvasHint = null;
         editor.isolatedGroupId = null;
+        editor.editingShapeId = null;
         return;
       }
       const panels = new Set(page?.layout.panels.map((p) => p.id));

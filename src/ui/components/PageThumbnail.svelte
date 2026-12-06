@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { burstPoints } from '@core/geometry';
   import { computePanels, polygonPath } from '@core/layout';
   import { bleedRect, type Element, type Page, type ProjectSettings } from '@core/model';
 
@@ -24,8 +25,18 @@
   const below = $derived(flatten(page.elements.filter((e) => e.zLayer === 'below')));
   const above = $derived(flatten(page.elements.filter((e) => e.zLayer === 'above')));
 
+  /** Outline points (page mm) for polygons, bursts and paths; null for boxes and ellipses. */
+  function outline(e: Element): string | null {
+    if (e.type !== 'shape' || e.shape === 'rect' || e.shape === 'ellipse') return null;
+    const pts = e.shape === 'star' && e.burst ? burstPoints(e.burst, e.id) : e.points;
+    if (pts.length < 2) return null;
+    const path = polygonPath(pts.map((p) => ({ x: e.x + p.x * e.width, y: e.y + p.y * e.height })));
+    return e.shape === 'path' && !e.closed ? path.slice(0, -1) : path;
+  }
+
   function fillOf(e: Element): string {
     if (e.type === 'shape' && e.fill.type === 'color') return e.fill.color;
+    if (e.type === 'shape' && e.fill.type === 'gradient') return e.fill.from;
     if (e.type === 'balloon') return '#ffffff';
     if (e.type === 'image') return '#b9b2a6';
     return 'none';
@@ -45,6 +56,8 @@
           stroke="#17161c"
           stroke-width="0.6"
         />
+      {:else if outline(e) && e.type === 'shape'}
+        <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
       {:else if e.type === 'text'}
         {#each [0.3, 0.55, 0.8] as f (f)}
           <line

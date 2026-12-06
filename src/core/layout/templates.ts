@@ -38,7 +38,7 @@ const fromUnit = (p: Point, live: Rect): Point => ({
 function panelStyle(panel: Panel): Panel {
   return {
     ...panel,
-    fill: panel.fill.type === 'color' ? { ...panel.fill } : { type: 'none' },
+    fill: panel.fill.type === 'image' ? { type: 'none' } : { ...panel.fill },
     border: { ...panel.border, dash: [...panel.border.dash] },
     borderEffect: { ...panel.borderEffect },
     extent: { ...panel.extent },

@@ -47,6 +47,11 @@ function shape(x: number, y: number, width: number, height: number): ShapeElemen
     stroke: { color: '#000000', width: 0.5, dash: [] },
     cornerRadius: 2,
     actsAsPanel: false,
+    curves: [],
+    closed: true,
+    blendMode: 'normal',
+    shadow: null,
+    knockout: false,
   };
 }
 

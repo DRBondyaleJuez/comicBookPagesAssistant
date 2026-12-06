@@ -130,6 +130,11 @@ describe('schema', () => {
       stroke: { color: '#000000', width: 0.5, dash: [] },
       cornerRadius: 0,
       actsAsPanel: false,
+      curves: [],
+      closed: true,
+      blendMode: 'normal',
+      shadow: null,
+      knockout: false,
     };
     const group: Element = {
       ...base,
