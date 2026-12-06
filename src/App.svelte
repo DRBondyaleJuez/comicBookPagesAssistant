@@ -1,0 +1,23 @@
+<script lang="ts">
+  import { ProjectRepository, getDatabase } from '@services/storage';
+  import { Toaster } from '@ui/components';
+  import Gallery from '@ui/dev/Gallery.svelte';
+  import EditorRoute from '@ui/editor/EditorRoute.svelte';
+  import HomeScreen from '@ui/home/HomeScreen.svelte';
+  import { router } from '@ui/router.svelte';
+
+  const showGallery = new URLSearchParams(location.search).has('gallery');
+  const repo = new ProjectRepository(getDatabase());
+  const route = $derived(router.route);
+</script>
+
+{#if showGallery}
+  <Gallery />
+{:else if route.name === 'project'}
+  {#key route.id}
+    <EditorRoute id={route.id} {repo} />
+  {/key}
+{:else}
+  <HomeScreen {repo} />
+{/if}
+{#if !showGallery}<Toaster />{/if}

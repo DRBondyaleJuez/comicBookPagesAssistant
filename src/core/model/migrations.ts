@@ -1,0 +1,133 @@
+import { CURRENT_SCHEMA_VERSION, ProjectSchema, type Project } from './schema';
+
+export interface Migration {
+  /** Version this migration upgrades from; it produces from + 1. */
+  from: number;
+  description: string;
+  migrate: (doc: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/**
+ * Ordered list of migrations. Add one entry each time CURRENT_SCHEMA_VERSION goes up,
+ * and never edit a released migration.
+ */
+export const MIGRATIONS: Migration[] = [
+  {
+    from: 0,
+    description: 'Pre-release documents had no schemaVersion field.',
+    migrate: (doc) => ({ ...doc, schemaVersion: 1 }),
+  },
+  {
+    from: 1,
+    description: 'Projects gained project-wide guides.',
+    migrate: (doc) => ({ ...doc, guides: { vertical: [], horizontal: [] }, schemaVersion: 2 }),
+  },
+  {
+    from: 2,
+    description: 'Panels gained border effects (inked jitter, double line).',
+    migrate: (doc) => {
+      type Layout = { panels?: Record<string, unknown>[] };
+      const upgrade = (layout: Layout | undefined) => ({
+        ...layout,
+        panels: (layout?.panels ?? []).map((p) => ({ borderEffect: { rough: 0, double: false }, ...p })),
+      });
+      const pages = (doc.pages ?? {}) as Record<string, { layout?: Layout }>;
+      const templates = (doc.templates ?? []) as { layout?: Layout }[];
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, layout: upgrade(page.layout) }]),
+        ),
+        templates: templates.map((t) => ({ ...t, layout: upgrade(t.layout) })),
+        schemaVersion: 3,
+      };
+    },
+  },
+  {
+    from: 3,
+    description: 'Shapes gained Bézier curves, blend modes, drop shadows and knockout outlines.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; children?: Raw[] };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'shape'
+            ? { curves: [], closed: true, blendMode: 'normal', shadow: null, knockout: false, ...e }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        schemaVersion: 4,
+      };
+    },
+  },
+  {
+    from: 4,
+    description: 'Floating images gained lock-aspect and break-out masks.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; children?: Raw[] };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'image'
+            ? { lockAspect: true, mask: null, ...e }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        schemaVersion: 5,
+      };
+    },
+  },
+];
+
+export class MigrationError extends Error {}
+
+function versionOf(doc: Record<string, unknown>): number {
+  const v = doc.schemaVersion;
+  if (v === undefined) return 0;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+    throw new MigrationError(`Invalid schemaVersion: ${String(v)}`);
+  }
+  return v;
+}
+
+/** Upgrades a parsed JSON document to the current schema without validating it. */
+export function migrate(json: unknown, migrations: Migration[] = MIGRATIONS): Record<string, unknown> {
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+    throw new MigrationError('A project document must be a JSON object');
+  }
+  let doc = json as Record<string, unknown>;
+  let version = versionOf(doc);
+  if (version > CURRENT_SCHEMA_VERSION) {
+    throw new MigrationError(
+      `This file was made by a newer version of the app (schema ${version}; this app reads up to ${CURRENT_SCHEMA_VERSION}).`,
+    );
+  }
+  while (version < CURRENT_SCHEMA_VERSION) {
+    const step = migrations.find((m) => m.from === version);
+    if (!step) throw new MigrationError(`No migration from schema version ${version}`);
+    doc = step.migrate(doc);
+    const next = versionOf(doc);
+    if (next !== version + 1) {
+      throw new MigrationError(`Migration from ${version} produced version ${next}, expected ${version + 1}`);
+    }
+    version = next;
+  }
+  return doc;
+}
+
+/** Migrates and validates; throws a ZodError or MigrationError on bad input. */
+export function loadProject(json: unknown): Project {
+  return ProjectSchema.parse(migrate(json));
+}

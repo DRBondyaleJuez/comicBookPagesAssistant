@@ -1,0 +1,517 @@
+/**
+ * The document model. Every saved file, imported file and agent payload is
+ * validated against these schemas. Lengths are millimetres unless noted.
+ * See ROADMAP.md §3.3.
+ */
+import { z } from 'zod';
+import { ID_PREFIX, type IdKind } from './ids';
+import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
+
+export const CURRENT_SCHEMA_VERSION = 5;
+
+const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
+
+export const ProjectIdSchema = idSchema('project');
+export const ChapterIdSchema = idSchema('chapter');
+export const PageIdSchema = idSchema('page');
+export const NodeIdSchema = idSchema('node');
+export const EdgeIdSchema = idSchema('edge');
+export const PanelIdSchema = idSchema('panel');
+export const ElementIdSchema = idSchema('element');
+export const AssetIdSchema = idSchema('asset');
+export const FontIdSchema = idSchema('font');
+export const TemplateIdSchema = idSchema('template');
+export const AdjustmentIdSchema = idSchema('adjustment');
+
+const length = z.number().finite();
+const positiveLength = z.number().finite().positive();
+const nonNegLength = z.number().finite().nonnegative();
+const unitInterval = z.number().min(0).max(1);
+
+// ─── Settings ──────────────────────────────────────────────────────────────
+
+export const UnitSchema = z.enum(['mm', 'in', 'px']);
+export const ReadingDirectionSchema = z.enum(['ltr', 'rtl']);
+export type ReadingDirection = z.infer<typeof ReadingDirectionSchema>;
+
+export const PaddingSchema = z.object({
+  top: nonNegLength,
+  bottom: nonNegLength,
+  left: nonNegLength,
+  right: nonNegLength,
+});
+export type Padding = z.infer<typeof PaddingSchema>;
+
+export const ProjectSettingsSchema = z.object({
+  /** Unit shown in the UI; storage is always mm. */
+  unit: UnitSchema,
+  dpi: z.number().int().min(36).max(1200),
+  /** Trim size of every page. */
+  width: positiveLength,
+  height: positiveLength,
+  bleed: nonNegLength,
+  /** Permanent padding around the live area, the same on every page. */
+  padding: PaddingSchema,
+  defaultGutter: nonNegLength,
+  readingDirection: ReadingDirectionSchema,
+  /** Id of the size preset the settings came from, if unchanged. */
+  presetId: z.string().optional(),
+});
+export type ProjectSettings = z.infer<typeof ProjectSettingsSchema>;
+
+// ─── Styling primitives ────────────────────────────────────────────────────
+
+export const StrokeSchema = z.object({
+  color: ColorSchema,
+  width: nonNegLength,
+  /** Dash pattern in mm; empty for a solid line. */
+  dash: z.array(nonNegLength),
+});
+export type Stroke = z.infer<typeof StrokeSchema>;
+
+export const BlendModeSchema = z.enum([
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'luminosity',
+]);
+export type BlendMode = z.infer<typeof BlendModeSchema>;
+
+export const AdjustmentTypeSchema = z.enum([
+  'brightness',
+  'contrast',
+  'exposure',
+  'saturation',
+  'vibrance',
+  'hue',
+  'temperature',
+  'colorize',
+  'grayscale',
+  'invert',
+  'threshold',
+  'posterize',
+  'blur',
+  'sharpen',
+  'levels',
+  'colorToTransparent',
+  'selectiveColor',
+]);
+export type AdjustmentType = z.infer<typeof AdjustmentTypeSchema>;
+
+export const AdjustmentSchema = z.object({
+  id: AdjustmentIdSchema,
+  type: AdjustmentTypeSchema,
+  enabled: z.boolean(),
+  params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.array(z.number())])),
+});
+export type Adjustment = z.infer<typeof AdjustmentSchema>;
+
+/**
+ * An image placed inside a frame (panel, frame shape, background) or as a free image.
+ * offsetX/offsetY are fractions of the frame's bounding box measured from its center;
+ * scale is relative to the "cover" scale, so 1 means the image just fills the frame.
+ */
+export const ImageFillSchema = z.object({
+  assetId: AssetIdSchema,
+  offsetX: z.number().finite(),
+  offsetY: z.number().finite(),
+  scale: z.number().finite().positive(),
+  rotation: z.number().finite(),
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  opacity: unitInterval,
+  blendMode: BlendModeSchema,
+  adjustments: z.array(AdjustmentSchema),
+});
+export type ImageFill = z.infer<typeof ImageFillSchema>;
+
+/** Something that can show an image fill: a panel, a shape (frame) or the page background. */
+export const ImageTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('panel'), id: PanelIdSchema }),
+  z.object({ kind: z.literal('shape'), id: ElementIdSchema }),
+  z.object({ kind: z.literal('background') }),
+]);
+export type ImageTarget = z.infer<typeof ImageTargetSchema>;
+
+export const FillSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('none') }),
+  z.object({ type: z.literal('color'), color: ColorSchema }),
+  /** Two-color linear gradient across the box; angle in degrees (0 = left to right, clockwise). */
+  z.object({ type: z.literal('gradient'), from: ColorSchema, to: ColorSchema, angle: z.number().finite() }),
+  z.object({ type: z.literal('image'), image: ImageFillSchema }),
+]);
+export type Fill = z.infer<typeof FillSchema>;
+
+// ─── Panel layout graph ────────────────────────────────────────────────────
+
+export const BorderSideSchema = z.enum(['top', 'right', 'bottom', 'left']);
+export type BorderSide = z.infer<typeof BorderSideSchema>;
+
+/**
+ * How a node is held in place. Free nodes are corners where lines meet; border
+ * nodes slide along the live-area border; edge nodes sit on another edge at
+ * parameter t (a T-junction) and move with it.
+ */
+export const NodeConstraintSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('free') }),
+  z.object({ type: z.literal('border'), side: BorderSideSchema, t: unitInterval }),
+  z.object({ type: z.literal('edge'), edgeId: EdgeIdSchema, t: unitInterval }),
+]);
+export type NodeConstraint = z.infer<typeof NodeConstraintSchema>;
+
+export const LayoutNodeSchema = z.object({
+  id: NodeIdSchema,
+  x: length,
+  y: length,
+  constraint: NodeConstraintSchema,
+  locked: z.boolean(),
+});
+export type LayoutNode = z.infer<typeof LayoutNodeSchema>;
+
+export const LayoutEdgeSchema = z.object({
+  id: EdgeIdSchema,
+  a: NodeIdSchema,
+  b: NodeIdSchema,
+  /** Overrides the layout gutter for this divider. */
+  gutter: nonNegLength.optional(),
+});
+export type LayoutEdge = z.infer<typeof LayoutEdgeSchema>;
+
+export const PanelSideExtentSchema = z.enum(['live', 'trim', 'bleed']);
+export type PanelSideExtent = z.infer<typeof PanelSideExtentSchema>;
+
+/** Hand-made looks for a panel border on top of its stroke. */
+export const BorderEffectSchema = z.object({
+  /** Inked jitter: 0 is a clean ruled line, 1 is very loose. */
+  rough: z.number().min(0).max(1),
+  /** Draws a second, thinner line inside the border. */
+  double: z.boolean(),
+});
+export type BorderEffect = z.infer<typeof BorderEffectSchema>;
+
+export const PanelSchema = z.object({
+  id: PanelIdSchema,
+  /** A point inside the panel, used to keep its identity when the layout changes. */
+  seed: PointSchema,
+  fill: FillSchema,
+  border: StrokeSchema,
+  borderEffect: BorderEffectSchema,
+  cornerRadius: nonNegLength,
+  /** How far each outer side extends: to the live area, the trim or the bleed. */
+  extent: z.object({
+    top: PanelSideExtentSchema,
+    right: PanelSideExtentSchema,
+    bottom: PanelSideExtentSchema,
+    left: PanelSideExtentSchema,
+  }),
+  notes: z.string(),
+});
+export type Panel = z.infer<typeof PanelSchema>;
+
+export const LayoutGraphSchema = z.object({
+  gutter: nonNegLength,
+  nodes: z.array(LayoutNodeSchema),
+  edges: z.array(LayoutEdgeSchema),
+  panels: z.array(PanelSchema),
+});
+export type LayoutGraph = z.infer<typeof LayoutGraphSchema>;
+
+// ─── Elements ──────────────────────────────────────────────────────────────
+
+export const ZLayerSchema = z.enum(['below', 'above']);
+
+const elementBase = {
+  id: ElementIdSchema,
+  name: z.string(),
+  /** Top-left of the unrotated box, in page mm. */
+  x: length,
+  y: length,
+  width: nonNegLength,
+  height: nonNegLength,
+  /** Degrees, clockwise, around the box center. */
+  rotation: z.number().finite(),
+  opacity: unitInterval,
+  visible: z.boolean(),
+  locked: z.boolean(),
+  /** Whether the element is drawn below or above the panel layer. */
+  zLayer: ZLayerSchema,
+};
+
+export const ShapeKindSchema = z.enum(['rect', 'ellipse', 'polygon', 'star', 'path']);
+export type ShapeKind = z.infer<typeof ShapeKindSchema>;
+export type ZLayer = z.infer<typeof ZLayerSchema>;
+
+export const BezierHandlesSchema = z.object({
+  /** Incoming handle (toward the previous point), or null for a sharp corner. */
+  in: PointSchema.nullable(),
+  /** Outgoing handle (toward the next point), or null. */
+  out: PointSchema.nullable(),
+});
+export type BezierHandles = z.infer<typeof BezierHandlesSchema>;
+
+export const BurstSchema = z.object({
+  /** Number of spikes. */
+  points: z.number().int().min(3).max(64),
+  /** Inner radius as a share of the outer radius. */
+  innerRadius: z.number().min(0.05).max(1),
+  /** Random variation of spike length and angle: 0 is a regular star. */
+  jitter: z.number().min(0).max(1),
+});
+export type Burst = z.infer<typeof BurstSchema>;
+
+export const ShadowSchema = z.object({
+  color: ColorSchema,
+  opacity: unitInterval,
+  /** Blur radius in mm. */
+  blur: nonNegLength,
+  offsetX: length,
+  offsetY: length,
+});
+export type Shadow = z.infer<typeof ShadowSchema>;
+
+export const ShapeElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('shape'),
+  shape: ShapeKindSchema,
+  /** Polygon/path points normalized to the element box (0..1). */
+  points: z.array(PointSchema),
+  fill: FillSchema,
+  stroke: StrokeSchema,
+  cornerRadius: nonNegLength,
+  /** When true the shape is an image frame that behaves like a panel. */
+  actsAsPanel: z.boolean(),
+  /** Bézier handles for `path` shapes, one per point (normalized like the points); empty otherwise. */
+  curves: z.array(BezierHandlesSchema),
+  /** Whether a `path` closes back to its first point. Other shapes are always closed. */
+  closed: z.boolean(),
+  /** Star/burst parameters; when set, the outline is generated from them. */
+  burst: BurstSchema.optional(),
+  blendMode: BlendModeSchema,
+  shadow: ShadowSchema.nullable(),
+  /**
+   * Draws a gutter-wide, page-colored outline around the shape so it looks cut
+   * into the panels below it.
+   */
+  knockout: z.boolean(),
+});
+export type ShapeElement = z.infer<typeof ShapeElementSchema>;
+
+/**
+ * A simple polygon mask for floating images, as used by panel break-outs: the
+ * image stays visible inside `keep` (usually the panel outline) and on one
+ * side of a horizontal line, and is erased everywhere else. Coordinates are
+ * normalized to the element box (0..1), so the mask moves with the image.
+ */
+export const ImageMaskSchema = z.object({
+  keep: z.array(PointSchema).min(3),
+  /** Normalized y of the break-out line. */
+  line: z.number().finite(),
+  /** Which side of the line stays visible outside `keep`. */
+  side: z.enum(['above', 'below']),
+});
+export type ImageMask = z.infer<typeof ImageMaskSchema>;
+
+export const ImageElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('image'),
+  /** The image is stretched to the box; offset, scale and rotation then apply inside it. */
+  image: ImageFillSchema,
+  /** Resizing keeps the box's proportions. */
+  lockAspect: z.boolean(),
+  mask: ImageMaskSchema.nullable(),
+});
+export type ImageElement = z.infer<typeof ImageElementSchema>;
+
+export const TextStyleSchema = z.object({
+  fontFamily: z.string().min(1),
+  /** Points. */
+  fontSize: z.number().positive(),
+  fontWeight: z.number().int().min(100).max(900),
+  italic: z.boolean(),
+  allCaps: z.boolean(),
+  color: ColorSchema,
+  align: z.enum(['left', 'center', 'right', 'justify']),
+  verticalAlign: z.enum(['top', 'middle', 'bottom']),
+  lineHeight: z.number().positive(),
+  letterSpacing: z.number(),
+  orientation: z.enum(['horizontal', 'vertical']),
+  outline: z.object({ color: ColorSchema, width: nonNegLength }),
+});
+export type TextStyle = z.infer<typeof TextStyleSchema>;
+
+export const TextElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('text'),
+  text: z.string(),
+  style: TextStyleSchema,
+  autoFit: z.enum(['none', 'shrinkText', 'growBox']),
+});
+export type TextElement = z.infer<typeof TextElementSchema>;
+
+export const BalloonKindSchema = z.enum([
+  'speech',
+  'speechRect',
+  'thought',
+  'caption',
+  'shout',
+  'whisper',
+  'electronic',
+]);
+export type BalloonKind = z.infer<typeof BalloonKindSchema>;
+
+export const ContainmentSchema = z.enum(['float', 'contain', 'clip']);
+export type Containment = z.infer<typeof ContainmentSchema>;
+
+export const TailSchema = z.object({
+  /** Tip position in page mm. */
+  tip: PointSchema,
+  baseWidth: nonNegLength,
+  /** -1..1 curvature of the tail. */
+  bend: z.number().min(-1).max(1),
+});
+export type Tail = z.infer<typeof TailSchema>;
+
+export const BalloonElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('balloon'),
+  kind: BalloonKindSchema,
+  text: z.string(),
+  style: TextStyleSchema,
+  fill: FillSchema,
+  stroke: StrokeSchema,
+  padding: nonNegLength,
+  tails: z.array(TailSchema),
+  containment: ContainmentSchema,
+  containerPanelId: PanelIdSchema.optional(),
+  /** Character speaking, used by script import and reading-order tools. */
+  speaker: z.string().optional(),
+});
+export type BalloonElement = z.infer<typeof BalloonElementSchema>;
+
+type ElementBase = z.infer<z.ZodObject<typeof elementBase>>;
+
+export interface GroupElement extends ElementBase {
+  type: 'group';
+  children: Element[];
+}
+
+export type Element = ShapeElement | ImageElement | TextElement | BalloonElement | GroupElement;
+export type ElementType = Element['type'];
+
+export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    ShapeElementSchema,
+    ImageElementSchema,
+    TextElementSchema,
+    BalloonElementSchema,
+    GroupElementSchema,
+  ]),
+);
+
+export const GroupElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('group'),
+  get children(): z.ZodArray<z.ZodType<Element>> {
+    return z.array(ElementSchema);
+  },
+});
+
+// ─── Pages, chapters, project ──────────────────────────────────────────────
+
+export const PageStatusSchema = z.enum(['idea', 'draft', 'inked', 'lettered', 'done']);
+export type PageStatus = z.infer<typeof PageStatusSchema>;
+
+export const PageTagsSchema = z.object({
+  characters: z.array(z.string()),
+  locations: z.array(z.string()),
+  events: z.array(z.string()),
+});
+export type PageTags = z.infer<typeof PageTagsSchema>;
+
+/** Guide positions in mm from the trim's top-left corner. */
+export const GuidesSchema = z.object({
+  vertical: z.array(length),
+  horizontal: z.array(length),
+});
+export type Guides = z.infer<typeof GuidesSchema>;
+
+export const PageSchema = z.object({
+  id: PageIdSchema,
+  title: z.string(),
+  notes: z.string(),
+  tags: PageTagsSchema,
+  status: PageStatusSchema,
+  background: FillSchema,
+  layout: LayoutGraphSchema,
+  elements: z.array(ElementSchema),
+  guides: GuidesSchema,
+});
+export type Page = z.infer<typeof PageSchema>;
+
+export const ChapterSchema = z.object({
+  id: ChapterIdSchema,
+  title: z.string(),
+  color: ColorSchema,
+  collapsed: z.boolean(),
+  synopsis: z.string(),
+  pageIds: z.array(PageIdSchema),
+});
+export type Chapter = z.infer<typeof ChapterSchema>;
+
+export const AssetRefSchema = z.object({
+  id: AssetIdSchema,
+  /** SHA-256 of the bytes; the blob is stored once per hash. */
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  name: z.string(),
+  mime: z.string(),
+  bytes: z.number().int().nonnegative(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  hasAlpha: z.boolean(),
+  createdAt: TimestampSchema,
+});
+export type AssetRef = z.infer<typeof AssetRefSchema>;
+
+export const FontRefSchema = z.object({
+  id: FontIdSchema,
+  family: z.string().min(1),
+  source: z.enum(['bundled', 'user']),
+  /** For user fonts, the asset holding the font file. */
+  assetId: AssetIdSchema.optional(),
+});
+export type FontRef = z.infer<typeof FontRefSchema>;
+
+/** Layout templates use live-area-normalized coordinates (0..1) so they fit any page size. */
+export const LayoutTemplateSchema = z.object({
+  id: TemplateIdSchema,
+  name: z.string().min(1),
+  category: z.enum(['grid', 'action', 'manga', 'splash', 'mine']),
+  layout: LayoutGraphSchema,
+});
+export type LayoutTemplate = z.infer<typeof LayoutTemplateSchema>;
+
+export const ProjectSchema = z.object({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+  id: ProjectIdSchema,
+  name: z.string().min(1),
+  createdAt: TimestampSchema,
+  updatedAt: TimestampSchema,
+  settings: ProjectSettingsSchema,
+  /** Reading order: chapters in order, each listing its pages in order. */
+  chapters: z.array(ChapterSchema).min(1),
+  pages: z.record(PageIdSchema, PageSchema),
+  assets: z.record(AssetIdSchema, AssetRefSchema),
+  fonts: z.array(FontRefSchema),
+  templates: z.array(LayoutTemplateSchema),
+  /** Guides shown on every page, in addition to each page's own guides. */
+  guides: GuidesSchema,
+});
+export type Project = z.infer<typeof ProjectSchema>;
