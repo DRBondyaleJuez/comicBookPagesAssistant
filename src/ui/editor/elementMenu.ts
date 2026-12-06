@@ -9,16 +9,34 @@ import Lock from '@lucide/svelte/icons/lock';
 import Scissors from '@lucide/svelte/icons/scissors';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import Ungroup from '@lucide/svelte/icons/ungroup';
+import Wand from '@lucide/svelte/icons/wand-sparkles';
 import type { MenuItem } from '../components';
 import type { ElementActions } from './elementActions';
 
 const isMac = typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac');
 const mod = isMac ? '⌘' : 'Ctrl+';
 
+/** Image editing entries when the selection shows images. */
+function imageMenuItems(actions: ElementActions): MenuItem[] {
+  const targets = actions.selectedImageTargets;
+  if (!targets.length) return [];
+  return [
+    { label: 'Edit image…', icon: Wand, shortcut: 'I', run: () => actions.editImage() },
+    { label: 'Copy adjustments', run: () => actions.copyAdjustments() },
+    {
+      label: targets.length > 1 ? `Paste adjustments to ${targets.length} images` : 'Paste adjustments',
+      disabled: !actions.canPasteAdjustments,
+      run: () => actions.pasteAdjustments(),
+    },
+    { kind: 'separator' },
+  ];
+}
+
 /** Menu for the selected elements (canvas right-click, layers panel). */
 export function elementMenuItems(actions: ElementActions): MenuItem[] {
   if (!actions.hasSelection) {
     return [
+      ...imageMenuItems(actions),
       {
         label: 'Paste',
         icon: ClipboardPaste,
@@ -36,6 +54,7 @@ export function elementMenuItems(actions: ElementActions): MenuItem[] {
   const allAbove = elements.every((e) => e.zLayer === 'above');
   const allBelow = elements.every((e) => e.zLayer === 'below');
   return [
+    ...imageMenuItems(actions),
     { label: 'Cut', icon: Scissors, shortcut: `${mod}X`, run: () => actions.cut() },
     { label: 'Copy', icon: Copy, shortcut: `${mod}C`, run: () => actions.copy() },
     {

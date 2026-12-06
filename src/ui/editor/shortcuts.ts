@@ -119,6 +119,9 @@ export function handleShortcut(
   editor: EditorState,
   actions?: ElementActions,
 ): boolean {
+  // A modal dialog (image editor, settings) keeps its keys to itself: Escape
+  // closes it without clearing the selection, Ctrl+Z doesn't undo behind it.
+  if ((e.target as HTMLElement | null)?.closest?.('dialog[open]')) return false;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
 
@@ -153,6 +156,18 @@ export function handleShortcut(
     const target = editor.crop ? null : actions.selectedImageTarget;
     if (editor.crop) return actions.finishCrop();
     if (target) return actions.startCrop(target);
+  }
+  // I opens the image editor on the selected image.
+  if (
+    key === 'i' &&
+    !mod &&
+    !e.altKey &&
+    !e.shiftKey &&
+    !isTyping(e.target) &&
+    editor.view === 'canvas' &&
+    actions
+  ) {
+    if (actions.editImage()) return true;
   }
   if (layoutShortcut(e, doc, editor)) return true;
   if (actions && elementShortcut(e, editor, actions)) return true;

@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–4 are done (subtasks 0.1–4.3 ticked below) and the ★ MVP milestone is reached. Next up: 5.1. The document schema is at version 5.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Next up: 6.1. The document schema is at version 5.
 
 ---
 
@@ -562,7 +562,7 @@ Create a project, define the page format, organize chapters, lay out panels with
 ## Phase 5: Image editor
 
 ### 5.1 Non-destructive filter pipeline
-- [ ] **What it does:** An adjustment stack per image use (brightness, contrast, saturation, exposure, hue, temperature, colorize, grayscale, invert, threshold, posterize, blur, sharpen), rendered fast with WebGL and cached.
+- [x] **What it does:** An adjustment stack per image use (brightness, contrast, saturation, exposure, hue, temperature, colorize, grayscale, invert, threshold, posterize, blur, sharpen), rendered fast with WebGL and cached.
 
 **Prompt**
 ```
@@ -575,8 +575,14 @@ Build the image adjustment pipeline in src/services/imaging.
 ```
 **Commit:** `feat(imaging): add non-destructive WebGL adjustment pipeline with CPU fallback and caching`
 
+**Notes:**
+- The CPU formulas in `src/core/imaging` are the spec: they run in Node and unit tests, and the GLSL in `src/services/imaging/shaders.ts` mirrors them. An e2e test checks that WebGL and CPU differ by at most 3/255 for every adjustment.
+- Pixels are straight-alpha sRGB. Blur works on premultiplied values. Radii are given in asset pixels and scaled to the render size, so previews match exports.
+- `ImagingPipeline` caches bitmaps by (asset hash, size, active stack) in a 256 MB LRU and falls back to the CPU in a Worker (then the main thread) when WebGL2 fails. Disabled and no-op steps don't count toward the cache key.
+- Floating images are adjusted through the `{ kind: 'image' }` image target; agents use `image.setAdjustments`.
+
 ### 5.2 Color to transparent (chroma key)
-- [ ] **What it does:** Pick a color in the image with an eyedropper and make it transparent, with tolerance, edge softness, contiguous or global mode, and several keys at once. Optionally save the result as a new PNG asset.
+- [x] **What it does:** Pick a color in the image with an eyedropper and make it transparent, with tolerance, edge softness, contiguous or global mode, and several keys at once. Optionally save the result as a new PNG asset.
 
 **Prompt**
 ```
@@ -589,8 +595,14 @@ Add a "Color to transparent" adjustment.
 ```
 **Commit:** `feat(imaging): add multi-key color-to-transparent with tolerance, feather, contiguous mode and bake to PNG`
 
+**Notes:**
+- Keys live in the adjustment's `keys` parameter. Each key is `{ color, tolerance, softness, mode, seeds }`, with seeds as normalized (x, y) pairs so they work at any resolution. Tolerance 100 is an OKLab distance of 0.35; softness 100 adds a 0.25 soft edge.
+- Contiguous masks are a 4-neighbour flood fill (one bit per key) computed in the imaging Worker and uploaded as an `R8UI` texture.
+- Despill removes each key's chroma direction in OKLab. Choke/expand is a separable min/max on alpha; expanded pixels take their most opaque neighbour's color.
+- The image editor modal is introduced here (eyedropper, swatches, seeds, mask view, checkerboard). Bake renders the full-size image through the pipeline, stores a PNG asset named "… (edited)" and points the use at it without adjustments, as one undo step.
+
 ### 5.3 Selective color and mono-color modes
-- [ ] **What it does:** Keep one chosen color (and nearby shades) while the rest becomes black and white, or show only shades of the chosen color. Useful for dramatic, high-impact scenes.
+- [x] **What it does:** Keep one chosen color (and nearby shades) while the rest becomes black and white, or show only shades of the chosen color. Useful for dramatic, high-impact scenes.
 
 **Prompt**
 ```
@@ -605,8 +617,13 @@ Add a "Selective color" adjustment.
 ```
 **Commit:** `feat(imaging): add selective color with color-splash, mono-tint and isolate modes plus presets`
 
+**Notes:**
+- Selection weight = hue band × HSV-saturation band × HSL-lightness band, each with a smoothstep falloff. The rest is changed by strength × (1 − weight).
+- In mono tint the unselected pixels become a black → target → white duotone and the selected ones keep their color. Isolate can also make them transparent (it changes alpha, so it has its own GPU pass).
+- Parameters can declare `when` (shown only for some modes). Color parameters get an eyedropper that samples the original image. The five presets are `SELECTIVE_COLOR_PRESETS` and fill unspecified settings with defaults.
+
 ### 5.4 Image editor UI
-- [ ] **What it does:** An editor window with before/after comparison, histogram, a reorderable adjustment stack, presets, and copy/paste of adjustments between images.
+- [x] **What it does:** An editor window with before/after comparison, histogram, a reorderable adjustment stack, presets, and copy/paste of adjustments between images.
 
 **Prompt**
 ```
@@ -619,6 +636,14 @@ Build the Image Editor modal (opened from the inspector or by pressing I on a fi
 - Apply / Cancel (all edits are one undo step); "Bake to new asset" for any stack.
 ```
 **Commit:** `feat(imaging): add image editor modal with before/after, histogram, adjustment stack and presets`
+
+**Notes:**
+- I, the inspector's "Edit image…" and the canvas menu open the editor. Right-clicking a panel now selects it so the menu can act on its image.
+- Zoom: Fit or 10–800 % (buttons, Ctrl+wheel). The preview renders at screen resolution, capped at 6 MP. The histogram is sampled from a 256 px copy of each render.
+- Steps reorder by dragging their header or with the arrow keys on the grip.
+- Presets: 12 built-ins (7 looks plus the selective color ones), plus user presets stored under `imaging.presets` in the IndexedDB settings table. Thumbnails render one at a time from a 96 px copy.
+- Copy/paste goes through `editor.adjustmentClipboard`. Pasting from the canvas menu gives every selected panel, frame or floating image a fresh-id copy in one transaction; pasting inside the editor replaces the draft.
+- Global shortcuts ignore keys from inside an open `<dialog>`, so Esc and Ctrl+Z in a modal no longer reach the canvas.
 
 ---
 

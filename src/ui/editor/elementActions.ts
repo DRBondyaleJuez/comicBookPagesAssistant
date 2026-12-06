@@ -10,10 +10,12 @@ import {
   removeElements,
   reorderElements,
   setElementLayer,
+  setImageAdjustments,
   updateElement,
   updateImageFill,
 } from '@core/commands';
 import { imageTargetFill, imageTargetFrame } from '@core/assets';
+import { cloneAdjustments } from '@core/imaging';
 import { translateElement, type AlignEdge, type DistributeAxis, type DistributeMode } from '@core/geometry';
 import {
   cloneElementsWithNewIds,
@@ -26,6 +28,7 @@ import {
   type ZLayer,
   findElement,
 } from '@core/model';
+import { toasts } from '../components/toast.svelte';
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 
@@ -84,6 +87,65 @@ export class ElementActions {
       target = { kind: 'shape', id: elements[0]!.id };
     if (!target) return null;
     return imageTargetFill(this.doc.project, page.id, target)?.type === 'image' ? target : null;
+  }
+
+  /** Every selected panel, frame shape or floating image that shows an image. */
+  get selectedImageTargets(): ImageTarget[] {
+    const page = this.page;
+    if (!page) return [];
+    const targets: ImageTarget[] = [
+      ...this.editor.selectedPanelIds.map((id): ImageTarget => ({ kind: 'panel', id })),
+      ...this.selectedElements.flatMap((e): ImageTarget[] =>
+        e.type === 'image'
+          ? [{ kind: 'image', id: e.id }]
+          : e.type === 'shape'
+            ? [{ kind: 'shape', id: e.id }]
+            : [],
+      ),
+    ];
+    return targets.filter((t) => imageTargetFill(this.doc.project, page.id, t)?.type === 'image');
+  }
+
+  /** Opens the image editor on the first selected image. */
+  editImage(target = this.selectedImageTargets[0]): boolean {
+    const pageId = this.editor.currentPageId;
+    if (!pageId || !target) return false;
+    this.finishCrop();
+    this.editor.imageEdit = { pageId, target };
+    return true;
+  }
+
+  /** Copies the first selected image's adjustment stack. */
+  copyAdjustments(): boolean {
+    const page = this.page;
+    const target = this.selectedImageTargets[0];
+    const fill = page && target ? imageTargetFill(this.doc.project, page.id, target) : null;
+    if (fill?.type !== 'image') return false;
+    this.editor.adjustmentClipboard = structuredClone(fill.image.adjustments);
+    const n = fill.image.adjustments.length;
+    toasts.show(n ? `Copied ${n} ${n === 1 ? 'adjustment' : 'adjustments'}` : 'Copied an empty stack');
+    return true;
+  }
+
+  get canPasteAdjustments() {
+    return !!this.editor.adjustmentClipboard && this.selectedImageTargets.length > 0;
+  }
+
+  /** Gives every selected image a copy of the copied stack, as one undo step. */
+  pasteAdjustments(): boolean {
+    const page = this.page;
+    const stack = this.editor.adjustmentClipboard;
+    const targets = this.selectedImageTargets;
+    if (!page || !stack || !targets.length) return false;
+    this.doc.transaction(
+      targets.length > 1 ? `Paste adjustments to ${targets.length} images` : 'Paste adjustments',
+      (tx) => {
+        for (const target of targets) {
+          tx.run(setImageAdjustments, { pageId: page.id, target, adjustments: cloneAdjustments(stack) });
+        }
+      },
+    );
+    return true;
   }
 
   /** Enters crop mode for a target's image. False if it has none. */

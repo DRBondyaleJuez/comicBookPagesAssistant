@@ -217,7 +217,8 @@ test('image editor keys out a picked color, applies in one step and bakes a new 
   await page.getByRole('button', { name: 'Edit image…' }).click();
   const dialog = page.getByRole('dialog', { name: /Edit image/ });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Add adjustment').selectOption('colorToTransparent');
+  await dialog.getByRole('button', { name: 'Add adjustment' }).click();
+  await page.getByRole('menuitem', { name: 'Color to transparent' }).click();
   const preview = dialog.getByLabel('Image preview');
   await expect(preview).toBeVisible();
   // Picking stays armed after adding the step: click the green.
@@ -291,7 +292,8 @@ test('selective color presets apply from the image editor', async ({ page }) => 
   await page.mouse.click(p.x, p.y);
   await page.getByRole('button', { name: 'Edit image…' }).click();
   const dialog = page.getByRole('dialog', { name: /Edit image/ });
-  await dialog.getByLabel('Add adjustment').selectOption('selectiveColor');
+  await dialog.getByRole('button', { name: 'Add adjustment' }).click();
+  await page.getByRole('menuitem', { name: 'Selective color' }).click();
   await dialog.getByLabel('Preset').selectOption({ label: 'Noir red' });
   await expect(dialog.getByRole('slider', { name: 'Contrast boost' })).toHaveValue('35');
   await dialog.getByLabel('Mode').selectOption('isolate');
@@ -312,4 +314,137 @@ test('selective color presets apply from the image editor', async ({ page }) => 
   const [r, g] = await canvasColor(page, center.x, center.y);
   expect(r).toBeGreaterThan(150);
   expect(g).toBeLessThan(80);
+});
+
+test('image editor: presets, compare, zoom, reorder, and copy/paste to several images', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  const s = await page.evaluate(() => (window as unknown as ImagingWin).cbpmStore.project.settings);
+  await page.evaluate((s) => {
+    const w = window as unknown as ImagingWin;
+    w.cbpmStore.dispatch({
+      type: 'layout.split',
+      payload: {
+        pageId: w.cbpmEditor.currentPageId,
+        through: { x: s.width / 2, y: s.height / 2 },
+        direction: { x: 1, y: 0 },
+      },
+    });
+  }, s);
+  const top = { x: s.width / 2, y: s.height * 0.3 };
+  const bottom = { x: s.width / 2, y: s.height * 0.7 };
+  await dropTestImage(page, await toScreen(page, top.x, top.y), '#d02020');
+  await expect.poll(async () => (await canvasColor(page, top.x, top.y))[0]).toBeGreaterThan(180);
+  await dropTestImage(page, await toScreen(page, bottom.x, bottom.y), '#d02020');
+  await expect.poll(async () => (await canvasColor(page, bottom.x, bottom.y))[0]).toBeGreaterThan(180);
+  // Selecting a panel changes the inspector, which can refit the view: measure screen points now.
+  await settle(page);
+  const topAt = await toScreen(page, top.x, top.y);
+  const bottomAt = await toScreen(page, bottom.x, bottom.y);
+  const isGray = async (at: { x: number; y: number }) => {
+    const [r, g, b] = await canvasColor(page, at.x, at.y);
+    return Math.abs(r - g) <= 3 && Math.abs(g - b) <= 3;
+  };
+
+  const selectedPanels = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { cbpmEditor: { selectedPanelIds: string[] } }).cbpmEditor.selectedPanelIds
+          .length,
+    );
+
+  // I opens the editor on the selected panel; Esc closes it and keeps the selection.
+  // (The last drop selected the bottom panel: clear that so the click below decides.)
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        cbpmEditor: { selectLayout: (s: { panels: string[]; edges: string[] }) => void };
+      }
+    ).cbpmEditor.selectLayout({ panels: [], edges: [] }),
+  );
+  await page.mouse.click(topAt.x, topAt.y);
+  await expect.poll(selectedPanels).toBe(1);
+  const dialog = page.getByRole('dialog', { name: /Edit image/ });
+  // Under load the click can still be settling; I is harmless to repeat (the open dialog keeps its keys).
+  const pressI = () =>
+    expect(async () => {
+      await page.keyboard.press('i');
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  await pressI();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await selectedPanels()).toBe(1);
+  await pressI();
+
+  // Live histogram of the preview.
+  await expect(dialog.locator('svg[aria-label="Histogram of the edited image"] path')).toHaveCount(4);
+
+  // A built-in preset replaces the stack.
+  await dialog.getByRole('tab', { name: 'Presets' }).click();
+  await dialog.getByRole('button', { name: 'Apply preset Noir', exact: true }).click();
+  const steps = dialog.getByRole('list', { name: 'Adjustments' }).getByRole('group');
+  await expect(steps).toHaveText(['Black & white', 'Contrast', 'Levels'].map((t) => new RegExp(t)));
+
+  // Reorder with the keyboard on a step's grip.
+  await dialog.getByRole('button', { name: 'Move Levels (arrow keys)' }).focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(steps).toHaveText(['Levels', 'Black & white', 'Contrast'].map((t) => new RegExp(t)));
+
+  // Before/after and zoom.
+  await dialog.getByRole('button', { name: 'Compare before and after' }).click();
+  const divider = dialog.getByRole('slider', { name: 'Before and after divider' });
+  await divider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(divider).toHaveAttribute('aria-valuenow', '48');
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(dialog.getByRole('button', { name: /^\d+%$/ })).toBeVisible();
+
+  // Save the stack as my own preset, then remove it again.
+  await dialog.getByRole('tab', { name: 'Presets' }).click();
+  await dialog.getByLabel('Preset name').fill('Test look');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('list', { name: 'My presets' })).toContainText('Test look');
+  await dialog.getByRole('button', { name: 'Delete preset Test look' }).click();
+  await expect(dialog.getByRole('list', { name: 'My presets' })).toBeHidden();
+
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => isGray(top), { timeout: 15000 }).toBe(true);
+  expect(await isGray(bottom)).toBe(false);
+
+  // Copy from the canvas menu, then paste onto both panels as one undo step.
+  await page.mouse.click(topAt.x, topAt.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Copy adjustments' }).click();
+  await page.evaluate(() => {
+    const w = window as unknown as ImagingWin & {
+      cbpmEditor: { selectLayout: (s: { panels: string[]; edges: string[] }) => void };
+    };
+    const panels = w.cbpmStore.project.pages[w.cbpmEditor.currentPageId]!.layout.panels;
+    w.cbpmEditor.selectLayout({ panels: panels.map((p) => p.id), edges: [] });
+  });
+  await page.mouse.click(bottomAt.x, bottomAt.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Paste adjustments to 2 images' }).click();
+  await expect.poll(() => isGray(bottom), { timeout: 15000 }).toBe(true);
+  const result = await page.evaluate(() => {
+    const w = window as unknown as ImagingWin;
+    const st = w.cbpmStore as unknown as { history: { entries: { label: string }[]; index: number } };
+    const panels = w.cbpmStore.project.pages[w.cbpmEditor.currentPageId]!.layout.panels as unknown as {
+      fill: { image: { adjustments: { id: string; type: string }[] } };
+    }[];
+    return {
+      label: st.history.entries[st.history.index - 1]!.label,
+      types: panels.map((p) => p.fill.image.adjustments.map((a) => a.type)),
+      ids: new Set(panels.flatMap((p) => p.fill.image.adjustments.map((a) => a.id))).size,
+    };
+  });
+  expect(result.label).toBe('Paste adjustments to 2 images');
+  expect(result.types).toEqual([
+    ['levels', 'grayscale', 'contrast'],
+    ['levels', 'grayscale', 'contrast'],
+  ]);
+  expect(result.ids).toBe(6);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => isGray(bottom), { timeout: 15000 }).toBe(false);
 });

@@ -62,6 +62,11 @@
   --color-checker-a: #3a3846;
   --color-checker-b: #2a2934;
   --color-mask-seed: #19d3ff;
+  /* Image editor histogram channels. */
+  --color-hist-red: rgb(255 92 108 / 0.55);
+  --color-hist-green: rgb(95 211 154 / 0.55);
+  --color-hist-blue: rgb(122 184 255 / 0.55);
+  --color-hist-luma: rgb(238 232 222 / 0.85);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 4px 14px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
@@ -118,6 +123,10 @@
   --color-checker-a: #ffffff;
   --color-checker-b: #dcd6cc;
   --color-mask-seed: #0095c8;
+  --color-hist-red: rgb(212 42 60 / 0.45);
+  --color-hist-green: rgb(31 154 94 / 0.45);
+  --color-hist-blue: rgb(42 111 212 / 0.45);
+  --color-hist-luma: rgb(29 27 34 / 0.75);
   --color-selection: var(--color-accent);
   --color-smart-guide: #d6246e;
 

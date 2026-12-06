@@ -1,31 +1,43 @@
 <script lang="ts">
+  import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
+  import Columns2 from '@lucide/svelte/icons/columns-2';
+  import Copy from '@lucide/svelte/icons/copy';
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import PackagePlus from '@lucide/svelte/icons/package-plus';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import ZoomIn from '@lucide/svelte/icons/zoom-in';
+  import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import { untrack } from 'svelte';
   import { imageTargetFill } from '@core/assets';
   import { setImageAdjustments } from '@core/commands';
   import {
-    ADJUSTMENT_DEFS,
     adjustmentsKey,
+    cloneAdjustments,
     colorKeys,
     createAdjustment,
+    histogram,
     MAX_KEYS,
     rgbToHex,
+    type Histogram as HistogramData,
     type ParamValue,
   } from '@core/imaging';
   import type { Adjustment, AdjustmentId, AdjustmentType } from '@core/model';
   import { getImagingPipeline } from '@services/imaging';
-  import { Button, IconButton, Modal, Select, Toggle } from '../components';
+  import { Button, IconButton, Modal, Tabs, toasts } from '../components';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
-  import AdjustmentControls from './AdjustmentControls.svelte';
+  import AdjustmentStack from './AdjustmentStack.svelte';
+  import Histogram from './Histogram.svelte';
+  import PresetGrid from './PresetGrid.svelte';
   import type { Picking } from './picking';
 
-  /** Largest preview, in image pixels. */
-  const PREVIEW_MAX = { width: 960, height: 680 };
+  /** Long side of the copy the eyedropper reads, and of the histogram sample. */
+  const PICK_MAX = 1200;
+  const HIST_MAX = 256;
+  /** Most pixels a preview render may have. */
+  const RENDER_MAX_PIXELS = 6_000_000;
+  const ZOOMS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -40,32 +52,73 @@
   let open = $state(true);
   const initial: Adjustment[] = structuredClone(start?.adjustments ?? []);
   let draft = $state.raw<Adjustment[]>(initial);
-  let expanded = $state<AdjustmentId | null>(initial[0]?.id ?? null);
+  let expanded = $state<AdjustmentId[]>(initial[0] ? [initial[0].id] : []);
   let picking = $state.raw<Picking | null>(null);
+  let tab = $state<'stack' | 'presets'>('stack');
   let maskView = $state(false);
+  let compare = $state(false);
+  let split = $state(50);
   let busy = $state(false);
+  let hist = $state.raw<HistogramData | null>(null);
 
   let source = $state.raw<ImageBitmap | null>(null);
   let original: ImageData | null = null;
-  let size = $state({ width: 1, height: 1 });
   let canvas: HTMLCanvasElement | undefined = $state();
+  let before: HTMLCanvasElement | undefined = $state();
+  let frame: HTMLDivElement | undefined = $state();
 
   const changed = $derived(adjustmentsKey(draft) !== adjustmentsKey(start?.adjustments ?? []));
   const hasTransparency = $derived(draft.some((a) => a.enabled && a.type === 'colorToTransparent'));
 
-  // Decode the full image once, plus its preview-size pixels for the eyedropper.
+  // Zoom: 'fit' follows the stage size; a number is screen px per image px.
+  let stageW = $state(0);
+  let stageH = $state(0);
+  let zoom = $state<'fit' | number>('fit');
+  const img = $derived(source ? { width: source.width, height: source.height } : { width: 1, height: 1 });
+  /** The stage's padding on both sides, plus room for scrollbars. */
+  const STAGE_INSET = 72;
+  const fitScale = $derived(
+    Math.max(0.01, Math.min((stageW - STAGE_INSET) / img.width, (stageH - STAGE_INSET) / img.height) || 1),
+  );
+  const scale = $derived(zoom === 'fit' ? fitScale : zoom);
+  const display = $derived({ width: img.width * scale, height: img.height * scale });
+  const renderSize = $derived.by(() => {
+    const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
+    let k = Math.min(1, scale * dpr || 1);
+    const pixels = img.width * img.height * k * k;
+    if (pixels > RENDER_MAX_PIXELS) k *= Math.sqrt(RENDER_MAX_PIXELS / pixels);
+    return {
+      width: Math.max(1, Math.round(img.width * k)),
+      height: Math.max(1, Math.round(img.height * k)),
+    };
+  });
+
+  function zoomTo(next: number) {
+    zoom = Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0]!, next));
+  }
+  function zoomStep(dir: 1 | -1) {
+    const s = scale;
+    const target = dir > 0 ? ZOOMS.find((z) => z > s * 1.01) : ZOOMS.findLast((z) => z < s / 1.01);
+    zoomTo(target ?? s);
+  }
+  function onwheel(e: WheelEvent) {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    zoomTo(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+  }
+
+  // Decode the full image once, plus a smaller copy for the eyedropper.
   $effect(() => {
     if (!asset) return;
     let cancelled = false;
     void manager.decode(asset.hash).then((bitmap) => {
       if (!bitmap || cancelled) return bitmap?.close();
-      const k = Math.min(1, PREVIEW_MAX.width / bitmap.width, PREVIEW_MAX.height / bitmap.height);
+      const k = Math.min(1, PICK_MAX / Math.max(bitmap.width, bitmap.height));
       const width = Math.max(1, Math.round(bitmap.width * k));
       const height = Math.max(1, Math.round(bitmap.height * k));
       const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(bitmap, 0, 0, width, height);
       original = ctx.getImageData(0, 0, width, height);
-      size = { width, height };
       source = bitmap;
     });
     return () => {
@@ -74,12 +127,24 @@
     };
   });
 
-  // Re-render the preview when the stack changes; only the newest request waits.
+  // The "before" side of the comparison.
+  $effect(() => {
+    const { width, height } = renderSize;
+    if (!before || !source) return;
+    before.width = width;
+    before.height = height;
+    const ctx = before.getContext('2d')!;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(source, 0, 0, width, height);
+  });
+
+  // Re-render the preview when anything it shows changes; only the newest request waits.
   let rendering = false;
   let queued = false;
   $effect(() => {
     void draft;
     void maskView;
+    void renderSize;
     if (source && canvas) untrack(schedule);
   });
 
@@ -98,7 +163,7 @@
 
   async function paint() {
     if (!source || !canvas || !asset) return;
-    const { width, height } = size;
+    const { width, height } = renderSize;
     let bitmap: ImageBitmap;
     try {
       bitmap = await pipeline.renderUncached({
@@ -113,6 +178,7 @@
       return;
     }
     if (!canvas) return;
+    hist = sampleHistogram(bitmap);
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d')!;
@@ -120,45 +186,55 @@
     ctx.drawImage(bitmap, 0, 0, width, height);
     if (bitmap !== source) bitmap.close();
     if (maskView) {
-      const img = ctx.getImageData(0, 0, width, height);
-      const d = img.data;
+      const px = ctx.getImageData(0, 0, width, height);
+      const d = px.data;
       for (let i = 0; i < d.length; i += 4) {
         d[i] = d[i + 1] = d[i + 2] = d[i + 3]!;
         d[i + 3] = 255;
       }
-      ctx.putImageData(img, 0, 0);
+      ctx.putImageData(px, 0, 0);
     }
   }
 
-  // Stack editing
-  function replace(id: AdjustmentId, fn: (a: Adjustment) => Adjustment) {
-    draft = draft.map((a) => (a.id === id ? fn(a) : a));
+  function sampleHistogram(bitmap: ImageBitmap): HistogramData {
+    const k = Math.min(1, HIST_MAX / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * k));
+    const h = Math.max(1, Math.round(bitmap.height * k));
+    const ctx = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    return histogram({ width: w, height: h, data: ctx.getImageData(0, 0, w, h).data });
   }
+
+  // Stack editing
   function setParams(id: AdjustmentId, params: Record<string, ParamValue>) {
-    replace(id, (a) => ({ ...a, params: { ...a.params, ...params } }));
+    draft = draft.map((a) => (a.id === id ? { ...a, params: { ...a.params, ...params } } : a));
   }
   function add(type: AdjustmentType) {
     const adj = createAdjustment(type);
     draft = [...draft, adj];
-    expanded = adj.id;
+    expanded = [...expanded, adj.id];
+    tab = 'stack';
     if (type === 'colorToTransparent') picking = { adjustmentId: adj.id, action: 'add' };
     else if (type === 'selectiveColor') picking = { adjustmentId: adj.id, action: 'param', key: 'color' };
   }
-  function remove(id: AdjustmentId) {
-    draft = draft.filter((a) => a.id !== id);
-    if (picking?.adjustmentId === id) picking = null;
+  function replaceStack(list: Adjustment[]) {
+    draft = list;
+    expanded = list.slice(0, 1).map((a) => a.id);
+    picking = null;
   }
-
-  const addOptions = [
-    { value: '', label: 'Add adjustment…' },
-    ...Object.values(ADJUSTMENT_DEFS).map((d) => ({ value: d!.type, label: d!.label })),
-  ];
+  function copyStack() {
+    editor.adjustmentClipboard = $state.snapshot(draft) as Adjustment[];
+    toasts.show(`Copied ${draft.length} ${draft.length === 1 ? 'adjustment' : 'adjustments'}`);
+  }
+  function pasteStack() {
+    if (editor.adjustmentClipboard) replaceStack(cloneAdjustments(editor.adjustmentClipboard));
+  }
 
   // Eyedropper
   const seeds = $derived.by(() => {
     const out: { x: number; y: number; color: string }[] = [];
     for (const a of draft) {
-      if (a.type !== 'colorToTransparent' || a.id !== expanded) continue;
+      if (a.type !== 'colorToTransparent' || !expanded.includes(a.id)) continue;
       for (const k of colorKeys(a)) {
         if (k.mode !== 'contiguous') continue;
         for (let i = 0; i + 1 < k.seeds.length; i += 2) {
@@ -170,8 +246,8 @@
   });
 
   function pick(e: MouseEvent) {
-    if (!picking || !original || !canvas) return;
-    const r = canvas.getBoundingClientRect();
+    if (!picking || !original || !frame) return;
+    const r = frame.getBoundingClientRect();
     const nx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const ny = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
     const x = Math.min(original.width - 1, Math.floor(nx * original.width));
@@ -206,6 +282,43 @@
     setParams(adj.id, { keys: keys as unknown as ParamValue });
   }
 
+  // Before / after divider
+  function dragSplit(e: PointerEvent) {
+    if (!frame) return;
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const r = frame!.getBoundingClientRect();
+      split = Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100));
+    };
+    move(e);
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+  function splitKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 10 : 2;
+    if (e.key === 'ArrowLeft') split = Math.max(0, split - step);
+    else if (e.key === 'ArrowRight') split = Math.min(100, split + step);
+    else return;
+    e.preventDefault();
+  }
+
+  // Escape cancels picking before it closes the dialog.
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && picking) {
+      e.preventDefault();
+      e.stopPropagation();
+      picking = null;
+    }
+  }
+
   // Closing
   function close() {
     open = false;
@@ -235,10 +348,18 @@
   }
 </script>
 
-<Modal bind:open title={asset ? `Edit image · ${asset.name}` : 'Edit image'} width="1180px" onclose={close}>
-  <div class="editor">
+<Modal bind:open title={asset ? `Edit image · ${asset.name}` : 'Edit image'} width="1240px" onclose={close}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="editor" onkeydowncapture={onkeydown}>
     <div class="stage">
       <div class="toolbar">
+        <IconButton
+          icon={Columns2}
+          size="sm"
+          label="Compare before and after"
+          active={compare}
+          onclick={() => (compare = !compare)}
+        />
         <IconButton
           icon={maskView ? EyeOff : Eye}
           size="sm"
@@ -248,82 +369,128 @@
         />
         <span class="hint" role="status">
           {#if picking?.action === 'seed'}
-            Click the areas to clear. Press the button again when done.
+            Click the areas to clear. Press Esc or the button again when done.
           {:else if picking}
-            Click the image to pick a color.
+            Click the image to pick a color (Esc cancels).
           {:else if maskView}
             Mask view: white is kept, black is transparent.
           {:else}
-            {size.width} × {size.height} px preview
+            {img.width} × {img.height} px
           {/if}
         </span>
+        <span class="spacer"></span>
+        <IconButton icon={ZoomOut} size="sm" label="Zoom out" onclick={() => zoomStep(-1)} />
+        <button
+          type="button"
+          class="zoom"
+          title={zoom === 'fit' ? 'Show actual pixels' : 'Fit to the window'}
+          onclick={() => (zoom = zoom === 'fit' ? 1 : 'fit')}
+        >
+          {zoom === 'fit' ? 'Fit' : `${Math.round(scale * 100)}%`}
+        </button>
+        <IconButton icon={ZoomIn} size="sm" label="Zoom in" onclick={() => zoomStep(1)} />
       </div>
-      <div class="preview" class:picking={!!picking}>
+      <div
+        class="preview"
+        class:picking={!!picking}
+        bind:clientWidth={stageW}
+        bind:clientHeight={stageH}
+        {onwheel}
+      >
         {#if !source}<p class="loading">Loading image…</p>{/if}
-        <div class="frame" class:checker={!maskView} style:aspect-ratio={`${size.width} / ${size.height}`}>
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="frame"
+          class:checker={!maskView}
+          bind:this={frame}
+          style:width={`${display.width}px`}
+          style:height={`${display.height}px`}
+          onclick={pick}
+        >
+          {#if compare}<canvas class="before" bind:this={before} aria-label="Original image"></canvas>{/if}
           <canvas
+            class="after"
             bind:this={canvas}
             aria-label="Image preview"
-            onclick={pick}
-            onkeydown={(e) => e.key === 'Escape' && picking && (e.stopPropagation(), (picking = null))}
+            style:clip-path={compare ? `inset(0 0 0 ${split}%)` : 'none'}
           ></canvas>
           {#each seeds as s, i (i)}
             <span class="seed" style:left={`${s.x * 100}%`} style:top={`${s.y * 100}%`} style:--seed={s.color}
             ></span>
           {/each}
+          {#if compare}
+            <span class="badge left">Before</span>
+            <span class="badge right">After</span>
+            <div
+              class="divider"
+              style:left={`${split}%`}
+              role="slider"
+              tabindex="0"
+              aria-label="Before and after divider"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(split)}
+              onpointerdown={dragSplit}
+              onclick={(e) => e.stopPropagation()}
+              onkeydown={splitKey}
+            >
+              <span class="knob"></span>
+            </div>
+          {/if}
         </div>
       </div>
     </div>
 
     <aside class="side">
-      {#key draft.length}
-        <Select
-          label="Add adjustment"
-          hideLabel
-          value=""
-          options={addOptions}
-          onchange={(type) => type && add(type as AdjustmentType)}
+      <Histogram data={hist} />
+      <div class="side-head">
+        <Tabs
+          tabs={[
+            { id: 'stack', label: 'Adjustments' },
+            { id: 'presets', label: 'Presets' },
+          ]}
+          bind:value={tab}
+          label="Image editor sections"
         />
-      {/key}
-      <ol class="stack" aria-label="Adjustments">
-        {#each draft as adj (adj.id)}
-          {@const def = ADJUSTMENT_DEFS[adj.type]}
-          <li class="step" class:off={!adj.enabled}>
-            <div class="step-head">
-              <button
-                type="button"
-                class="title"
-                aria-expanded={expanded === adj.id}
-                onclick={() => (expanded = expanded === adj.id ? null : adj.id)}
-              >
-                {def?.label ?? adj.type}
-              </button>
-              <Toggle
-                label={`${def?.label ?? adj.type} on`}
-                hideLabel
-                checked={adj.enabled}
-                onchange={(enabled) => replace(adj.id, (a) => ({ ...a, enabled }))}
-              />
-              <IconButton
-                icon={Trash2}
-                size="sm"
-                label={`Remove ${def?.label ?? adj.type}`}
-                onclick={() => remove(adj.id)}
-              />
-            </div>
-            {#if expanded === adj.id}
-              <AdjustmentControls
-                adjustment={adj}
-                {picking}
-                onchange={(params) => setParams(adj.id, params)}
-                onpick={(p) => (picking = p)}
-              />
-            {/if}
-          </li>
-        {:else}
-          <li class="empty">No adjustments yet. Add one above; the original image is never changed.</li>
-        {/each}
-      </ol>
+        <span class="spacer"></span>
+        <IconButton
+          icon={Copy}
+          size="sm"
+          label="Copy adjustments"
+          disabled={!draft.length}
+          onclick={copyStack}
+        />
+        <IconButton
+          icon={ClipboardPaste}
+          size="sm"
+          label="Paste adjustments"
+          disabled={!editor.adjustmentClipboard}
+          onclick={pasteStack}
+        />
+      </div>
+      <div class="side-body">
+        {#if tab === 'stack'}
+          <AdjustmentStack
+            adjustments={draft}
+            {picking}
+            {expanded}
+            onchange={(list) => (draft = list)}
+            onadd={add}
+            onpick={(p) => (picking = p)}
+            onexpand={(ids) => (expanded = ids)}
+          />
+        {:else if asset}
+          <PresetGrid
+            {source}
+            hash={asset.hash}
+            adjustments={draft}
+            onapply={(list) => {
+              replaceStack(list);
+              tab = 'stack';
+            }}
+          />
+        {/if}
+      </div>
     </aside>
   </div>
 
@@ -348,44 +515,65 @@
 <style>
   .editor {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 340px;
     gap: var(--space-6);
-    height: min(720px, calc(100vh - 220px));
+    height: min(760px, calc(100vh - 220px));
   }
   .stage {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
     min-height: 0;
+    min-width: 0;
   }
-  .toolbar {
+  .toolbar,
+  .side-head {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
   .hint {
+    margin-left: var(--space-2);
     font-size: var(--text-sm);
     color: var(--color-text-muted);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .zoom {
+    min-width: 52px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
   }
   .preview {
     position: relative;
     flex: 1;
     min-height: 0;
-    display: grid;
-    place-items: center;
-    padding: var(--space-4);
+    display: flex;
+    padding: var(--space-8);
     border-radius: var(--radius-lg);
     background: var(--color-backdrop);
-    overflow: hidden;
+    overflow: auto;
   }
   .loading {
     position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
     color: var(--color-text-muted);
   }
   .frame {
     position: relative;
-    max-width: 100%;
-    max-height: 100%;
+    flex: none;
+    margin: auto;
     background: var(--color-ink);
   }
   .frame.checker {
@@ -393,11 +581,13 @@
       16px 16px;
   }
   canvas {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
   }
-  .picking canvas {
+  .picking .frame {
     cursor: crosshair;
   }
   .seed {
@@ -411,54 +601,65 @@
     box-shadow: var(--shadow-sm);
     pointer-events: none;
   }
+  .badge {
+    position: absolute;
+    top: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-overlay);
+    color: var(--color-paper);
+    font-size: var(--text-xs);
+    pointer-events: none;
+  }
+  .badge.left {
+    left: var(--space-3);
+  }
+  .badge.right {
+    right: var(--space-3);
+  }
+  .divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    margin-left: -8px;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  .divider::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 7px;
+    width: 2px;
+    background: var(--color-paper);
+    box-shadow: var(--shadow-sm);
+  }
+  .knob {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 16px;
+    height: 28px;
+    margin-top: -14px;
+    border-radius: var(--radius-full);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-md);
+  }
+  .divider:focus-visible .knob {
+    outline: 2px solid var(--color-focus);
+  }
   .side {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
     min-height: 0;
   }
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
+  .side-body {
+    flex: 1;
+    min-height: 0;
     overflow: auto;
-    list-style: none;
-  }
-  .step {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-  }
-  .step.off .title {
-    color: var(--color-text-subtle);
-  }
-  .step-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-  .title {
-    flex: 1;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-text);
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-  }
-  .empty {
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-  .spacer {
-    flex: 1;
+    padding-right: var(--space-2);
   }
 </style>
