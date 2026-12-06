@@ -260,3 +260,43 @@ void main() {
   }
   outColor = uP0.y > 0.5 ? vec4(own.rgb, a) : best;
 }`;
+
+/**
+ * Selective color (mirrors `selectiveColor` in @core/imaging/cpu).
+ * uP0 = (target rgb, mode), uP1 = (amount, contrast, transparent, -),
+ * uSelT = (hue, sat, light, -), uSelR = (hueRange, hueSoft, satTol, lightTol),
+ * uSelF = (fill rgb, soft).
+ */
+export const SELECTIVE = `${HEADER}
+uniform vec4 uSelT;
+uniform vec4 uSelR;
+uniform vec4 uSelF;
+float band(float d, float tol, float soft) {
+  return soft > 0.0 ? 1.0 - smoothstep(tol, tol + soft, d) : (d <= tol ? 1.0 : 0.0);
+}
+void main() {
+  vec4 src = texelFetch(uTex, ivec2(gl_FragCoord.xy), 0);
+  vec3 c = src.rgb;
+  float a = src.a;
+  vec3 hsv = rgb2hsv(c);
+  float dh = abs(hsv.x - uSelT.x);
+  dh = min(dh, 1.0 - dh);
+  float light = (max(c.r, max(c.g, c.b)) + min(c.r, min(c.g, c.b))) * 0.5;
+  float w = band(dh, uSelR.x, uSelR.y) * band(abs(hsv.y - uSelT.y), uSelR.z, uSelF.w) *
+    band(abs(light - uSelT.z), uSelR.w, uSelF.w);
+  float e = uP1.x * (1.0 - w);
+  if (e > 0.0) {
+    vec3 m;
+    if (uP0.w < 0.5) {
+      m = vec3(clamp((luma(c) - 0.5) * uP1.y + 0.5, 0.0, 1.0));
+    } else if (uP0.w < 1.5) {
+      float l = luma(c);
+      m = l < 0.5 ? uP0.rgb * l * 2.0 : uP0.rgb + (1.0 - uP0.rgb) * (l - 0.5) * 2.0;
+    } else {
+      m = uSelF.rgb;
+    }
+    if (uP0.w > 1.5 && uP1.z > 0.5) a = a * (1.0 - e);
+    else c = c + (m - c) * e;
+  }
+  outColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}`;

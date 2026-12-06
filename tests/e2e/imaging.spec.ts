@@ -67,6 +67,13 @@ test('WebGL adjustments match the CPU reference', async ({ page }) => {
       ],
       ['colorToTransparent', { keys: [{ color: '#25b5d8', tolerance: 50, softness: 10 }], choke: 2 }],
       ['colorToTransparent', { keys: [{ color: '#25b5d8', tolerance: 50, softness: 10 }], choke: -1.5 }],
+      ['selectiveColor', { color: '#c81e1e', mode: 'splash', contrast: 40, falloff: 60 }],
+      ['selectiveColor', { color: '#2f5fb8', mode: 'mono', amount: 80, hueRange: 60 }],
+      ['selectiveColor', { color: '#40c040', mode: 'isolate', isolate: 'black', falloff: 0 }],
+      [
+        'selectiveColor',
+        { color: '#000000', mode: 'isolate', isolate: 'transparent', hueRange: 180, lightness: 40 },
+      ],
     ];
     const diffs: Record<string, number> = {};
     for (const [type, params] of cases) {
@@ -99,6 +106,34 @@ async function canvasColor(page: Page, x: number, y: number) {
     const d = canvas.getContext('2d')!.getImageData((p.x - r.left) * k, (p.y - r.top) * k, 1, 1).data;
     return [d[0]!, d[1]!, d[2]!] as [number, number, number];
   }, p);
+}
+
+/** Drops a 600 × 900 image (a background color, optionally a disc in the middle) at screen point p. */
+async function dropTestImage(page: Page, p: { x: number; y: number }, background: string, disc?: string) {
+  await page.evaluate(
+    async ({ p, background, disc }) => {
+      const canvas = new OffscreenCanvas(600, 900);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, 600, 900);
+      if (disc) {
+        ctx.fillStyle = disc;
+        ctx.beginPath();
+        ctx.arc(300, 450, 60, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const file = new File([await canvas.convertToBlob({ type: 'image/png' })], 'Screen.png', {
+        type: 'image/png',
+      });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      const el = document.querySelector('[aria-label="Page canvas"]')!;
+      const init = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: p.x, clientY: p.y };
+      el.dispatchEvent(new DragEvent('dragover', init));
+      el.dispatchEvent(new DragEvent('drop', init));
+    },
+    { p, background, disc },
+  );
 }
 
 test('adjustments show on the canvas and undo in one step', async ({ page }) => {
@@ -175,25 +210,7 @@ test('image editor keys out a picked color, applies in one step and bakes a new 
   const p = await toScreen(page, center.x, center.y);
 
   // A green screen with a red disc in the middle.
-  await page.evaluate(async (p) => {
-    const canvas = new OffscreenCanvas(600, 900);
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#20c040';
-    ctx.fillRect(0, 0, 600, 900);
-    ctx.fillStyle = '#d02020';
-    ctx.beginPath();
-    ctx.arc(300, 450, 60, 0, Math.PI * 2);
-    ctx.fill();
-    const file = new File([await canvas.convertToBlob({ type: 'image/png' })], 'Screen.png', {
-      type: 'image/png',
-    });
-    const dt = new DataTransfer();
-    dt.items.add(file);
-    const el = document.querySelector('[aria-label="Page canvas"]')!;
-    const init = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: p.x, clientY: p.y };
-    el.dispatchEvent(new DragEvent('dragover', init));
-    el.dispatchEvent(new DragEvent('drop', init));
-  }, p);
+  await dropTestImage(page, p, '#20c040', '#d02020');
   await expect.poll(async () => (await canvasColor(page, side.x, side.y))[1]).toBeGreaterThan(150);
 
   await page.mouse.click(p.x, p.y);
@@ -259,4 +276,40 @@ test('image editor keys out a picked color, applies in one step and bakes a new 
       return r > 200 && g > 200 && b > 200;
     })
     .toBe(true);
+});
+
+test('selective color presets apply from the image editor', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  const s = await page.evaluate(() => (window as unknown as ImagingWin).cbpmStore.project.settings);
+  const center = { x: s.width / 2, y: s.height / 2 };
+  const side = { x: s.width / 2 + 30, y: s.height / 2 };
+  const p = await toScreen(page, center.x, center.y);
+  await dropTestImage(page, p, '#30a040', '#c81e1e');
+  await expect.poll(async () => (await canvasColor(page, side.x, side.y))[1]).toBeGreaterThan(130);
+
+  await page.mouse.click(p.x, p.y);
+  await page.getByRole('button', { name: 'Edit image…' }).click();
+  const dialog = page.getByRole('dialog', { name: /Edit image/ });
+  await dialog.getByLabel('Add adjustment').selectOption('selectiveColor');
+  await dialog.getByLabel('Preset').selectOption({ label: 'Noir red' });
+  await expect(dialog.getByRole('slider', { name: 'Contrast boost' })).toHaveValue('35');
+  await dialog.getByLabel('Mode').selectOption('isolate');
+  // Mode-specific settings follow the mode.
+  await expect(dialog.getByRole('slider', { name: 'Contrast boost' })).toHaveCount(0);
+  await expect(dialog.getByLabel('Other pixels become')).toBeVisible();
+  await dialog.getByLabel('Mode').selectOption('splash');
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The green turns gray; the red disc keeps its color.
+  await expect
+    .poll(async () => {
+      const [r, g, b] = await canvasColor(page, side.x, side.y);
+      return Math.abs(r - g) <= 3 && Math.abs(g - b) <= 3;
+    })
+    .toBe(true);
+  const [r, g] = await canvasColor(page, center.x, center.y);
+  expect(r).toBeGreaterThan(150);
+  expect(g).toBeLessThan(80);
 });

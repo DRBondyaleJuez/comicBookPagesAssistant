@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { adjustmentDef, numParam, type ParamValue } from '@core/imaging';
+  import {
+    adjustmentDef,
+    createAdjustment,
+    numParam,
+    paramVisible,
+    SELECTIVE_COLOR_PRESETS,
+    strParam,
+    type ParamValue,
+  } from '@core/imaging';
   import type { Adjustment } from '@core/model';
   import { ColorPicker, Select, Slider, Toggle } from '../components';
   import ColorKeysEditor from './ColorKeysEditor.svelte';
@@ -15,10 +23,27 @@
   let { adjustment, picking, onchange, onpick }: Props = $props();
 
   const def = $derived(adjustmentDef(adjustment.type));
+  const specs = $derived((def?.params ?? []).filter((spec) => paramVisible(adjustment, spec)));
+  const presets = $derived(SELECTIVE_COLOR_PRESETS.filter((p) => p.type === adjustment.type));
+  const presetOptions = $derived([
+    { value: '', label: 'Choose a preset…' },
+    ...presets.map((p) => ({ value: p.id, label: p.label })),
+  ]);
+
+  function applyPreset(id: string) {
+    const preset = presets.find((p) => p.id === id);
+    // Start from the defaults so nothing from earlier settings lingers.
+    if (preset) onchange(createAdjustment(preset.type, preset.params).params);
+  }
 </script>
 
 <div class="controls">
-  {#each def?.params ?? [] as spec (spec.key)}
+  {#if presets.length}
+    {#key adjustment.params}
+      <Select label="Preset" value="" options={presetOptions} onchange={applyPreset} />
+    {/key}
+  {/if}
+  {#each specs as spec (spec.key)}
     {#if spec.kind === 'number'}
       <Slider
         label={spec.label}
@@ -35,15 +60,20 @@
     {:else if spec.kind === 'choice'}
       <Select
         label={spec.label}
-        value={String(adjustment.params[spec.key] ?? spec.default)}
+        value={strParam(adjustment, spec.key)}
         options={spec.options}
         onchange={(v) => onchange({ [spec.key]: v })}
       />
     {:else if spec.kind === 'color'}
+      {@const armed =
+        picking?.adjustmentId === adjustment.id && picking.action === 'param' && picking.key === spec.key}
       <ColorPicker
         label={spec.label}
-        value={String(adjustment.params[spec.key] ?? spec.default)}
+        value={strParam(adjustment, spec.key)}
         onchange={(v) => onchange({ [spec.key]: v })}
+        picking={armed}
+        pickLabel={`Pick the ${spec.label.toLowerCase()} from the image`}
+        onpick={() => onpick(armed ? null : { adjustmentId: adjustment.id, action: 'param', key: spec.key })}
       />
     {:else if spec.kind === 'boolean'}
       <Toggle

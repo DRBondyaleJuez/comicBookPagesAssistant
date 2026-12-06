@@ -5,6 +5,7 @@ import {
   activeAdjustments,
   colorKeys,
   numParam,
+  strParam,
   type ColorKey,
 } from './adjustments';
 import {
@@ -401,6 +402,101 @@ export function colorToTransparent(
   return morphAlpha(keyed, Math.round(Math.abs(choke) * scale), choke > 0);
 }
 
+/** Selective color settings, ready for the per-pixel math (shared with the GPU pass). */
+export interface PreparedSelective {
+  /** Target color (sRGB 0..1) and its hue (0..1), HSV saturation and HSL lightness. */
+  target: RGB;
+  hue: number;
+  sat: number;
+  light: number;
+  /** Half-widths and soft edges, in hue turns and 0..1 units. */
+  hueRange: number;
+  hueSoft: number;
+  satTol: number;
+  lightTol: number;
+  soft: number;
+  /** 0 = color splash, 1 = mono tint, 2 = isolate. */
+  mode: number;
+  amount: number;
+  /** Contrast gain for the desaturated part (color splash). */
+  contrast: number;
+  /** Isolate: the color the rest becomes, or transparent. */
+  fill: RGB;
+  transparent: boolean;
+}
+
+const SELECTIVE_MODES = ['splash', 'mono', 'isolate'];
+
+export function prepareSelective(adj: Adjustment): PreparedSelective {
+  const p = (k: string) => numParam(adj, k);
+  const target = hexToRgb(strParam(adj, 'color'));
+  const [hue, sat] = rgb2hsv(target);
+  const falloff = p('falloff') / 100;
+  const isolate = strParam(adj, 'isolate');
+  return {
+    target,
+    hue,
+    sat,
+    light: (Math.max(...target) + Math.min(...target)) / 2,
+    hueRange: p('hueRange') / 360,
+    hueSoft: (falloff * 60) / 360,
+    satTol: p('saturation') / 100,
+    lightTol: p('lightness') / 100,
+    soft: falloff * 0.5,
+    mode: SELECTIVE_MODES.indexOf(strParam(adj, 'mode')),
+    amount: p('amount') / 100,
+    contrast: 1 + (p('contrast') / 100) * 2,
+    fill: isolate === 'black' ? [0, 0, 0] : [1, 1, 1],
+    transparent: isolate === 'transparent',
+  };
+}
+
+/** 1 inside the tolerance, fading to 0 over the soft edge. */
+const band = (d: number, tol: number, soft: number) =>
+  soft > 0 ? 1 - smoothstep(tol, tol + soft, d) : d <= tol ? 1 : 0;
+
+/** How much a color belongs to the selection, 0..1. */
+export function selectiveWeight(c: RGB, s: PreparedSelective): number {
+  const [h, sat] = rgb2hsv(c);
+  const dh0 = Math.abs(h - s.hue);
+  const dh = Math.min(dh0, 1 - dh0);
+  const light = (Math.max(...c) + Math.min(...c)) / 2;
+  return (
+    band(dh, s.hueRange, s.hueSoft) *
+    band(Math.abs(sat - s.sat), s.satTol, s.soft) *
+    band(Math.abs(light - s.light), s.lightTol, s.soft)
+  );
+}
+
+/** "Selective color": keeps the target color and changes everything else. */
+export function selectiveColor(img: PixelImage, adj: Adjustment): PixelImage {
+  const s = prepareSelective(adj);
+  const out = new Uint8ClampedArray(img.data);
+  for (let i = 0; i < out.length; i += 4) {
+    const c: RGB = [out[i]! / 255, out[i + 1]! / 255, out[i + 2]! / 255];
+    const e = s.amount * (1 - selectiveWeight(c, s));
+    if (e <= 0) continue;
+    let m: RGB;
+    if (s.mode === 0) {
+      const g = clamp01((luma(c) - 0.5) * s.contrast + 0.5);
+      m = [g, g, g];
+    } else if (s.mode === 1) {
+      const l = luma(c);
+      m =
+        l < 0.5
+          ? (s.target.map((t) => t * l * 2) as RGB)
+          : (s.target.map((t) => t + (1 - t) * (l - 0.5) * 2) as RGB);
+    } else if (s.transparent) {
+      out[i + 3] = q((out[i + 3]! / 255) * (1 - e));
+      continue;
+    } else {
+      m = s.fill;
+    }
+    for (let k = 0; k < 3; k++) out[i + k] = q(c[k]! + (m[k]! - c[k]!) * e);
+  }
+  return { width: img.width, height: img.height, data: out };
+}
+
 /**
  * Applies an adjustment stack to pixels. `scale` is the image's size relative
  * to the original asset, so radii (given in asset pixels) look the same in a
@@ -411,6 +507,7 @@ export function applyAdjustments(img: PixelImage, adjustments: readonly Adjustme
   for (const adj of activeAdjustments(adjustments)) {
     if (adj.type === 'blur') out = gaussianBlur(out, numParam(adj, 'radius') * scale);
     else if (adj.type === 'colorToTransparent') out = colorToTransparent(out, adj, scale);
+    else if (adj.type === 'selectiveColor') out = selectiveColor(out, adj);
     else if (adj.type === 'sharpen') {
       out = unsharpMask(
         out,

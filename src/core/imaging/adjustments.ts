@@ -1,8 +1,14 @@
 import { newId } from '../model/ids';
 import type { Adjustment, AdjustmentType } from '../model';
 
+/** Shows a parameter only while another (choice) parameter has one of these values. */
+export interface ParamCondition {
+  key: string;
+  values: string[];
+}
+
 /** One editable parameter of an adjustment. */
-export type ParamSpec =
+export type ParamSpec = (
   | {
       kind: 'number';
       key: string;
@@ -23,7 +29,8 @@ export type ParamSpec =
   | { kind: 'color'; key: string; label: string; default: string }
   | { kind: 'boolean'; key: string; label: string; default: boolean }
   /** Up to `max` color keys (color to transparent). */
-  | { kind: 'keys'; key: string; label: string; max: number; default: [] };
+  | { kind: 'keys'; key: string; label: string; max: number; default: [] }
+) & { when?: ParamCondition };
 
 export type AdjustmentCategory = 'light' | 'color' | 'tone' | 'detail' | 'transparency';
 
@@ -123,7 +130,16 @@ const num = (
   def: number,
   step = 1,
   unit?: string,
-): ParamSpec => ({ kind: 'number', key, label, min, max, step, default: def, unit });
+  when?: ParamCondition,
+): ParamSpec => ({ kind: 'number', key, label, min, max, step, default: def, unit, when });
+
+/** Whether a parameter applies at the adjustment's current settings. */
+export function paramVisible(adj: Adjustment, spec: ParamSpec): boolean {
+  if (!spec.when) return true;
+  const other = ADJUSTMENT_DEFS[adj.type]?.params.find((p) => p.key === spec.when!.key);
+  const value = adj.params[spec.when.key] ?? (other && 'default' in other ? other.default : undefined);
+  return spec.when.values.includes(String(value));
+}
 
 /** The adjustments built by the pipeline in 5.1, in menu order. */
 export const ADJUSTMENT_DEFS: Partial<Record<AdjustmentType, AdjustmentDef>> = {
@@ -230,6 +246,43 @@ export const ADJUSTMENT_DEFS: Partial<Record<AdjustmentType, AdjustmentDef>> = {
       num('choke', 'Choke / expand', -10, 10, 0, 0.5, 'px'),
     ],
   },
+  selectiveColor: {
+    type: 'selectiveColor',
+    label: 'Selective color',
+    category: 'color',
+    params: [
+      { kind: 'color', key: 'color', label: 'Target color', default: '#c81e1e' },
+      {
+        kind: 'choice',
+        key: 'mode',
+        label: 'Mode',
+        default: 'splash',
+        options: [
+          { value: 'splash', label: 'Color splash' },
+          { value: 'mono', label: 'Mono tint' },
+          { value: 'isolate', label: 'Isolate' },
+        ],
+      },
+      num('amount', 'Strength', 0, 100, 100, 1, '%'),
+      num('contrast', 'Contrast boost', 0, 100, 0, 1, '%', { key: 'mode', values: ['splash'] }),
+      {
+        kind: 'choice',
+        key: 'isolate',
+        label: 'Other pixels become',
+        default: 'white',
+        options: [
+          { value: 'white', label: 'White' },
+          { value: 'black', label: 'Black' },
+          { value: 'transparent', label: 'Transparent' },
+        ],
+        when: { key: 'mode', values: ['isolate'] },
+      },
+      num('hueRange', 'Hue range', 0, 180, 25, 1, '°'),
+      num('saturation', 'Saturation tolerance', 0, 100, 60, 1, '%'),
+      num('lightness', 'Lightness tolerance', 0, 100, 70, 1, '%'),
+      num('falloff', 'Falloff', 0, 100, 30, 1, '%'),
+    ],
+  },
   sharpen: {
     type: 'sharpen',
     label: 'Unsharp mask',
@@ -291,6 +344,99 @@ export function adjustmentIssue(adj: Adjustment): string | null {
   return null;
 }
 
+/** A string parameter (choice or color), falling back to its default. */
+export function strParam(adj: Adjustment, key: string): string {
+  const spec = ADJUSTMENT_DEFS[adj.type]?.params.find((p) => p.key === key);
+  const v = adj.params[key];
+  if (spec?.kind === 'choice') return spec.options.some((o) => o.value === v) ? (v as string) : spec.default;
+  if (spec?.kind === 'color') return typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : spec.default;
+  return typeof v === 'string' ? v : '';
+}
+
+export interface AdjustmentPreset {
+  id: string;
+  label: string;
+  type: AdjustmentType;
+  params: Params;
+}
+
+/** Ready-made selective color looks. */
+export const SELECTIVE_COLOR_PRESETS: AdjustmentPreset[] = [
+  {
+    id: 'noir-red',
+    label: 'Noir red',
+    type: 'selectiveColor',
+    params: {
+      color: '#c81e1e',
+      mode: 'splash',
+      amount: 100,
+      contrast: 35,
+      hueRange: 22,
+      saturation: 55,
+      lightness: 60,
+      falloff: 35,
+    },
+  },
+  {
+    id: 'blue-night',
+    label: 'Blue night',
+    type: 'selectiveColor',
+    params: {
+      color: '#2f5fb8',
+      mode: 'mono',
+      amount: 100,
+      hueRange: 30,
+      saturation: 60,
+      lightness: 70,
+      falloff: 40,
+    },
+  },
+  {
+    id: 'golden-flashback',
+    label: 'Golden flashback',
+    type: 'selectiveColor',
+    params: {
+      color: '#d9a441',
+      mode: 'mono',
+      amount: 85,
+      hueRange: 25,
+      saturation: 60,
+      lightness: 70,
+      falloff: 40,
+    },
+  },
+  {
+    id: 'toxic-green',
+    label: 'Toxic green',
+    type: 'selectiveColor',
+    params: {
+      color: '#4cd137',
+      mode: 'splash',
+      amount: 100,
+      contrast: 20,
+      hueRange: 35,
+      saturation: 60,
+      lightness: 70,
+      falloff: 40,
+    },
+  },
+  {
+    id: 'ink-only',
+    label: 'Ink only (black)',
+    type: 'selectiveColor',
+    params: {
+      color: '#000000',
+      mode: 'isolate',
+      isolate: 'white',
+      amount: 100,
+      hueRange: 180,
+      saturation: 100,
+      lightness: 30,
+      falloff: 20,
+    },
+  },
+];
+
 /** Whether an adjustment changes anything at its current settings. */
 export function isNoop(adj: Adjustment): boolean {
   const p = (k: string) => numParam(adj, k);
@@ -316,6 +462,8 @@ export function isNoop(adj: Adjustment): boolean {
       return p('amount') === 0;
     case 'colorToTransparent':
       return colorKeys(adj).every((k) => k.mode === 'contiguous' && !k.seeds.length);
+    case 'selectiveColor':
+      return p('amount') === 0;
     default:
       return false;
   }

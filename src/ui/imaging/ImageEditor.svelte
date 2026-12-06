@@ -142,6 +142,7 @@
     draft = [...draft, adj];
     expanded = adj.id;
     if (type === 'colorToTransparent') picking = { adjustmentId: adj.id, action: 'add' };
+    else if (type === 'selectiveColor') picking = { adjustmentId: adj.id, action: 'param', key: 'color' };
   }
   function remove(id: AdjustmentId) {
     draft = draft.filter((a) => a.id !== id);
@@ -182,6 +183,11 @@
     const p = picking;
     const adj = draft.find((a) => a.id === p.adjustmentId);
     if (!adj) return;
+    if (p.action === 'param') {
+      setParams(adj.id, { [p.key]: color });
+      picking = null;
+      return;
+    }
     const keys = colorKeys(adj);
     if (p.action === 'add') {
       if (keys.length >= MAX_KEYS) return;

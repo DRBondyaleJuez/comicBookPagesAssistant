@@ -7,6 +7,11 @@
     label: string;
     swatches?: string[];
     onchange?: (value: string) => void;
+    /** Replaces the screen eyedropper with your own picking (such as from an image). */
+    onpick?: () => void;
+    /** Whether that picking is armed (shows the pipette pressed). */
+    picking?: boolean;
+    pickLabel?: string;
   }
 
   const DEFAULT_SWATCHES = [
@@ -22,7 +27,15 @@
     '#ff7eb6',
   ];
 
-  let { value = $bindable(), label, swatches = DEFAULT_SWATCHES, onchange }: Props = $props();
+  let {
+    value = $bindable(),
+    label,
+    swatches = DEFAULT_SWATCHES,
+    onchange,
+    onpick,
+    picking = false,
+    pickLabel = 'Pick color from the image',
+  }: Props = $props();
 
   const id = $props.id();
   let hexDraft = $state<string | null>(null);
@@ -82,7 +95,9 @@
       onblur={commitHex}
       onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
     />
-    {#if EyeDropperApi}
+    {#if onpick}
+      <IconButton icon={Pipette} label={pickLabel} size="sm" active={picking} onclick={onpick} />
+    {:else if EyeDropperApi}
       <IconButton icon={Pipette} label="Pick color from screen" size="sm" onclick={pick} />
     {/if}
   </div>

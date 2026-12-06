@@ -5,6 +5,7 @@ import {
   keyMasks,
   numParam,
   prepareKeys,
+  prepareSelective,
   type PreparedKey,
 } from '@core/imaging';
 import {
@@ -14,6 +15,7 @@ import {
   MORPH,
   OUTPUT,
   RESAMPLE,
+  SELECTIVE,
   SHARPEN,
   VERTEX,
   hasPixelShader,
@@ -226,6 +228,21 @@ export class WebGLAdjuster {
           this.draw(MORPH, next, [cur.tex], [n, erode, 0, 1]);
           cur = next;
         }
+      } else if (adj.type === 'selectiveColor') {
+        const sel = prepareSelective(adj);
+        const next = free()[0]!;
+        this.draw(
+          SELECTIVE,
+          next,
+          [cur.tex],
+          [...sel.target, sel.mode, sel.amount, sel.contrast, sel.transparent ? 1 : 0, 0],
+          {
+            uSelT: [sel.hue, sel.sat, sel.light, 0],
+            uSelR: [sel.hueRange, sel.hueSoft, sel.satTol, sel.lightTol],
+            uSelF: [...sel.fill, sel.soft],
+          },
+        );
+        cur = next;
       } else if (hasPixelShader(adj.type)) {
         const next = free()[0]!;
         this.draw(pixelKey(adj.type), next, [cur.tex], pixelUniforms(adj));
