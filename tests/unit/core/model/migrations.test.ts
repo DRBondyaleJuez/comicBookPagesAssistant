@@ -15,6 +15,18 @@ describe('migrations', () => {
     expect(loaded.guides).toEqual({ vertical: [], horizontal: [] });
   });
 
+  it('adds border effects to panels when upgrading from schema 2', () => {
+    const project = createProject({ name: 'V2' });
+    const v2 = JSON.parse(JSON.stringify({ ...project, schemaVersion: 2 }));
+    for (const page of Object.values(v2.pages) as { layout: { panels: Record<string, unknown>[] } }[]) {
+      for (const panel of page.layout.panels) delete panel.borderEffect;
+    }
+    const loaded = loadProject(v2);
+    for (const page of Object.values(loaded.pages)) {
+      for (const panel of page.layout.panels) expect(panel.borderEffect).toEqual({ rough: 0, double: false });
+    }
+  });
+
   it('leaves current documents unchanged', () => {
     const project = createProject({ name: 'Current' });
     expect(loadProject(structuredClone(project))).toEqual(project);

@@ -22,6 +22,27 @@ export const MIGRATIONS: Migration[] = [
     description: 'Projects gained project-wide guides.',
     migrate: (doc) => ({ ...doc, guides: { vertical: [], horizontal: [] }, schemaVersion: 2 }),
   },
+  {
+    from: 2,
+    description: 'Panels gained border effects (inked jitter, double line).',
+    migrate: (doc) => {
+      type Layout = { panels?: Record<string, unknown>[] };
+      const upgrade = (layout: Layout | undefined) => ({
+        ...layout,
+        panels: (layout?.panels ?? []).map((p) => ({ borderEffect: { rough: 0, double: false }, ...p })),
+      });
+      const pages = (doc.pages ?? {}) as Record<string, { layout?: Layout }>;
+      const templates = (doc.templates ?? []) as { layout?: Layout }[];
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, layout: upgrade(page.layout) }]),
+        ),
+        templates: templates.map((t) => ({ ...t, layout: upgrade(t.layout) })),
+        schemaVersion: 3,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}

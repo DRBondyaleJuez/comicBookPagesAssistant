@@ -178,6 +178,50 @@ test('line tool draws bent dividers and T-junctions; nodes drag', async ({ page 
   await expect.poll(async () => (await nodes(page)).find((n) => n.id === corner.id)!.x).toBeCloseTo(corner.x, 3);
 });
 
+test('row gutter ratio, bleeding panels and border looks', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  const g = await gutter(page);
+  const [whole] = await panels(page);
+  const c = centerOf(whole!);
+  await clickAt(page, c.x, c.y);
+  await page.getByRole('button', { name: 'Split into 2 rows' }).click();
+  await expect.poll(async () => (await panels(page)).length).toBe(2);
+
+  // Rows ×2 doubles the gutter between rows.
+  await page.getByRole('button', { name: 'Rows ×2' }).click();
+  await expect
+    .poll(async () => {
+      const [top, bottom] = await panels(page);
+      return bottom!.y - (top!.y + top!.height);
+    })
+    .toBeCloseTo(g * 2, 3);
+
+  // The top panel bleeds off the page on its outer sides.
+  const [top] = await panels(page);
+  await clickAt(page, centerOf(top!).x, centerOf(top!).y);
+  await expect(page.getByText('Page area')).toBeVisible();
+  await page.getByRole('button', { name: 'Bleed all outer sides' }).click();
+  const bleed = await page.evaluate(() => {
+    const w = window as unknown as LayoutWin & { cbpmStore: { project: { settings: { bleed: number } } } };
+    return w.cbpmStore.project.settings.bleed;
+  });
+  await expect.poll(async () => (await panels(page))[0]!.y).toBeCloseTo(-bleed, 3);
+  expect((await panels(page))[0]!.x).toBeCloseTo(-bleed, 3);
+
+  // Inked double border.
+  await page.getByText('Double line', { exact: true }).click();
+  const effect = () =>
+    page.evaluate(() => {
+      const w = window as unknown as LayoutWin;
+      const layout = w.cbpmStore.project.pages[w.cbpmEditor.currentPageId]!.layout as unknown as {
+        panels: { borderEffect: { double: boolean } }[];
+      };
+      return layout.panels.map((p) => p.borderEffect.double);
+    });
+  await expect.poll(effect).toContain(true);
+});
+
 test('panel styling from the inspector', async ({ page }) => {
   await createComic(page);
   await settle(page);

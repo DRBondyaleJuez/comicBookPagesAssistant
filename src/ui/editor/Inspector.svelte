@@ -9,6 +9,7 @@
   import ArrangePanel from './ArrangePanel.svelte';
   import PanelInspector from './PanelInspector.svelte';
   import DividerInspector from './DividerInspector.svelte';
+  import LayoutInspector from './LayoutInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
 
   const doc = getDocumentContext();
@@ -64,6 +65,9 @@
       {/if}
       {#if selectedEdges.length && page}
         <DividerInspector edges={selectedEdges} pageGutter={page.layout.gutter} />
+      {/if}
+      {#if page && pageId && !selectedElements.length}
+        <LayoutInspector {pageId} layout={page.layout} />
       {/if}
       <Panel title="Page format">
         <dl class="facts">

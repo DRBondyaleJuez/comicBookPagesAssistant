@@ -1,10 +1,4 @@
-import { liveArea, type LayoutGraph, type Point, type ProjectSettings } from '../model';
-import { computeLayout, type PanelShape } from './graph';
-
-/** Gutter-inset panel outlines for a page layout, in page mm. */
-export function computePanels(layout: LayoutGraph, settings: ProjectSettings): PanelShape[] {
-  return computeLayout(layout, liveArea(settings)).panels;
-}
+import type { Point } from '../model';
 
 export function polygonPath(points: readonly Point[]): string {
   if (points.length === 0) return '';
@@ -15,3 +9,4 @@ const round = (v: number) => Math.round(v * 100) / 100;
 
 export * from './adapt';
 export * from './graph';
+export * from './style';

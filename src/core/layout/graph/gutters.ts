@@ -117,6 +117,42 @@ export function insetFace(face: Face, gutters: Paths64): Point[] | null {
   return cw(simplifyPolygon(best));
 }
 
+/**
+ * A polygon shrunk by `inset` mm: whatever lies within `inset` of its outline
+ * is cut away (mitred at convex corners, rounded at reflex ones). Returns the
+ * largest piece left, or null if nothing is.
+ */
+export function shrinkPolygon(polygon: readonly Point[], inset: number): Point[] | null {
+  const n = polygon.length;
+  if (n < 3) return null;
+  if (inset <= 0) return polygon.map((p) => ({ ...p }));
+  const clips: Point[][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % n]!;
+    if (length(sub(b, a)) > EPS) clips.push(stripPolygon(a, b, inset * 2));
+    const disk: Point[] = [];
+    for (let k = 0; k < 16; k++) {
+      const t = (k / 16) * Math.PI * 2;
+      disk.push({ x: a.x + Math.cos(t) * inset, y: a.y + Math.sin(t) * inset });
+    }
+    clips.push(cw(disk));
+  }
+  const cut = Clipper.Union(paths(clips), undefined, FillRule.NonZero);
+  const result = Clipper.Difference(paths([cw([...polygon])]), cut, FillRule.NonZero);
+  let best: Point[] | null = null;
+  let bestArea = 0;
+  for (const path of result) {
+    const poly = fromPath(path);
+    const area = Math.abs(signedArea(poly));
+    if (area > bestArea) {
+      best = poly;
+      bestArea = area;
+    }
+  }
+  return best && bestArea > EPS ? cw(simplifyPolygon(best)) : null;
+}
+
 /** Area of the overlap of two polygons. */
 export function overlapArea(a: readonly Point[], b: readonly Point[]): number {
   const result = Clipper.Intersect(paths([a]), paths([b]), FillRule.NonZero);

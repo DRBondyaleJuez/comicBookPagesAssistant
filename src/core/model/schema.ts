@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -176,6 +176,16 @@ export const LayoutEdgeSchema = z.object({
 export type LayoutEdge = z.infer<typeof LayoutEdgeSchema>;
 
 export const PanelSideExtentSchema = z.enum(['live', 'trim', 'bleed']);
+export type PanelSideExtent = z.infer<typeof PanelSideExtentSchema>;
+
+/** Hand-made looks for a panel border on top of its stroke. */
+export const BorderEffectSchema = z.object({
+  /** Inked jitter: 0 is a clean ruled line, 1 is very loose. */
+  rough: z.number().min(0).max(1),
+  /** Draws a second, thinner line inside the border. */
+  double: z.boolean(),
+});
+export type BorderEffect = z.infer<typeof BorderEffectSchema>;
 
 export const PanelSchema = z.object({
   id: PanelIdSchema,
@@ -183,6 +193,7 @@ export const PanelSchema = z.object({
   seed: PointSchema,
   fill: FillSchema,
   border: StrokeSchema,
+  borderEffect: BorderEffectSchema,
   cornerRadius: nonNegLength,
   /** How far each outer side extends: to the live area, the trim or the bleed. */
   extent: z.object({

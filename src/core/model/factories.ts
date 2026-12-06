@@ -56,6 +56,7 @@ export function createPanel(seed: { x: number; y: number }, overrides: Partial<P
     seed,
     fill: { type: 'none' },
     border: { ...DEFAULT_PANEL_BORDER },
+    borderEffect: { rough: 0, double: false },
     cornerRadius: 0,
     extent: { top: 'live', right: 'live', bottom: 'live', left: 'live' },
     notes: '',

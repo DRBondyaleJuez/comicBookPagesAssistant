@@ -126,6 +126,7 @@ export function syncPanels(
       id,
       ...(parent && {
         border: { ...parent.border, dash: [...parent.border.dash] },
+        borderEffect: { ...parent.borderEffect },
         cornerRadius: parent.cornerRadius,
         extent: { ...parent.extent },
       }),

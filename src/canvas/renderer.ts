@@ -1,7 +1,7 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
 import type { SnapGuide } from '@core/geometry';
-import { computeLayout } from '@core/layout';
+import { computeLayout, computePanels, panelOutlines } from '@core/layout';
 import {
   bleedRect,
   liveArea,
@@ -445,8 +445,9 @@ export class Renderer {
     group.destroyChildren();
     const layout = this.currentLayout();
     if (!layout) return;
-    const live = liveArea(this.store.project.settings);
-    const { panels, positions } = computeLayout(layout, live);
+    const settings = this.store.project.settings;
+    const { positions } = computeLayout(layout, liveArea(settings));
+    const panels = computePanels(layout, settings);
     const z = this.view.zoom;
     const color = this.colors.selection;
     const outline = (id: PanelId, width: number, dash?: number[]) => {
@@ -777,29 +778,44 @@ export class Renderer {
     const layer = this.layers.panels;
     layer.destroyChildren();
     const layout = this.layoutPreview ?? page.layout;
-    const { panels } = computeLayout(layout, liveArea(project.settings));
-    for (const shape of panels) {
+    for (const shape of computePanels(layout, project.settings)) {
       const panel = layout.panels.find((p) => p.id === shape.id);
       if (!panel) continue;
-      const points = shape.polygon;
-      const radius = panel.cornerRadius;
+      const { outer, radius, inner, innerRadius } = panelOutlines(panel, shape.polygon);
+      const { width, color, dash } = panel.border;
       layer.add(
         new Konva.Shape({
           id: panel.id,
           name: 'panel',
           listening: false,
           fill: fillColor(panel.fill),
-          stroke: panel.border.width > 0 ? panel.border.color : undefined,
-          strokeWidth: panel.border.width,
-          strokeEnabled: panel.border.width > 0,
-          dash: panel.border.dash.length ? panel.border.dash : undefined,
-          lineJoin: radius > 0 ? 'round' : 'miter',
+          stroke: width > 0 ? color : undefined,
+          strokeWidth: width,
+          strokeEnabled: width > 0,
+          dash: dash.length ? dash : undefined,
+          lineJoin: radius > 0 || panel.borderEffect.rough > 0 ? 'round' : 'miter',
           sceneFunc(ctx, node) {
-            tracePolygon(ctx, points, radius);
+            tracePolygon(ctx, outer, radius);
             ctx.fillStrokeShape(node);
           },
         }),
       );
+      if (inner) {
+        layer.add(
+          new Konva.Shape({
+            name: 'panel-inner',
+            listening: false,
+            stroke: color,
+            strokeWidth: Math.max(width * 0.5, 0.15),
+            dash: dash.length ? dash : undefined,
+            lineJoin: 'round',
+            sceneFunc(ctx, node) {
+              tracePolygon(ctx, inner, innerRadius);
+              ctx.strokeShape(node);
+            },
+          }),
+        );
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Draft } from 'immer';
 import {
   addPath,
+  horizontalEdges,
   deleteNode,
   detachNode,
   dividerMoves,
@@ -16,11 +17,13 @@ import {
   type OldPanel,
 } from '../../layout';
 import {
+  BorderEffectSchema,
   EdgeIdSchema,
   FillSchema,
   NodeIdSchema,
   PageIdSchema,
   PanelIdSchema,
+  PanelSideExtentSchema,
   PointSchema,
   StrokeSchema,
   liveArea,
@@ -188,6 +191,17 @@ export const updatePanels = defineCommand({
     panelIds: z.array(PanelIdSchema).min(1),
     patch: z.object({
       border: StrokeSchema.partial().optional(),
+      borderEffect: BorderEffectSchema.partial().optional(),
+      /** Outer sides that reach past the live area, to the trim or the bleed. */
+      extent: z
+        .object({
+          top: PanelSideExtentSchema,
+          right: PanelSideExtentSchema,
+          bottom: PanelSideExtentSchema,
+          left: PanelSideExtentSchema,
+        })
+        .partial()
+        .optional(),
       cornerRadius: z.number().finite().nonnegative().optional(),
       fill: FillSchema.optional(),
       notes: z.string().optional(),
@@ -202,6 +216,8 @@ export const updatePanels = defineCommand({
       const panel = page.layout.panels.find((p) => p.id === id);
       if (!panel) throw new CommandError('not-found', `Panel ${id} is not on page ${pageId}`);
       if (patch.border) Object.assign(panel.border, patch.border);
+      if (patch.borderEffect) Object.assign(panel.borderEffect, patch.borderEffect);
+      if (patch.extent) Object.assign(panel.extent, patch.extent);
       if (patch.cornerRadius !== undefined) panel.cornerRadius = patch.cornerRadius;
       if (patch.fill) panel.fill = patch.fill;
       if (patch.notes !== undefined) panel.notes = patch.notes;
@@ -227,6 +243,35 @@ export const setDividerGutter = defineCommand({
       if (!edge) throw new CommandError('not-found', `Divider ${id} is not on page ${pageId}`);
       if (gutter === null) delete edge.gutter;
       else edge.gutter = gutter;
+    }
+    ensureValid(layout, live);
+  },
+});
+
+export const setLayoutGutter = defineCommand({
+  type: 'layout.setGutter',
+  payload: z.object({
+    pageId: PageIdSchema,
+    /** The page's gutter in mm. */
+    gutter: z.number().finite().nonnegative().max(100),
+    /**
+     * Gutters between rows as a multiple of the gutter between columns. When
+     * given, every divider's own override is replaced by it (1 clears them).
+     */
+    rowRatio: z.number().finite().min(0).max(10).optional(),
+    merge: z.string().optional(),
+  }),
+  label: (p) => (p.rowRatio !== undefined ? 'Change gutter ratio' : 'Change gutter'),
+  mergeKey: (p) => p.merge,
+  apply: (draft, { pageId, gutter, rowRatio }) => {
+    const { layout, live } = layoutOf(draft, pageId);
+    layout.gutter = gutter;
+    if (rowRatio !== undefined) {
+      const rows = new Set(horizontalEdges(layout, live));
+      for (const edge of layout.edges) {
+        if (rows.has(edge.id) && Math.abs(rowRatio - 1) > 1e-9) edge.gutter = gutter * rowRatio;
+        else delete edge.gutter;
+      }
     }
     ensureValid(layout, live);
   },
@@ -302,4 +347,5 @@ export const layoutCommands = [
   mergePanels,
   updatePanels,
   setDividerGutter,
+  setLayoutGutter,
 ];

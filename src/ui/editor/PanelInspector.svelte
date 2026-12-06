@@ -2,8 +2,17 @@
   import Combine from '@lucide/svelte/icons/combine';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import { mergePanels, splitPanelGrid, updatePanels } from '@core/commands';
-  import { fromMm, toMm, type Panel as LayoutPanel, type Stroke } from '@core/model';
-  import { Button, ColorPicker, NumberField, Panel, Select, Toggle } from '../components';
+  import { computeLayout, computePanels, panelBorderSides, panelMetrics, SIDES, type Side } from '@core/layout';
+  import {
+    formatLength,
+    fromMm,
+    liveArea,
+    toMm,
+    type Panel as LayoutPanel,
+    type PanelSideExtent,
+    type Stroke,
+  } from '@core/model';
+  import { Button, ColorPicker, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
 
@@ -17,8 +26,14 @@
     { value: 'solid', label: 'Solid' },
     { value: 'dashed', label: 'Dashed' },
     { value: 'dotted', label: 'Dotted' },
-    { value: 'none', label: 'None' },
+    { value: 'none', label: 'None (borderless)' },
   ];
+  const EXTENTS: { value: PanelSideExtent; label: string }[] = [
+    { value: 'live', label: 'Live area' },
+    { value: 'trim', label: 'Trim' },
+    { value: 'bleed', label: 'Bleed' },
+  ];
+  const SIDE_LABEL: Record<Side, string> = { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' };
 
   const settings = $derived(doc.project.settings);
   const unit = $derived(settings.unit);
@@ -58,6 +73,26 @@
     patch({ border: { width, dash: dashFor(width > 0 ? style : 'none', width) } });
   }
 
+  const layout = $derived(pageId ? doc.project.pages[pageId]?.layout : undefined);
+  /** Outer sides of the selected panels that lie on the live area (and so can extend). */
+  const outerSides = $derived.by((): Side[] => {
+    if (!layout) return [];
+    const live = liveArea(settings);
+    const shapes = computeLayout(layout, live).panels.filter((s) => ids.includes(s.id));
+    const found = new Set(shapes.flatMap((s) => panelBorderSides(s.polygon, live)));
+    return SIDES.filter((s) => found.has(s));
+  });
+  const metrics = $derived.by(() => {
+    if (!layout || panels.length !== 1) return null;
+    const shape = computePanels(layout, settings).find((s) => s.id === first.id);
+    return shape ? panelMetrics(shape.polygon, settings) : null;
+  });
+  const fmt = (v: number) => formatLength(v, unit, settings.dpi);
+
+  function bleedAll(extent: PanelSideExtent) {
+    patch({ extent: Object.fromEntries(outerSides.map((s) => [s, extent])) });
+  }
+
   const filled = $derived(first.fill.type === 'color');
   const fillColor = $derived(first.fill.type === 'color' ? first.fill.color : '#ffffff');
 
@@ -86,6 +121,14 @@
 
 <Panel title={panels.length > 1 ? `${panels.length} panels` : 'Panel'}>
   <div class="stack">
+    {#if metrics}
+      <dl class="facts" aria-label="Panel size">
+        <dt>Size</dt>
+        <dd>{fmt(metrics.width)} × {fmt(metrics.height)}</dd>
+        <dt>Page area</dt>
+        <dd>{(metrics.pageShare * 100).toFixed(1)} %</dd>
+      </dl>
+    {/if}
     <div class="grid">
       <Select label="Border" value={borderStyle} options={STYLES} onchange={setStyle} />
       <NumberField
@@ -111,6 +154,24 @@
       value={first.border.color}
       onchange={(color) => patch({ border: { color } }, `panel-border-${ids.join()}`)}
     />
+    {#if first.border.width > 0}
+      <Slider
+        label="Inked look"
+        min={0}
+        max={1}
+        step={0.05}
+        precision={2}
+        defaultValue={0}
+        value={first.borderEffect.rough}
+        oninput={(rough) => patch({ borderEffect: { rough } }, `panel-rough-${ids.join()}`)}
+        onchange={(rough) => patch({ borderEffect: { rough } }, `panel-rough-${ids.join()}`)}
+      />
+      <Toggle
+        label="Double line"
+        checked={first.borderEffect.double}
+        onchange={(double) => patch({ borderEffect: { double } })}
+      />
+    {/if}
     <Toggle
       label="Background color"
       checked={filled}
@@ -125,6 +186,27 @@
     {/if}
   </div>
 </Panel>
+
+{#if outerSides.length}
+  <Panel title="Extend to page edge">
+    <div class="stack">
+      <div class="grid">
+        {#each outerSides as side (side)}
+          <Select
+            label={SIDE_LABEL[side]}
+            value={first.extent[side]}
+            options={EXTENTS}
+            onchange={(v) => patch({ extent: { [side]: v } })}
+          />
+        {/each}
+      </div>
+      <div class="row">
+        <Button size="sm" onclick={() => bleedAll('bleed')}>Bleed all outer sides</Button>
+        <Button size="sm" variant="ghost" onclick={() => bleedAll('live')}>Reset</Button>
+      </div>
+    </div>
+  </Panel>
+{/if}
 
 {#if panels.length === 1}
   <Panel title="Split">
@@ -176,6 +258,26 @@
   .grid :global(.field),
   .grid :global(.box) {
     width: 100%;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .facts dt {
+    color: var(--color-text-muted);
+  }
+  .facts dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .text-field {
     display: flex;
