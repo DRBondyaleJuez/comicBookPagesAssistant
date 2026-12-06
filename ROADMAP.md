@@ -8,6 +8,8 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
+**Status (December 2026):** Phases 0–4 are done (subtasks 0.1–4.3 ticked below) and the ★ MVP milestone is reached. Next up: 5.1. The document schema is at version 5.
+
 ---
 
 ## Contents
@@ -199,7 +201,7 @@ Shared rule for every prompt: *keep `src/core` free of DOM and Svelte imports; e
 ## Phase 0: Foundations
 
 ### 0.1 Scaffold the project
-- [ ] **What it does:** Creates the Vite + TypeScript + Svelte 5 app, linting, formatting, tests, folder structure and a `CLAUDE.md` with the project rules.
+- [x] **What it does:** Creates the Vite + TypeScript + Svelte 5 app, linting, formatting, tests, folder structure and a `CLAUDE.md` with the project rules.
 
 **Prompt**
 ```
@@ -215,7 +217,7 @@ Make sure `npm run check`, `npm test` and `npm run e2e` all pass.
 **Commit:** `chore: scaffold Vite + Svelte 5 + TypeScript app with lint, test and e2e tooling`
 
 ### 0.2 Design system and app shell
-- [ ] **What it does:** Sets up the look and feel (dark and light themes, spacing, typography) and the main editor layout: top bar, left page sorter, center canvas, right inspector, bottom status bar.
+- [x] **What it does:** Sets up the look and feel (dark and light themes, spacing, typography) and the main editor layout: top bar, left page sorter, center canvas, right inspector, bottom status bar.
 
 **Prompt**
 ```
@@ -230,7 +232,7 @@ Keep it accessible: focus rings, aria labels, keyboard operable menus.
 **Commit:** `feat(ui): add design tokens, themes, base components and editor shell layout`
 
 ### 0.3 Core document model and schemas
-- [ ] **What it does:** Defines Project, Settings, Chapter, Page, LayoutGraph, Elements and Assets as Zod schemas with TypeScript types, unit conversion, versioned schema and migrations.
+- [x] **What it does:** Defines Project, Settings, Chapter, Page, LayoutGraph, Elements and Assets as Zod schemas with TypeScript types, unit conversion, versioned schema and migrations.
 
 **Prompt**
 ```
@@ -247,7 +249,7 @@ Implement the core document model in src/core/model following ROADMAP.md §3.3.
 **Commit:** `feat(core): add document model, Zod schemas, unit conversion and migrations`
 
 ### 0.4 Command engine and undo/redo
-- [ ] **What it does:** Every change is a typed command with apply/invert, grouped into transactions, with undo/redo history and change events. This is also what the AI API will call later.
+- [x] **What it does:** Every change is a typed command with apply/invert, grouped into transactions, with undo/redo history and change events. This is also what the AI API will call later.
 
 **Prompt**
 ```
@@ -267,7 +269,7 @@ Build the command engine in src/core/commands.
 ## Phase 1: Projects, chapters, pages and persistence
 
 ### 1.1 IndexedDB storage and autosave
-- [ ] **What it does:** Saves projects and image blobs in the browser (deduplicated by hash), autosaves after edits, and asks the browser to keep the data persistent.
+- [x] **What it does:** Saves projects and image blobs in the browser (deduplicated by hash), autosaves after edits, and asks the browser to keep the data persistent.
 
 **Prompt**
 ```
@@ -282,7 +284,7 @@ Implement persistence in src/services/storage using Dexie.
 **Commit:** `feat(storage): persist projects and deduplicated assets in IndexedDB with autosave`
 
 ### 1.2 Home screen and new-project wizard
-- [ ] **What it does:** Adds a home screen with recent projects as cover cards, and a wizard to create a project: page size preset or custom size, units, DPI, bleed, top/bottom padding, side margins and gutter, with a live page preview.
+- [x] **What it does:** Adds a home screen with recent projects as cover cards, and a wizard to create a project: page size preset or custom size, units, DPI, bleed, top/bottom padding, side margins and gutter, with a live page preview.
 
 **Prompt**
 ```
@@ -296,7 +298,7 @@ Build the home screen and new-project wizard.
 **Commit:** `feat(projects): add home screen with project cards and new-project wizard with live page preview`
 
 ### 1.3 Page sorter with chapters
-- [ ] **What it does:** A PowerPoint-style left panel with page thumbnails, drag-and-drop reordering, multi-select, and chapters as collapsible, color-coded groups.
+- [x] **What it does:** A PowerPoint-style left panel with page thumbnails, drag-and-drop reordering, multi-select, and chapters as collapsible, color-coded groups.
 
 **Prompt**
 ```
@@ -312,7 +314,7 @@ Build the page sorter in the left sidebar.
 **Commit:** `feat(sorter): add page sorter with collapsible chapters, drag-and-drop and multi-select`
 
 ### 1.4 Project settings
-- [ ] **What it does:** Lets you change the page format later. Changes apply to every page, with a choice to scale, keep position, or re-fit layouts.
+- [x] **What it does:** Lets you change the page format later. Changes apply to every page, with a choice to scale, keep position, or re-fit layouts.
 
 **Prompt**
 ```
@@ -325,7 +327,7 @@ Add a Project Settings dialog (gear in the top bar).
 **Commit:** `feat(projects): add project settings dialog with global page format changes and content adaptation`
 
 ### 1.5 Story organizer
-- [ ] **What it does:** Story planning tools: notes per page, tags (characters, locations, events), status workflow, and a storyboard overview of all chapters.
+- [x] **What it does:** Story planning tools: notes per page, tags (characters, locations, events), status workflow, and a storyboard overview of all chapters.
 
 **Prompt**
 ```
@@ -342,7 +344,7 @@ Add story organization features.
 ## Phase 2: Canvas engine
 
 ### 2.1 Konva stage with page, zoom and overlays
-- [ ] **What it does:** Draws the current page on a Konva canvas at real size. Adds zoom, pan, fit-to-screen, rulers, and toggles for trim, bleed, live area and grid overlays.
+- [x] **What it does:** Draws the current page on a Konva canvas at real size. Adds zoom, pan, fit-to-screen, rulers, and toggles for trim, bleed, live area and grid overlays.
 
 **Prompt**
 ```
@@ -357,7 +359,7 @@ Create the canvas renderer in src/canvas.
 **Commit:** `feat(canvas): add Konva renderer with zoom/pan, rulers, guides and page overlays`
 
 ### 2.2 Selection, transform and snapping
-- [ ] **What it does:** Select, marquee-select, move, resize and rotate elements with handles. Snaps to guides, margins and other objects with smart guides. Includes nudging and z-order.
+- [x] **What it does:** Select, marquee-select, move, resize and rotate elements with handles. Snaps to guides, margins and other objects with smart guides. Includes nudging and z-order.
 
 **Prompt**
 ```
@@ -374,7 +376,7 @@ Implement selection and transform tools.
 **Commit:** `feat(canvas): add selection, transformer, smart-guide snapping, nudging, z-order and clipboard`
 
 ### 2.3 Layers panel
-- [ ] **What it does:** A layers list (tab in the right sidebar) showing every element in its layer (below panels, panels, above panels) with visibility, lock, rename and drag reordering.
+- [x] **What it does:** A layers list (tab in the right sidebar) showing every element in its layer (below panels, panels, above panels) with visibility, lock, rename and drag reordering.
 
 **Prompt**
 ```
@@ -387,7 +389,7 @@ Add a Layers tab to the right sidebar.
 **Commit:** `feat(canvas): add layers panel with visibility, locking, renaming and drag reordering`
 
 ### 2.4 Grouping, alignment and distribution
-- [ ] **What it does:** Group and ungroup shapes, text and images (nested groups allowed), double-click to edit inside a group, plus align and distribute tools.
+- [x] **What it does:** Group and ungroup shapes, text and images (nested groups allowed), double-click to edit inside a group, plus align and distribute tools.
 
 **Prompt**
 ```
@@ -406,7 +408,7 @@ Implement grouping and alignment.
 > This is the heart of the app. Spend time on tests, because every later feature depends on this geometry being correct.
 
 ### 3.1 Geometry and planar-graph core
-- [ ] **What it does:** A pure, tested geometry library: vectors, segments, polygons, intersections, a planar graph with constrained nodes, face extraction, and gutter insets.
+- [x] **What it does:** A pure, tested geometry library: vectors, segments, polygons, intersections, a planar graph with constrained nodes, face extraction, and gutter insets.
 
 **Prompt**
 ```
@@ -422,7 +424,7 @@ Build src/core/geometry and src/core/layout/graph (pure TS, no DOM). See ROADMAP
 **Commit:** `feat(layout): add geometry library and planar-graph layout solver with gutter insets and stable panel ids`
 
 ### 3.2 Split tool (shape mode)
-- [ ] **What it does:** Click a panel to split it horizontally, vertically or along a drawn angle. Gutters stay constant, and dragging a shared border resizes all neighbouring panels together.
+- [x] **What it does:** Click a panel to split it horizontally, vertically or along a drawn angle. Gutters stay constant, and dragging a shared border resizes all neighbouring panels together.
 
 **Prompt**
 ```
@@ -438,7 +440,7 @@ Add the Split tool (S) on top of the layout graph.
 **Commit:** `feat(layout): add split tool with linked divider dragging, merging and panel styling`
 
 ### 3.3 Line and node tool (line mode)
-- [ ] **What it does:** Draw divider lines that connect at nodes. Nodes anchor to page edges or other lines (T-junctions). Moving a node moves every connected line, and the panels update live.
+- [x] **What it does:** Draw divider lines that connect at nodes. Nodes anchor to page edges or other lines (T-junctions). Moving a node moves every connected line, and the panels update live.
 
 **Prompt**
 ```
@@ -453,7 +455,7 @@ Add the Line tool (L) and node editing.
 **Commit:** `feat(layout): add line tool with anchored nodes, T-junctions and live node dragging`
 
 ### 3.4 Gutters, borders and bleed panels
-- [ ] **What it does:** Fine control over layout style: global and per-edge gutter width, border styles, rounded corners, and full-bleed panels that extend to the page edge.
+- [x] **What it does:** Fine control over layout style: global and per-edge gutter width, border styles, rounded corners, and full-bleed panels that extend to the page edge.
 
 **Prompt**
 ```
@@ -466,7 +468,7 @@ Extend panel styling.
 **Commit:** `feat(layout): add per-edge gutters, bleed-extending panels and rich border styles`
 
 ### 3.5 Layout templates
-- [ ] **What it does:** A gallery of ready-made page layouts (grids, 9-panel, splash, manga, diagonal action). You can also save your own layouts as templates and apply them to any page.
+- [x] **What it does:** A gallery of ready-made page layouts (grids, 9-panel, splash, manga, diagonal action). You can also save your own layouts as templates and apply them to any page.
 
 **Prompt**
 ```
@@ -481,7 +483,7 @@ Add layout templates.
 **Commit:** `feat(layout): add built-in and user layout templates with gallery and multi-page apply`
 
 ### 3.6 Free shapes
-- [ ] **What it does:** Rectangles, ellipses, polygons, stars/bursts and freeform paths that sit above or below the panels, either as decoration or as frames that hold images (for inset panels, circular flashbacks, and so on).
+- [x] **What it does:** Rectangles, ellipses, polygons, stars/bursts and freeform paths that sit above or below the panels, either as decoration or as frames that hold images (for inset panels, circular flashbacks, and so on).
 
 **Prompt**
 ```
@@ -499,7 +501,7 @@ Add free shape tools.
 ## Phase 4: Images in panels
 
 ### 4.1 Asset library and import
-- [ ] **What it does:** Import images by drag-and-drop, paste or file picker into a project asset library with thumbnails, size info, usage count and optional downscaling to print DPI.
+- [x] **What it does:** Import images by drag-and-drop, paste or file picker into a project asset library with thumbnails, size info, usage count and optional downscaling to print DPI.
 
 **Prompt**
 ```
@@ -513,7 +515,7 @@ Build the asset library.
 **Commit:** `feat(assets): add asset library with drag-drop/paste import, thumbnails, usage stats and smart downscaling`
 
 ### 4.2 Image fill for panels, shapes and background
-- [ ] **What it does:** Drop an image onto a panel, a frame shape or the page background and it fills the shape (cover fit). Double-click to pan, scale and rotate it inside the frame, with a ghost preview of the hidden parts. Images follow when the panel is reshaped.
+- [x] **What it does:** Drop an image onto a panel, a frame shape or the page background and it fills the shape (cover fit). Double-click to pan, scale and rotate it inside the frame, with a ghost preview of the hidden parts. Images follow when the panel is reshaped.
 
 **Prompt**
 ```
@@ -528,8 +530,10 @@ Implement image fills.
 ```
 **Commit:** `feat(images): add cover-fit image fills for panels, frames and backgrounds with in-frame crop mode`
 
+**Notes:** Image fills are clipped in the shape's draw function (native canvas clip) rather than with a Konva `clipFunc`; hit areas stay the outline. Commands: `panel.setImage`, `image.setFill`, `image.updateFill`, `panel.swapImages`, `page.setBackground`. Since 4.3, dropping on an empty area makes a floating image; Ctrl-drop sets the page background.
+
 ### 4.3 Floating images and panel break-outs
-- [ ] **What it does:** Place transparent PNGs as free objects above or below panels, for characters breaking out of a panel, overlays and textures.
+- [x] **What it does:** Place transparent PNGs as free objects above or below panels, for characters breaking out of a panel, overlays and textures.
 
 **Prompt**
 ```
@@ -541,8 +545,17 @@ Add free image elements.
 ```
 **Commit:** `feat(images): add floating transparent image elements with blend modes and panel break-out helper`
 
+**Notes:**
+- Drops: the gutter, the margins or anywhere outside a drawn panel create a floating image; Shift-drop floats over panels and frames; Ctrl-drop sets the page background.
+- Panels and elements can't be selected together, so "Break out of panel" lives in the floating image's inspector and offers the panel under the image's center (or a list of overlapped panels). Agents use the `image.breakOut` command with explicit ids.
+- The mask (`ImageEl.mask`) keeps a polygon (the panel outline) plus everything above or below a horizontal line, in box-normalized coordinates so it moves with the image. The line defaults to where the panel edge crosses the image's center and is adjustable in the inspector.
+- Floating images stretch to their box when the aspect lock (`ImageEl.lockAspect`, per image) is off.
+- Below-elements, panels and above-elements now share one Konva layer so blend modes mix with the panel art underneath.
+
 ### ★ MVP milestone
 Create a project, define the page format, organize chapters, lay out panels with splits and lines, and drop art into them. Your work is saved automatically. Use it for a day before continuing.
+
+**Reached** with 4.3 (commit `273b9f4`).
 
 ---
 
