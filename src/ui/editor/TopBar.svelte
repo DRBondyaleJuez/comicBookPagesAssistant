@@ -22,6 +22,7 @@
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
+  import Images from '@lucide/svelte/icons/images';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -276,7 +277,20 @@
       label="Layout templates"
       active={editor.templatesOpen}
       disabled={editor.view === 'storyboard'}
-      onclick={() => (editor.templatesOpen = !editor.templatesOpen)}
+      onclick={() => {
+        editor.templatesOpen = !editor.templatesOpen;
+        if (editor.templatesOpen) editor.assetsOpen = false;
+      }}
+    />
+    <IconButton
+      icon={Images}
+      label="Asset library"
+      active={editor.assetsOpen}
+      disabled={editor.view === 'storyboard'}
+      onclick={() => {
+        editor.assetsOpen = !editor.assetsOpen;
+        if (editor.assetsOpen) editor.templatesOpen = false;
+      }}
     />
   </div>
 

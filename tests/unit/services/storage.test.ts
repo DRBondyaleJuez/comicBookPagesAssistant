@@ -132,6 +132,22 @@ describe('AssetService', () => {
     expect(await assets.info(keep.hash)).toBeDefined();
     expect(await db.assets.count()).toBe(1);
   });
+
+  it('takes known dimensions and keeps thumbnails until the asset is collected', async () => {
+    const assets = new AssetService(db, () => Promise.reject(new Error('not decoded')));
+    const a = await assets.put(new Blob([new Uint8Array([9])], { type: 'image/png' }), {
+      width: 10,
+      height: 20,
+      hasAlpha: true,
+    });
+    expect(a).toMatchObject({ width: 10, height: 20, hasAlpha: true });
+    await assets.putThumbnail(a.hash, new Blob([new Uint8Array([7, 7])], { type: 'image/webp' }));
+    const thumb = await assets.getThumbnail(a.hash);
+    expect(thumb?.type).toBe('image/webp');
+    expect(new Uint8Array(await thumb!.arrayBuffer())).toEqual(new Uint8Array([7, 7]));
+    await assets.gc(new Set());
+    expect(await assets.getThumbnail(a.hash)).toBeUndefined();
+  });
 });
 
 describe('repository + store', () => {

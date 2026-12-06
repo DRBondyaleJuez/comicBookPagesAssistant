@@ -31,6 +31,12 @@ class ToastQueue {
     return toast.id;
   }
 
+  /** Changes a shown toast's text, e.g. to report progress. */
+  update(id: number, message: string) {
+    const toast = this.items.find((t) => t.id === id);
+    if (toast) toast.message = message;
+  }
+
   dismiss(id: number) {
     this.items = this.items.filter((t) => t.id !== id);
   }

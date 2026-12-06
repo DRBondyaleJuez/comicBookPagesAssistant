@@ -1,0 +1,145 @@
+import { boundingBox } from '../geometry';
+import { computePanels } from '../layout/style';
+import {
+  bleedRect,
+  flattenElements,
+  orderedPageIds,
+  type AssetId,
+  type AssetRef,
+  type Fill,
+  type ImageFill,
+  type PageId,
+  type Project,
+  type ProjectSettings,
+} from '../model';
+
+/** Where an image is used: a panel, a shape or balloon fill, a free image element or a page background. */
+export type AssetUseKind = 'panel' | 'shape' | 'balloon' | 'image' | 'background';
+
+export interface AssetUse {
+  assetId: AssetId;
+  pageId: PageId;
+  kind: AssetUseKind;
+  /** The panel or element id; the page id for backgrounds. */
+  targetId: string;
+  /** The frame the image covers, in mm. */
+  frame: { width: number; height: number };
+  /** The fill's scale relative to "cover" (1 = just fills the frame). */
+  scale: number;
+}
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+const imageOf = (fill: Fill): ImageFill | null => (fill.type === 'image' ? fill.image : null);
+
+/** Every place an asset is used in the project, page by page in reading order. */
+export function assetUses(project: Project): AssetUse[] {
+  const uses: AssetUse[] = [];
+  const add = (
+    pageId: PageId,
+    kind: AssetUseKind,
+    targetId: string,
+    frame: Size,
+    image: ImageFill | null,
+  ) => {
+    if (image) uses.push({ assetId: image.assetId, pageId, kind, targetId, frame, scale: image.scale });
+  };
+  for (const pageId of orderedPageIds(project)) {
+    const page = project.pages[pageId];
+    if (!page) continue;
+    const bleed = bleedRect(project.settings);
+    add(pageId, 'background', pageId, bleed, imageOf(page.background));
+    const panels = new Map(page.layout.panels.map((p) => [p.id, p]));
+    for (const shape of computePanels(page.layout, project.settings)) {
+      const panel = panels.get(shape.id);
+      if (panel) add(pageId, 'panel', panel.id, boundingBox(shape.polygon), imageOf(panel.fill));
+    }
+    for (const e of flattenElements(page.elements)) {
+      if (e.type === 'image') add(pageId, 'image', e.id, e, e.image);
+      else if (e.type === 'shape') add(pageId, 'shape', e.id, e, imageOf(e.fill));
+      else if (e.type === 'balloon') add(pageId, 'balloon', e.id, e, imageOf(e.fill));
+    }
+  }
+  return uses;
+}
+
+/** Uses grouped by asset; assets that are not used have no entry. */
+export function assetUsage(project: Project): Map<AssetId, AssetUse[]> {
+  const usage = new Map<AssetId, AssetUse[]>();
+  for (const use of assetUses(project)) {
+    const list = usage.get(use.assetId);
+    if (list) list.push(use);
+    else usage.set(use.assetId, [use]);
+  }
+  return usage;
+}
+
+/** Assets no page uses. */
+export function unusedAssetIds(project: Project): AssetId[] {
+  const usage = assetUsage(project);
+  return Object.keys(project.assets).filter((id) => !usage.has(id as AssetId)) as AssetId[];
+}
+
+/** Millimetres per image pixel when the image just covers the frame. */
+export function coverMmPerPx(image: Size, frame: Size): number {
+  return Math.max(frame.width / image.width, frame.height / image.height);
+}
+
+/** Printed resolution of an image in one use, in pixels per inch. */
+export function effectiveDpi(image: Size, use: Pick<AssetUse, 'frame' | 'scale'>): number {
+  return 25.4 / (coverMmPerPx(image, use.frame) * use.scale);
+}
+
+/** The lowest printed resolution across uses, or null when the asset is not used. */
+export function minEffectiveDpi(image: Size, uses: readonly AssetUse[]): number | null {
+  if (!uses.length) return null;
+  return Math.min(...uses.map((u) => effectiveDpi(image, u)));
+}
+
+/** Below this, print quality suffers visibly; below the project DPI it is merely soft. */
+export const LOW_DPI = 150;
+
+export type DpiQuality = 'good' | 'fair' | 'low';
+
+export function dpiQuality(dpi: number, settings: Pick<ProjectSettings, 'dpi'>): DpiQuality {
+  if (dpi < LOW_DPI) return 'low';
+  return dpi < settings.dpi ? 'fair' : 'good';
+}
+
+export interface DownscaleSuggestion {
+  width: number;
+  height: number;
+  /** Estimated bytes saved. */
+  saves: number;
+}
+
+/** An image counts as oversized when it has at least this many times the pixels it needs (per side). */
+export const OVERSIZE_FACTOR = 1.5;
+
+/**
+ * How far an asset could be downscaled and still print at the project DPI:
+ * big enough to cover the whole page with its bleed, and every current use.
+ * Null when the image is not much larger than that.
+ */
+export function downscaleSuggestion(
+  asset: Pick<AssetRef, 'width' | 'height' | 'bytes'>,
+  settings: Pick<ProjectSettings, 'dpi' | 'width' | 'height' | 'bleed'>,
+  uses: readonly AssetUse[] = [],
+): DownscaleSuggestion | null {
+  const page = bleedRect(settings as ProjectSettings);
+  const pxPerMm = settings.dpi / 25.4;
+  const needed = { width: page.width * pxPerMm, height: page.height * pxPerMm };
+  let scale = Math.max(needed.width / asset.width, needed.height / asset.height);
+  for (const use of uses) scale = Math.max(scale, settings.dpi / effectiveDpi(asset, use));
+  if (scale * OVERSIZE_FACTOR > 1) return null;
+  const width = Math.max(1, Math.round(asset.width * scale));
+  const height = Math.max(1, Math.round(asset.height * scale));
+  return {
+    width,
+    height,
+    saves: Math.round(asset.bytes * (1 - (width * height) / (asset.width * asset.height))),
+  };
+}

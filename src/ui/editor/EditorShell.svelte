@@ -12,6 +12,8 @@
   import StatusBar from './StatusBar.svelte';
   import TopBar from './TopBar.svelte';
   import TemplateGallery from '../templates/TemplateGallery.svelte';
+  import AssetLibrary from '../assets/AssetLibrary.svelte';
+  import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
 
@@ -82,13 +84,51 @@
     });
   });
 
+  // Image files dropped or pasted anywhere in the editor go into the asset library.
+  const assets = getAssetManager();
+  let fileDrag = $state(0);
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  function ondragenter(e: DragEvent) {
+    if (hasFiles(e)) fileDrag++;
+  }
+  function ondragleave(e: DragEvent) {
+    if (hasFiles(e)) fileDrag = Math.max(0, fileDrag - 1);
+  }
+  function ondragover(e: DragEvent) {
+    if (!hasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  }
+  async function importFiles(files: File[]) {
+    if (!files.length) return;
+    if (!editor.assetsOpen && editor.view !== 'storyboard') {
+      editor.templatesOpen = false;
+      editor.assetsOpen = true;
+    }
+    await assets.importFiles(doc, files);
+  }
+  function ondrop(e: DragEvent) {
+    fileDrag = 0;
+    if (!hasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    void importFiles(Array.from(e.dataTransfer?.files ?? []));
+  }
+  function onpaste(e: ClipboardEvent) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    const files = imageFiles(e.clipboardData?.files);
+    if (!files.length) return;
+    e.preventDefault();
+    void importFiles(files);
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented) return;
     if (handleShortcut(e, doc, editor, actions)) e.preventDefault();
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {ondragenter} {ondragleave} {ondragover} {ondrop} {onpaste} />
 
 <div class="shell">
   <TopBar />
@@ -110,6 +150,7 @@
       <div class="canvas-wrap">
         <CanvasArea />
         {#if editor.templatesOpen}<TemplateGallery />{/if}
+        {#if editor.assetsOpen}<AssetLibrary />{/if}
       </div>
     {/if}
     <Resizer
@@ -125,6 +166,9 @@
     </div>
   </div>
   <StatusBar />
+  {#if fileDrag > 0}
+    <div class="drop-hint" aria-hidden="true"><span>Drop images to add them to the library</span></div>
+  {/if}
 </div>
 
 <style>
@@ -133,6 +177,24 @@
     flex: 1;
     display: flex;
     min-width: 0;
+  }
+  .drop-hint {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    display: grid;
+    place-items: center;
+    border: 3px dashed var(--color-accent);
+    background: var(--color-overlay);
+    pointer-events: none;
+  }
+  .drop-hint span {
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-md);
+    box-shadow: var(--shadow-lg);
   }
   .shell {
     display: flex;

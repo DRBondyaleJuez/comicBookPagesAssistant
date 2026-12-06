@@ -296,7 +296,10 @@
       {
         label: many ? `Apply layout template to ${ids.length} pages…` : 'Apply layout template…',
         icon: LayoutTemplate,
-        run: () => (editor.templatesOpen = true),
+        run: () => {
+          editor.assetsOpen = false;
+          editor.templatesOpen = true;
+        },
       },
       {
         label: many ? `Duplicate ${ids.length} pages` : 'Duplicate page',

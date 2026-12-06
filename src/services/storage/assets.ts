@@ -1,5 +1,12 @@
 import type { AssetRecord, CbpmDatabase } from './db';
 
+/** What is already known about an image when it is stored. */
+export interface ImageMeta {
+  width: number;
+  height: number;
+  hasAlpha?: boolean;
+}
+
 export interface ImageDimensions {
   width: number;
   height: number;
@@ -36,12 +43,12 @@ export class AssetService {
     private readonly readDimensions: DimensionReader = browserDimensionReader,
   ) {}
 
-  async put(blob: Blob): Promise<AssetInfo> {
+  async put(blob: Blob, meta?: ImageMeta): Promise<AssetInfo> {
     const data = await blob.arrayBuffer();
     const hash = await sha256Hex(data);
     const existing = await this.db.assets.get(hash);
     if (existing) return withoutData(existing);
-    const { width, height } = await this.readDimensions(blob);
+    const { width, height } = meta ?? (await this.readDimensions(blob));
     const record: AssetRecord = {
       hash,
       data,
@@ -49,6 +56,7 @@ export class AssetService {
       bytes: data.byteLength,
       width,
       height,
+      ...(meta?.hasAlpha !== undefined && { hasAlpha: meta.hasAlpha }),
       createdAt: new Date().toISOString(),
     };
     await this.db.assets.put(record);
@@ -76,6 +84,15 @@ export class AssetService {
     return url;
   }
 
+  async putThumbnail(hash: string, blob: Blob): Promise<void> {
+    await this.db.thumbnails.put({ hash, data: await blob.arrayBuffer(), mime: blob.type || 'image/png' });
+  }
+
+  async getThumbnail(hash: string): Promise<Blob | undefined> {
+    const record = await this.db.thumbnails.get(hash);
+    return record ? new Blob([record.data], { type: record.mime }) : undefined;
+  }
+
   revoke(hash: string): void {
     const url = this.urls.get(hash);
     if (url) URL.revokeObjectURL(url);
@@ -98,6 +115,7 @@ export class AssetService {
     const unused = (await this.db.assets.toCollection().primaryKeys()).filter((h) => !keep.has(h));
     for (const hash of unused) this.revoke(hash);
     await this.db.assets.bulkDelete(unused);
+    await this.db.thumbnails.bulkDelete(unused);
     return unused.length;
   }
 }

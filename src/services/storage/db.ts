@@ -36,7 +36,16 @@ export interface AssetRecord {
   bytes: number;
   width: number;
   height: number;
+  /** Whether any pixel is see-through (unknown for assets stored before it was recorded). */
+  hasAlpha?: boolean;
   createdAt: string;
+}
+
+/** A small preview of an asset, keyed by the asset's hash. */
+export interface ThumbnailRecord {
+  hash: string;
+  data: ArrayBuffer;
+  mime: string;
 }
 
 export interface SettingRecord {
@@ -50,6 +59,7 @@ export class CbpmDatabase extends Dexie {
   pending!: Table<PendingRecord, string>;
   assets!: Table<AssetRecord, string>;
   settings!: Table<SettingRecord, string>;
+  thumbnails!: Table<ThumbnailRecord, string>;
 
   constructor(name = 'comic-book-panel-manager') {
     super(name);
@@ -60,6 +70,7 @@ export class CbpmDatabase extends Dexie {
       assets: 'hash, createdAt',
       settings: 'key',
     });
+    this.version(2).stores({ thumbnails: 'hash' });
   }
 }
 

@@ -1,8 +1,9 @@
-import { newId } from './ids';
+import { newId, type AssetId } from './ids';
 import { DEFAULT_PRESET_ID, getPreset, settingsFromPreset } from './presets';
 import {
   CURRENT_SCHEMA_VERSION,
   type Chapter,
+  type ImageFill,
   type LayoutGraph,
   type Page,
   type Panel,
@@ -48,6 +49,23 @@ export function defaultSettings(): ProjectSettings {
   const preset = getPreset(DEFAULT_PRESET_ID);
   if (!preset) throw new Error('Default preset missing');
   return settingsFromPreset(preset);
+}
+
+/** An image fill centred in its frame at "cover" size. */
+export function createImageFill(assetId: AssetId, overrides: Partial<ImageFill> = {}): ImageFill {
+  return {
+    assetId,
+    offsetX: 0,
+    offsetY: 0,
+    scale: 1,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    opacity: 1,
+    blendMode: 'normal',
+    adjustments: [],
+    ...overrides,
+  };
 }
 
 export function createPanel(seed: { x: number; y: number }, overrides: Partial<Panel> = {}): Panel {

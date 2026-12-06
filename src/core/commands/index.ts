@@ -7,6 +7,7 @@ import { layoutCommands } from './handlers/layout';
 import { projectCommands } from './handlers/project';
 import { templateCommands } from './handlers/templates';
 import { shapeCommands } from './handlers/shapes';
+import { assetCommands } from './handlers/assets';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -19,6 +20,7 @@ registerCommands([
   ...layoutCommands,
   ...templateCommands,
   ...shapeCommands,
+  ...assetCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -30,6 +32,7 @@ export * from './handlers/page';
 export * from './handlers/project';
 export * from './handlers/templates';
 export * from './handlers/shapes';
+export * from './handlers/assets';
 export { getCommand, listCommandTypes } from './registry';
 export * from './store';
 export * from './types';

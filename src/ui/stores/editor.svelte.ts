@@ -147,6 +147,8 @@ export class EditorState {
   showNodes = $state(false);
   /** The layout template drawer beside the canvas. */
   templatesOpen = $state(false);
+  /** The asset library drawer beside the canvas (shares the spot with the templates). */
+  assetsOpen = $state(false);
   /** What the shape tool draws. */
   shapeKind = $state<ShapeKind>('rect');
   /** Polygon or path in point-editing mode. */
