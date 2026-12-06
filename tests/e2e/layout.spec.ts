@@ -112,6 +112,72 @@ test('split into rows, split a row, drag the shared divider', async ({ page }) =
   await expect.poll(async () => (await panels(page)).length).toBe(4);
 });
 
+interface LayoutNode {
+  id: string;
+  x: number;
+  y: number;
+  constraint: { type: string };
+}
+
+const nodes = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as LayoutWin;
+    const layout = w.cbpmStore.project.pages[w.cbpmEditor.currentPageId]!.layout as unknown as {
+      nodes: LayoutNode[];
+    };
+    return layout.nodes;
+  });
+
+test('line tool draws bent dividers and T-junctions; nodes drag', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  const [live] = await panels(page);
+  const at = (fx: number, fy: number) => toScreen(page, live!.x + live!.width * fx, live!.y + live!.height * fy);
+  const click = async (fx: number, fy: number) => {
+    const p = await at(fx, fy);
+    await page.mouse.click(p.x, p.y);
+  };
+
+  // A bent divider: top border, a free corner, the right border.
+  await page.keyboard.press('l');
+  await expect(page.getByRole('status').filter({ hasText: 'start a line' })).toBeVisible();
+  await click(0.4, 0);
+  await click(0.4, 0.6);
+  await expect(page.getByRole('status').filter({ hasText: 'Enter to finish' })).toBeVisible();
+  await click(1, 0.6);
+  await expect.poll(async () => (await panels(page)).length).toBe(2);
+
+  // A second divider from the left border ends on the first one as a T-junction.
+  await click(0, 0.3);
+  await click(0.4, 0.3);
+  await expect.poll(async () => (await panels(page)).length).toBe(3);
+  expect((await nodes(page)).filter((n) => n.constraint.type === 'edge')).toHaveLength(1);
+
+  // Drag the free corner 10 mm right; the T-junction slides along its divider.
+  await page.keyboard.press('v');
+  await page.keyboard.press('n');
+  const corner = (await nodes(page)).find((n) => n.constraint.type === 'free')!;
+  const tBefore = (await nodes(page)).find((n) => n.constraint.type === 'edge')!;
+  const start = await toScreen(page, corner.x, corner.y);
+  const end = await toScreen(page, corner.x + 10, corner.y);
+  await page.mouse.move(start.x, start.y);
+  await page.keyboard.down('Control'); // no snapping
+  await page.mouse.down();
+  await page.mouse.move((start.x + end.x) / 2, start.y, { steps: 4 });
+  await page.mouse.move(end.x, end.y, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect
+    .poll(async () => (await nodes(page)).find((n) => n.id === corner.id)!.x)
+    .toBeCloseTo(corner.x + 10, 1);
+  const tAfter = (await nodes(page)).find((n) => n.id === tBefore.id)!;
+  expect(tAfter.x).toBeGreaterThan(tBefore.x);
+  expect((await panels(page)).length).toBe(3);
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await nodes(page)).find((n) => n.id === corner.id)!.x).toBeCloseTo(corner.x, 3);
+});
+
 test('panel styling from the inspector', async ({ page }) => {
   await createComic(page);
   await settle(page);

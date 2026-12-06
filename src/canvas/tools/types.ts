@@ -1,5 +1,5 @@
 import type { CommandDefinition } from '@core/commands';
-import type { EdgeId, ElementId, PageId, PanelId, Point, Project, Rect } from '@core/model';
+import type { EdgeId, ElementId, NodeId, PageId, PanelId, Point, Project, Rect } from '@core/model';
 import type { Renderer } from '../renderer';
 import type { SnapSettings } from './snapping';
 
@@ -41,10 +41,16 @@ export interface ToolContext {
   readonly layoutSelection: LayoutSelection;
   /** Split tool orientation: vertical cuts when true (Tab toggles). */
   readonly splitVertical: boolean;
+  /** Node handles that can be grabbed: every node, or only these. */
+  readonly visibleNodes: 'all' | readonly NodeId[];
   setSelection(ids: readonly ElementId[]): void;
   setLayoutSelection(selection: Partial<LayoutSelection>): void;
   /** Panel or divider under the pointer, for hover outlines. */
-  setLayoutHover(hover: { panel?: PanelId | null; edge?: EdgeId | null }): void;
+  setLayoutHover(hover: { panel?: PanelId | null; edge?: EdgeId | null; node?: NodeId | null }): void;
+  /** Marks a node whose drag the layout refuses (null clears it). */
+  setInvalidNode(id: NodeId | null): void;
+  /** A short message about the gesture in progress; null hides it. */
+  setHint(text: string | null): void;
   panBy(dx: number, dy: number): void;
   /** Runs a command through the UI's document store (rejections become toasts). */
   run<P, R>(def: CommandDefinition<string, P, R>, payload: NoInfer<P>): R | undefined;
@@ -59,6 +65,8 @@ export interface Tool {
   up(ctx: ToolContext, p: ToolPointer): void;
   /** Pointer moves with no gesture in progress; returns the cursor to show (null for the default). */
   hover?(ctx: ToolContext, p: ToolPointer): string | null;
+  /** Keys while the tool is active (Enter, Backspace...). Return true when handled. */
+  key?(ctx: ToolContext, key: string): boolean;
   /** The pointer left the canvas or the tool was switched away. */
   leave?(ctx: ToolContext): void;
   /** Abandons the current gesture (Escape, lost capture, page change). Returns true if one was active. */

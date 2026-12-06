@@ -17,8 +17,29 @@
     type ToolPointer,
   } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
-  import { addGuide, moveGuide, removeGuide, transformElements } from '@core/commands';
-  import { bleedRect, findElement, formatLength, liveArea, type ElementId, type Point } from '@core/model';
+  import Lock from '@lucide/svelte/icons/lock';
+  import LockOpen from '@lucide/svelte/icons/lock-open';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Unlink from '@lucide/svelte/icons/unlink';
+  import { nodeAt, nodesOfEdges } from '@canvas/layoutHit';
+  import {
+    addGuide,
+    deleteLayoutNode,
+    detachLayoutNode,
+    moveGuide,
+    removeGuide,
+    setNodeLock,
+    transformElements,
+  } from '@core/commands';
+  import {
+    bleedRect,
+    findElement,
+    formatLength,
+    liveArea,
+    type ElementId,
+    type NodeId,
+    type Point,
+  } from '@core/model';
   import { Button, ContextMenu, Kbd, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -147,12 +168,22 @@
     get splitVertical() {
       return editor.splitVertical;
     },
+    get visibleNodes() {
+      return visibleNodes;
+    },
     setSelection: (ids) => editor.selectElements(ids),
     setLayoutSelection: (selection) => editor.selectLayout(selection),
     setLayoutHover: (hover) => {
       if (hover.panel !== undefined && hover.panel !== editor.hoveredPanelId)
         editor.hoveredPanelId = hover.panel;
       if (hover.edge !== undefined && hover.edge !== editor.hoveredEdgeId) editor.hoveredEdgeId = hover.edge;
+      if (hover.node !== undefined && hover.node !== editor.hoveredNodeId) editor.hoveredNodeId = hover.node;
+    },
+    setInvalidNode: (id) => {
+      if (id !== editor.invalidNodeId) editor.invalidNodeId = id;
+    },
+    setHint: (text) => {
+      if (text !== editor.canvasHint) editor.canvasHint = text;
     },
     panBy: (dx, dy) => editor.panBy(dx, dy),
     run: (def, payload) => doc.run(def, payload),
@@ -224,24 +255,38 @@
     renderer?.setIsolation(editor.isolatedGroupId);
   });
 
+  const currentPage = $derived(editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined);
+  /** Node handles shown: all of them with N or the line tool, else the selected dividers' nodes. */
+  const visibleNodes = $derived.by((): 'all' | NodeId[] => {
+    if (editor.showNodes || editor.tool === 'line') return 'all';
+    return currentPage ? nodesOfEdges(currentPage.layout, editor.selectedEdgeIds) : [];
+  });
+
   $effect(() => {
     renderer?.setLayoutHighlight({
       hoverPanel: editor.hoveredPanelId,
       hoverEdge: editor.hoveredEdgeId,
       panels: editor.selectedPanelIds,
       edges: editor.selectedEdgeIds,
+      nodes: visibleNodes,
+      hoverNode: editor.hoveredNodeId,
+      invalidNode: editor.invalidNodeId,
     });
   });
 
   /** The tool that handles plain pointer input on the canvas. */
-  const pointerTool = $derived<CanvasToolId>(editor.tool === 'split' ? 'split' : 'select');
+  const pointerTool = $derived<CanvasToolId>(
+    editor.tool === 'split' || editor.tool === 'line' ? editor.tool : 'select',
+  );
   let lastPointer: ToolPointer | null = null;
 
   // Switching tools clears the previous tool's hover feedback.
   $effect(() => {
     void pointerTool;
     untrack(() => {
+      tools.cancel();
       tools.leave();
+      editor.canvasHint = null;
       hoverCursor = null;
       if (lastPointer && renderer && !handMode) hoverCursor = tools.hover(pointerTool, lastPointer);
     });
@@ -256,7 +301,7 @@
 
   /** Double-click a group to edit inside it; double-click empty space to step back out. */
   function ondblclick(e: MouseEvent) {
-    if (!renderer || handMode) return;
+    if (!renderer || handMode || pointerTool !== 'select') return;
     const hit = renderer.hitTest(local(e), editor.isolatedGroupId);
     if (hit?.kind === 'element') {
       const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
@@ -382,10 +427,23 @@
     if (!tools.busy) panning = false;
   }
 
+  let menuNode = $state<NodeId | null>(null);
+
   function oncontextmenu(e: MouseEvent) {
     e.preventDefault();
     if (!renderer || handMode) return;
     tools.cancel();
+    const world = screenToWorld(editor.viewTransform, local(e));
+    const node =
+      currentPage && pointerTool === 'select' && !editor.isolatedGroupId
+        ? nodeAt(currentPage.layout, liveArea(settings), world, 7 / editor.zoom, visibleNodes)
+        : null;
+    menuNode = node;
+    if (node) {
+      stageEl?.focus({ preventScroll: true });
+      menu = { open: true, x: e.clientX, y: e.clientY };
+      return;
+    }
     const hit = renderer.hitTest(local(e), editor.isolatedGroupId);
     if (hit?.kind === 'element' && !editor.selectedElementIds.includes(hit.id))
       editor.selectElements([hit.id]);
@@ -396,7 +454,44 @@
     menu = { open: true, x: e.clientX, y: e.clientY };
   }
 
-  const menuItems = $derived.by((): MenuItem[] => (menu.open ? elementMenuItems(actions) : []));
+  function nodeMenuItems(id: NodeId): MenuItem[] {
+    const pageId = editor.currentPageId;
+    const node = currentPage?.layout.nodes.find((n) => n.id === id);
+    if (!pageId || !node) return [];
+    return [
+      {
+        kind: 'label',
+        label:
+          node.constraint.type === 'edge'
+            ? 'T-junction'
+            : node.constraint.type === 'border'
+              ? 'Border node'
+              : 'Corner node',
+      },
+      {
+        label: node.locked ? 'Unlock node' : 'Lock node',
+        icon: node.locked ? LockOpen : Lock,
+        run: () => doc.run(setNodeLock, { pageId, nodeIds: [id], locked: !node.locked }),
+      },
+      {
+        label: 'Detach from divider',
+        icon: Unlink,
+        disabled: node.constraint.type !== 'edge',
+        run: () => doc.run(detachLayoutNode, { pageId, nodeId: id }),
+      },
+      { kind: 'separator' },
+      {
+        label: 'Delete node',
+        icon: Trash2,
+        danger: true,
+        run: () => doc.run(deleteLayoutNode, { pageId, nodeId: id }),
+      },
+    ];
+  }
+
+  const menuItems = $derived.by((): MenuItem[] =>
+    menu.open ? (menuNode ? nodeMenuItems(menuNode) : elementMenuItems(actions)) : [],
+  );
 
   function onkey(e: KeyboardEvent, down: boolean) {
     modHeld = e.ctrlKey || e.metaKey;
@@ -407,6 +502,20 @@
       return;
     }
     if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')) return;
+    // Enter and Backspace go to the active tool first (finishing or trimming a line).
+    if (
+      down &&
+      (e.key === 'Enter' || e.key === 'Backspace') &&
+      editor.view === 'canvas' &&
+      !e.ctrlKey &&
+      !e.altKey
+    ) {
+      if (tools.key(pointerTool, e.key)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
     // Tab flips the split tool between horizontal and vertical cuts.
     if (
       down &&
@@ -533,11 +642,15 @@
       if (!tools.busy) tools.leave();
     }}
   ></div>
-  {#if editor.tool === 'split'}
+  {#if editor.canvasHint}
+    <div class="tool-hint" role="status">{editor.canvasHint}</div>
+  {:else if editor.tool === 'split'}
     <div class="tool-hint" role="status">
       Click a panel to split it {editor.splitVertical ? 'vertically' : 'horizontally'} · <Kbd>Tab</Kbd> switch ·
       drag for an angle
     </div>
+  {:else if editor.tool === 'line'}
+    <div class="tool-hint" role="status">Click on the border or a divider to start a line</div>
   {/if}
   {#if isolatedLabel}
     <div class="isolation" role="status">

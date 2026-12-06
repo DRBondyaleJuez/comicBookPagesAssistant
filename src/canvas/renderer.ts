@@ -10,6 +10,7 @@ import {
   type ElementId,
   type Guides,
   type LayoutGraph,
+  type NodeId,
   type Page,
   type PanelId,
   type PageId,
@@ -80,6 +81,21 @@ export interface LayoutHighlight {
   hoverEdge: EdgeId | null;
   panels: readonly PanelId[];
   edges: readonly EdgeId[];
+  /** Node handles to show: every node, or the listed ones. */
+  nodes?: 'all' | readonly NodeId[];
+  hoverNode?: NodeId | null;
+  /** A node being dragged to a place the layout refuses (drawn in red). */
+  invalidNode?: NodeId | null;
+}
+
+/** The divider path being drawn with the line tool. */
+export interface LinePreview {
+  points: readonly Point[];
+  /** Where the next point would go (snapped), or null. */
+  cursor: Point | null;
+  /** What the cursor point attaches to. */
+  attach: 'node' | 'border' | 'edge' | 'free' | null;
+  invalid?: boolean;
 }
 
 /** A divider cut being previewed by the split tool, with an error flag. */
@@ -147,6 +163,7 @@ export class Renderer {
   private readonly layoutGroup = new Konva.Group({ listening: false });
   private highlight: LayoutHighlight = { hoverPanel: null, hoverEdge: null, panels: [], edges: [] };
   private splitPreview: SplitPreview | null = null;
+  private linePreview: LinePreview | null = null;
   /** A layout shown instead of the page's while a divider is dragged. */
   private layoutPreview: LayoutGraph | null = null;
   private readonly marquee: Konva.Rect = new Konva.Rect({
@@ -272,6 +289,7 @@ export class Renderer {
     this.pageId = pageId;
     this.layoutPreview = null;
     this.splitPreview = null;
+    this.linePreview = null;
     this.clearElements();
     this.selectedIds = [];
     this.transformer.nodes([]);
@@ -399,6 +417,13 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** Shows the line tool's path; null hides it. */
+  setLinePreview(preview: LinePreview | null) {
+    this.linePreview = preview;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
   /** Draws panels from `layout` instead of the page's (live divider drags); null goes back. */
   previewLayout(layout: LayoutGraph | null) {
     this.layoutPreview = layout;
@@ -473,6 +498,9 @@ export class Renderer {
     if (hoverEdge && !selectedEdges.includes(hoverEdge)) divider(hoverEdge, false);
     for (const id of selectedEdges) divider(id, true);
 
+    this.drawNodeHandles(layout, positions);
+    this.drawLinePreview();
+
     const cut = this.splitPreview;
     if (cut) {
       const stroke = cut.invalid ? this.colors.trim : color;
@@ -498,6 +526,60 @@ export class Renderer {
           }),
         );
       }
+    }
+  }
+
+  /** Node glyphs: square for corners, diamond for T-junctions, circle for border anchors. */
+  private drawNodeHandles(layout: LayoutGraph, positions: Map<NodeId, Point>) {
+    const { nodes, hoverNode, invalidNode } = this.highlight;
+    if (!nodes) return;
+    const ids = nodes === 'all' ? layout.nodes.map((n) => n.id) : nodes;
+    for (const id of ids) {
+      const node = layout.nodes.find((n) => n.id === id);
+      const p = positions.get(id);
+      if (!node || !p) continue;
+      this.layoutGroup.add(
+        nodeGlyph(node.constraint.type, p, this.view.zoom, {
+          stroke: id === invalidNode ? this.colors.trim : this.colors.selection,
+          fill: node.locked ? this.colors.selection : '#ffffff',
+          large: id === hoverNode || id === invalidNode,
+        }),
+      );
+    }
+  }
+
+  private drawLinePreview() {
+    const line = this.linePreview;
+    if (!line) return;
+    const z = this.view.zoom;
+    const stroke = line.invalid ? this.colors.trim : this.colors.selection;
+    const pts = line.cursor ? [...line.points, line.cursor] : [...line.points];
+    if (pts.length >= 2) {
+      this.layoutGroup.add(
+        new Konva.Line({
+          points: pts.flatMap((p) => [p.x, p.y]),
+          stroke,
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+          dash: [5 / z, 3 / z],
+          lineJoin: 'round',
+        }),
+      );
+    }
+    for (const p of line.points) {
+      this.layoutGroup.add(
+        new Konva.Circle({ x: p.x, y: p.y, radius: 3 / z, fill: stroke, strokeEnabled: false }),
+      );
+    }
+    if (line.cursor && line.attach) {
+      const kind = line.attach === 'edge' ? 'edge' : line.attach === 'border' ? 'border' : 'free';
+      this.layoutGroup.add(
+        nodeGlyph(kind, line.cursor, z, {
+          stroke,
+          fill: line.attach === 'node' ? stroke : '#ffffff',
+          large: line.attach !== 'free',
+        }),
+      );
     }
   }
 
@@ -950,6 +1032,21 @@ export class Renderer {
       });
     }
   }
+}
+
+function nodeGlyph(
+  kind: 'free' | 'edge' | 'border',
+  p: Point,
+  zoom: number,
+  style: { stroke: string; fill: string; large: boolean },
+): Konva.Shape {
+  const r = (style.large ? 6 : 4.5) / zoom;
+  const common = { fill: style.fill, stroke: style.stroke, strokeWidth: 1.5, strokeScaleEnabled: false };
+  if (kind === 'border') return new Konva.Circle({ ...common, x: p.x, y: p.y, radius: r });
+  if (kind === 'edge') {
+    return new Konva.RegularPolygon({ ...common, x: p.x, y: p.y, sides: 4, radius: r * 1.3 });
+  }
+  return new Konva.Rect({ ...common, x: p.x - r, y: p.y - r, width: r * 2, height: r * 2 });
 }
 
 /** Adds alpha to a #rrggbb color; other formats are returned unchanged. */

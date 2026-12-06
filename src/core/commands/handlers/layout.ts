@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { Draft } from 'immer';
 import {
+  addPath,
+  deleteNode,
+  detachNode,
   dividerMoves,
   moveNodes,
   relayout,
@@ -23,6 +26,7 @@ import {
   liveArea,
   type EdgeId,
   type LayoutGraph,
+  type NodeId,
   type PanelId,
   type Project,
   type Rect,
@@ -228,7 +232,68 @@ export const setDividerGutter = defineCommand({
   },
 });
 
+export const addDividerPath = defineCommand({
+  type: 'layout.addPath',
+  payload: z.object({
+    pageId: PageIdSchema,
+    /** Polyline corners in page mm; ends should sit on the border, a divider or a node. */
+    points: z.array(PointSchema).min(2).max(200),
+    /** How close (mm) a point must be to a node, divider or the border to attach to it. */
+    snap: z.number().finite().nonnegative().max(50),
+  }),
+  label: (p) => (p.points.length > 2 ? 'Draw dividers' : 'Draw divider'),
+  apply: (draft, { pageId, points, snap }): { nodeIds: NodeId[]; edgeIds: EdgeId[] } => {
+    const { layout, live } = layoutOf(draft, pageId);
+    const result = edit(layout, live, () => addPath(layout, live, points, snap));
+    if (!result.edgeIds.length) throw new CommandError('empty-path', 'The line has no length');
+    return result;
+  },
+});
+
+function requireNode(layout: LayoutGraph, id: NodeId, pageId: string) {
+  const node = layout.nodes.find((n) => n.id === id);
+  if (!node) throw new CommandError('not-found', `Node ${id} is not on page ${pageId}`);
+  return node;
+}
+
+export const setNodeLock = defineCommand({
+  type: 'layout.setNodeLock',
+  payload: z.object({ pageId: PageIdSchema, nodeIds: z.array(NodeIdSchema).min(1), locked: z.boolean() }),
+  label: (p) => (p.locked ? 'Lock node' : 'Unlock node'),
+  apply: (draft, { pageId, nodeIds, locked }) => {
+    const { layout } = layoutOf(draft, pageId);
+    for (const id of nodeIds) requireNode(layout, id, pageId).locked = locked;
+  },
+});
+
+export const detachLayoutNode = defineCommand({
+  type: 'layout.detachNode',
+  payload: z.object({ pageId: PageIdSchema, nodeId: NodeIdSchema }),
+  label: () => 'Detach node',
+  apply: (draft, { pageId, nodeId }) => {
+    const { layout, live } = layoutOf(draft, pageId);
+    requireNode(layout, nodeId, pageId);
+    const ok = edit(layout, live, () => detachNode(layout, live, nodeId));
+    if (!ok) throw new CommandError('not-attached', 'Only nodes sitting on a divider can be detached');
+  },
+});
+
+export const deleteLayoutNode = defineCommand({
+  type: 'layout.deleteNode',
+  payload: z.object({ pageId: PageIdSchema, nodeId: NodeIdSchema }),
+  label: () => 'Delete node',
+  apply: (draft, { pageId, nodeId }): { removed: EdgeId[] } => {
+    const { layout, live } = layoutOf(draft, pageId);
+    requireNode(layout, nodeId, pageId);
+    return edit(layout, live, () => ({ removed: deleteNode(layout, live, nodeId) }));
+  },
+});
+
 export const layoutCommands = [
+  addDividerPath,
+  setNodeLock,
+  detachLayoutNode,
+  deleteLayoutNode,
   splitPanel,
   splitPanelGrid,
   moveLayoutNodes,

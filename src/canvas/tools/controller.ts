@@ -1,9 +1,10 @@
 import { HandTool } from './hand';
 import { SelectTool } from './select';
 import { SplitTool } from './split';
+import { LineTool } from './line';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
-export type CanvasToolId = 'select' | 'hand' | 'split';
+export type CanvasToolId = 'select' | 'hand' | 'split' | 'line';
 
 /**
  * The shared pointer pipeline: a press picks the tool that owns the gesture
@@ -15,6 +16,7 @@ export class ToolController {
     select: new SelectTool(),
     hand: new HandTool(),
     split: new SplitTool(),
+    line: new LineTool(),
   };
   private hovered: Tool | null = null;
   private owner: Tool | null = null;
@@ -26,7 +28,8 @@ export class ToolController {
   }
 
   down(tool: CanvasToolId, p: ToolPointer) {
-    if (this.owner?.busy) return;
+    // Multi-click tools (the line tool) stay busy between presses.
+    if (this.owner?.busy && this.owner !== this.tools[tool]) return;
     this.owner = this.tools[tool];
     this.owner.down(this.context(), p);
     if (!this.owner.busy) this.owner = null;
@@ -49,6 +52,12 @@ export class ToolController {
     if (this.hovered && this.hovered !== next) this.hovered.leave?.(this.context());
     this.hovered = next;
     return next.hover?.(this.context(), p) ?? null;
+  }
+
+  /** Passes a key to the busy tool, or else to `tool`. Returns true when handled. */
+  key(tool: CanvasToolId, key: string): boolean {
+    const target = this.owner?.busy ? this.owner : this.tools[tool];
+    return target.key?.(this.context(), key) ?? false;
   }
 
   /** Clears hover feedback (pointer left, tool changed). */

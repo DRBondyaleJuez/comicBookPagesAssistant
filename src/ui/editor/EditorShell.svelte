@@ -60,6 +60,9 @@
         editor.selectLayout({ panels: [], edges: [] });
         editor.hoveredPanelId = null;
         editor.hoveredEdgeId = null;
+        editor.hoveredNodeId = null;
+        editor.invalidNodeId = null;
+        editor.canvasHint = null;
         editor.isolatedGroupId = null;
         return;
       }

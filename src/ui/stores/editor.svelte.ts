@@ -2,7 +2,7 @@ import { getContext, setContext } from 'svelte';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
-import type { EdgeId, Element, ElementId, PageId, PanelId, Point, Rect } from '@core/model';
+import type { EdgeId, Element, ElementId, NodeId, PageId, PanelId, Point, Rect } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
@@ -38,6 +38,7 @@ interface PersistedLayout {
   guideScope: GuideScope;
   snap: SnapSettings;
   lockRatio: boolean;
+  showNodes: boolean;
 }
 
 /** Elements copied with Ctrl+C / Ctrl+X. */
@@ -65,6 +66,7 @@ function loadLayout(): PersistedLayout {
     guideScope: 'page',
     snap: DEFAULT_SNAP,
     lockRatio: false,
+    showNodes: false,
   };
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
@@ -131,6 +133,13 @@ export class EditorState {
   hoveredEdgeId = $state<EdgeId | null>(null);
   /** The split tool cuts vertically when true (Tab toggles). */
   splitVertical = $state(false);
+  /** Show every layout node's handle (N); otherwise only the selected dividers' nodes. */
+  showNodes = $state(false);
+  hoveredNodeId = $state<NodeId | null>(null);
+  /** A node being dragged somewhere the layout refuses. */
+  invalidNodeId = $state<NodeId | null>(null);
+  /** A short message about the current canvas gesture (e.g. why a drag is refused). */
+  canvasHint = $state<string | null>(null);
 
   leftWidth = $state(240);
   rightWidth = $state(288);
@@ -147,6 +156,12 @@ export class EditorState {
     this.guideScope = layout.guideScope;
     this.snap = layout.snap;
     this.lockRatio = layout.lockRatio;
+    this.showNodes = layout.showNodes;
+  }
+
+  toggleNodes() {
+    this.showNodes = !this.showNodes;
+    this.persistLayout();
   }
 
   selectElements(ids: readonly ElementId[]) {
@@ -278,6 +293,7 @@ export class EditorState {
       guideScope: this.guideScope,
       snap: $state.snapshot(this.snap),
       lockRatio: this.lockRatio,
+      showNodes: this.showNodes,
     };
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
   }

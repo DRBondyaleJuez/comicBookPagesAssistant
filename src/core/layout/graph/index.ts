@@ -6,3 +6,4 @@ export * from './validate';
 export * from './compute';
 export * from './edit';
 export * from './moves';
+export * from './paths';

@@ -113,6 +113,12 @@
       overlayItem('Grid', 'grid'),
       overlayItem('Center lines', 'centerLines'),
       overlayItem('Guides', 'guides'),
+      {
+        label: 'Layout nodes',
+        shortcut: 'N',
+        checked: editor.showNodes,
+        run: () => editor.toggleNodes(),
+      },
       { kind: 'separator' },
       { kind: 'label', label: 'Snapping (hold Ctrl to bypass)' },
       snapItem('Snap while dragging', 'enabled'),

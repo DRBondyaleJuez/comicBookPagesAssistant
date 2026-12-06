@@ -1,6 +1,13 @@
-import { MIN_PANEL_SIZE, moveDivider, moveElements } from '@core/commands';
+import { MIN_PANEL_SIZE, moveDivider, moveElements, moveLayoutNodes } from '@core/commands';
 import { elementBounds, rectFromPoints, rectsIntersect, unionRects, type SnapGuide } from '@core/geometry';
-import { dividerMoves, moveNodes, relayout, snapshotPanels, validateLayout } from '@core/layout';
+import {
+  computeLayout,
+  dividerMoves,
+  moveNodes,
+  relayout,
+  snapshotPanels,
+  validateLayout,
+} from '@core/layout';
 import {
   findElement,
   flattenElements,
@@ -8,10 +15,11 @@ import {
   type Element,
   type ElementId,
   type LayoutGraph,
+  type NodeId,
   type PanelId,
   type Point,
 } from '@core/model';
-import { dividerAt, dividerCursor, dividerSegment, panelAt } from '../layoutHit';
+import { dividerAt, dividerCursor, dividerSegment, nodeAt, panelAt } from '../layoutHit';
 import { layoutGuide, layoutSnapValues, snapValue } from './layoutSnap';
 import { snapMovingBox, snapTargets, type SnapContext } from './snapping';
 import type { Tool, ToolContext, ToolPointer } from './types';
@@ -20,6 +28,9 @@ import type { Tool, ToolContext, ToolPointer } from './types';
 export const DRAG_THRESHOLD = 3;
 /** Screen px around a thin divider that still grabs it. */
 const DIVIDER_GRAB_PX = 5;
+/** Screen px around a node handle that grabs it. */
+const NODE_GRAB_PX = 7;
+const REFUSED = 'Dividers can only meet at nodes, and panels need some room';
 
 type Gesture =
   | {
@@ -46,6 +57,17 @@ type Gesture =
       dragging: boolean;
     }
   | {
+      kind: 'node';
+      pointerId: number;
+      start: Point;
+      startScreen: Point;
+      nodeId: NodeId;
+      origin: Point;
+      dragging: boolean;
+      /** Last accepted position, or null while nothing valid has been previewed. */
+      target: Point | null;
+    }
+  | {
       kind: 'divider';
       pointerId: number;
       start: Point;
@@ -67,6 +89,23 @@ export class SelectTool implements Tool {
   readonly id = 'select';
   readonly cursor = 'default';
   private gesture: Gesture | null = null;
+  /** Layout drags recompute at most once per animation frame. */
+  private frame: number | null = null;
+  private pending: (() => void) | null = null;
+
+  private schedule(work: () => void) {
+    this.pending = work;
+    if (this.frame !== null) return;
+    this.frame = requestAnimationFrame(() => this.flush());
+  }
+
+  private flush() {
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    const work = this.pending;
+    this.pending = null;
+    work?.();
+  }
 
   get busy() {
     return this.gesture !== null;
@@ -80,6 +119,24 @@ export class SelectTool implements Tool {
 
     const page = ctx.project.pages[ctx.pageId];
     const layoutHits = !ctx.container && page && !(hit?.kind === 'element' && hit.layer === 'above');
+    const nodeId =
+      layoutHits && page
+        ? nodeAt(page.layout, ctx.live, p.world, NODE_GRAB_PX / ctx.zoom, ctx.visibleNodes)
+        : null;
+    if (nodeId && page) {
+      const origin = computeLayout(page.layout, ctx.live).positions.get(nodeId)!;
+      this.gesture = {
+        kind: 'node',
+        pointerId: p.pointerId,
+        start: p.world,
+        startScreen: p.screen,
+        nodeId,
+        origin,
+        dragging: false,
+        target: null,
+      };
+      return;
+    }
     const edgeId =
       layoutHits && page ? dividerAt(page.layout, ctx.live, p.world, DIVIDER_GRAB_PX / ctx.zoom) : null;
     if (edgeId) {
@@ -146,6 +203,13 @@ export class SelectTool implements Tool {
       return hit.locked ? null : 'move';
     }
     if (page && !ctx.container && hit?.kind !== 'transformer' && hit?.kind !== 'guide') {
+      const node = nodeAt(page.layout, ctx.live, p.world, NODE_GRAB_PX / ctx.zoom, ctx.visibleNodes);
+      ctx.setLayoutHover({ node });
+      if (node) {
+        ctx.setLayoutHover({ panel: null, edge: null });
+        const locked = page.layout.nodes.find((n) => n.id === node)?.locked;
+        return locked ? 'not-allowed' : 'move';
+      }
       const edge = dividerAt(page.layout, ctx.live, p.world, DIVIDER_GRAB_PX / ctx.zoom);
       if (edge) {
         ctx.setLayoutHover({ panel: null, edge });
@@ -155,13 +219,13 @@ export class SelectTool implements Tool {
       const panel = hit ? null : panelAt(page.layout, ctx.live, p.world);
       ctx.setLayoutHover({ panel, edge: null });
     } else {
-      ctx.setLayoutHover({ panel: null, edge: null });
+      ctx.setLayoutHover({ panel: null, edge: null, node: null });
     }
     return hit?.kind === 'element' && !hit.locked ? 'move' : null;
   }
 
   leave(ctx: ToolContext) {
-    ctx.setLayoutHover({ panel: null, edge: null });
+    ctx.setLayoutHover({ panel: null, edge: null, node: null });
   }
 
   move(ctx: ToolContext, p: ToolPointer) {
@@ -169,10 +233,15 @@ export class SelectTool implements Tool {
     if (!g || g.pointerId !== p.pointerId || !ctx.pageId) return;
     const travelled = Math.hypot(p.screen.x - g.startScreen.x, p.screen.y - g.startScreen.y);
 
-    if (g.kind === 'divider') {
+    if (g.kind === 'divider' || g.kind === 'node') {
       if (!g.dragging && travelled < DRAG_THRESHOLD) return;
       g.dragging = true;
-      this.dragDivider(ctx, g, p);
+      const pointer = { ...p };
+      this.schedule(() => {
+        if (this.gesture !== g) return;
+        if (g.kind === 'divider') this.dragDivider(ctx, g, pointer);
+        else this.dragNode(ctx, g, pointer);
+      });
       return;
     }
 
@@ -226,7 +295,21 @@ export class SelectTool implements Tool {
   up(ctx: ToolContext, p: ToolPointer) {
     const g = this.gesture;
     if (!g || g.pointerId !== p.pointerId) return;
+    this.flush();
     this.gesture = null;
+    if (g.kind === 'node') {
+      ctx.renderer.setSmartGuides([]);
+      ctx.setInvalidNode(null);
+      ctx.setHint(null);
+      if (g.dragging && g.target && ctx.pageId) {
+        ctx.run(moveLayoutNodes, {
+          pageId: ctx.pageId,
+          moves: [{ nodeId: g.nodeId, x: round(g.target.x), y: round(g.target.y) }],
+        });
+      }
+      ctx.renderer.previewLayout(null);
+      return;
+    }
     if (g.kind === 'marquee') {
       ctx.renderer.setMarquee(null);
       if (!g.dragging) this.clickPanel(ctx, g.panel, p.shift);
@@ -264,10 +347,15 @@ export class SelectTool implements Tool {
     const g = this.gesture;
     if (!g) return false;
     this.gesture = null;
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.pending = null;
     ctx.renderer.setMarquee(null);
     ctx.renderer.setSmartGuides([]);
+    ctx.setInvalidNode(null);
+    ctx.setHint(null);
     if (g.kind === 'move') ctx.renderer.endPreview();
-    else if (g.kind === 'divider') ctx.renderer.previewLayout(null);
+    else if (g.kind === 'divider' || g.kind === 'node') ctx.renderer.previewLayout(null);
     else ctx.setSelection(g.base);
     return true;
   }
@@ -322,6 +410,46 @@ export class SelectTool implements Tool {
       g.delta = delta;
       ctx.renderer.previewLayout(preview);
     }
+    ctx.setHint(preview ? null : REFUSED);
+  }
+
+  /**
+   * Previews a node drag. Free nodes snap their x and y to other nodes,
+   * guides, halves and thirds; border nodes and T-junctions slide along their
+   * host. A position the layout refuses marks the node red and keeps the last
+   * valid layout on screen.
+   */
+  private dragNode(ctx: ToolContext, g: Extract<Gesture, { kind: 'node' }>, p: ToolPointer) {
+    const page = ctx.pageId ? ctx.project.pages[ctx.pageId] : undefined;
+    const node = page?.layout.nodes.find((n) => n.id === g.nodeId);
+    if (!page || !node) return;
+    if (node.locked) {
+      ctx.setHint('This node is locked');
+      return;
+    }
+    const target = { x: g.origin.x + p.world.x - g.start.x, y: g.origin.y + p.world.y - g.start.y };
+    const guides: SnapGuide[] = [];
+    if (!p.mod) {
+      for (const axis of ['x', 'y'] as const) {
+        const snapped = snapValue(
+          target[axis],
+          layoutSnapValues(ctx, page.layout, axis, undefined, [g.nodeId]),
+          ctx.zoom,
+        );
+        if (snapped !== null) {
+          target[axis] = snapped;
+          guides.push(layoutGuide(ctx.live, axis, snapped));
+        }
+      }
+    }
+    ctx.renderer.setSmartGuides(guides);
+    const preview = previewNodeMove(page.layout, ctx.live, g.nodeId, target);
+    if (preview) {
+      g.target = target;
+      ctx.renderer.previewLayout(preview);
+    }
+    ctx.setInvalidNode(preview ? null : g.nodeId);
+    ctx.setHint(preview ? null : REFUSED);
   }
 
   /** Unlocked, visible top-level elements touching the rectangle. */
@@ -365,6 +493,20 @@ export function previewDividerMove(
   const copy = structuredClone(layout) as LayoutGraph;
   const before = snapshotPanels(copy, live);
   moveNodes(copy, live, dividerMoves(copy, live, edgeId, delta, keepAngle));
+  relayout(copy, live, before);
+  return validateLayout(copy, live, { minPanelSize: MIN_PANEL_SIZE }).length ? null : copy;
+}
+
+/** The layout after moving one node, or null if that would break it. */
+export function previewNodeMove(
+  layout: LayoutGraph,
+  live: ToolContext['live'],
+  nodeId: NodeId,
+  target: Point,
+): LayoutGraph | null {
+  const copy = structuredClone(layout) as LayoutGraph;
+  const before = snapshotPanels(copy, live);
+  moveNodes(copy, live, [{ nodeId, x: target.x, y: target.y }]);
   relayout(copy, live, before);
   return validateLayout(copy, live, { minPanelSize: MIN_PANEL_SIZE }).length ? null : copy;
 }

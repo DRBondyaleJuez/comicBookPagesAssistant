@@ -157,6 +157,10 @@ export function handleShortcut(
     return true;
   }
 
+  if (key === 'n' && editor.view === 'canvas') {
+    editor.toggleNodes();
+    return true;
+  }
   const tool = TOOLS.find((t) => t.key.toLowerCase() === key && !t.comingIn);
   if (tool) {
     editor.tool = tool.id;
