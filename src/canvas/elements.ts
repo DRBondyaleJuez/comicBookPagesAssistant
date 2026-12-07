@@ -1,6 +1,8 @@
 import Konva from 'konva';
 import { burstPoints, floatingImageFrame, maskRegions } from '@core/geometry';
+import { layoutBoxText, type TextLayout } from '@core/text';
 import type {
+  AutoFit,
   BalloonElement,
   Element,
   Fill,
@@ -13,9 +15,7 @@ import type {
 } from '@core/model';
 
 import { IMAGE_PLACEHOLDER, nativeContext, paintImageFill, type ImageResolver } from './images';
-
-/** Points to mm. */
-export const PT_TO_MM = 25.4 / 72;
+import { drawTextLayout } from './text';
 
 export function fillColor(fill: Fill): string | undefined {
   if (fill.type === 'color') return fill.color;
@@ -89,7 +89,7 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       group.add(imageNode(e, look));
       break;
     case 'text':
-      group.add(textNode(e.text, e.style, e.x, e.y, e.width, e.height));
+      group.add(textShape(e.text, e.style, e, e.autoFit));
       break;
     case 'balloon':
       for (const node of balloonNodes(e)) group.add(node);
@@ -276,34 +276,37 @@ function shapeNodes(e: ShapeElement, look: ElementLook): Konva.Shape[] {
   return nodes;
 }
 
-export function textNode(
+/**
+ * A text block in a box (page mm, before rotation), laid out with the core
+ * text engine so wrapping and auto-fit match what the commands computed.
+ * The hit area is the whole box.
+ */
+export function textShape(
   text: string,
   style: TextStyle,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): Konva.Text {
-  let content = style.allCaps ? text.toLocaleUpperCase() : text;
-  if (style.orientation === 'vertical') content = [...content].join('\n');
-  return new Konva.Text({
+  box: { x: number; y: number; width: number; height: number },
+  autoFit: AutoFit = 'none',
+): Konva.Shape {
+  let layout: TextLayout | null = null;
+  const { x, y, width, height } = box;
+  return new Konva.Shape({
+    name: 'text-content',
     x,
     y,
     width,
     height,
-    text: content,
-    fontFamily: style.fontFamily,
-    fontSize: style.fontSize * PT_TO_MM,
-    fontStyle: `${style.italic ? 'italic ' : ''}${style.fontWeight}`,
-    fill: style.color,
-    align: style.align,
-    verticalAlign: style.verticalAlign,
-    lineHeight: style.lineHeight,
-    letterSpacing: style.letterSpacing,
-    stroke: style.outline.width > 0 ? style.outline.color : undefined,
-    strokeWidth: style.outline.width,
-    fillAfterStrokeEnabled: true,
-    wrap: 'word',
+    // Never painted (sceneFunc draws the text); it makes the box clickable.
+    fill: '#000000',
+    sceneFunc(ctx) {
+      layout ??= layoutBoxText(text, style, { width, height }, autoFit);
+      drawTextLayout(nativeContext(ctx as unknown as { _context: unknown }), layout, style);
+    },
+    hitFunc(ctx, shape) {
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.closePath();
+      ctx.fillShape(shape);
+    },
   });
 }
 
@@ -386,14 +389,12 @@ function balloonNodes(e: BalloonElement): (Konva.Shape | Konva.Group)[] {
 
   const pad = e.padding;
   nodes.push(
-    textNode(
-      e.text,
-      e.style,
-      e.x + pad,
-      e.y + pad,
-      Math.max(0, e.width - pad * 2),
-      Math.max(0, e.height - pad * 2),
-    ),
+    textShape(e.text, e.style, {
+      x: e.x + pad,
+      y: e.y + pad,
+      width: Math.max(0, e.width - pad * 2),
+      height: Math.max(0, e.height - pad * 2),
+    }),
   );
   return nodes;
 }

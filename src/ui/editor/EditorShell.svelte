@@ -17,6 +17,7 @@
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
+  import { getFontRegistry } from '@services/fonts';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -69,6 +70,7 @@
         editor.canvasHint = null;
         editor.isolatedGroupId = null;
         editor.editingShapeId = null;
+        editor.textEdit = null;
         actions.cancelCrop();
         return;
       }
@@ -84,6 +86,12 @@
       if (editor.isolatedGroupId && !ids.has(editor.isolatedGroupId)) editor.isolatedGroupId = null;
       editor.selectElements(editor.selectedElementIds.filter((id) => ids.has(id)));
     });
+  });
+
+  // Uploaded fonts are registered with the browser so text can use them.
+  const fontRegistry = getFontRegistry();
+  $effect(() => {
+    void fontRegistry.sync({ fonts: doc.project.fonts });
   });
 
   // Image files dropped or pasted anywhere in the editor go into the asset library.
@@ -120,7 +128,7 @@
   }
   function onpaste(e: ClipboardEvent) {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
     const files = imageFiles(e.clipboardData?.files);
     if (!files.length) return;
     e.preventDefault();

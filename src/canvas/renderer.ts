@@ -31,6 +31,7 @@ import {
   type ImageUrlResolver,
 } from './images';
 import { screenToWorld, worldToScreen, type View } from './viewport';
+import { fontsOf, fontsReady, installTextMeasurer, loadFonts, onFontsLoaded } from './text';
 
 export interface OverlayOptions {
   trim: boolean;
@@ -191,6 +192,9 @@ export class Renderer {
   private hoverId: ElementId | null = null;
   private isolatedId: ElementId | null = null;
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeFonts: () => void;
+  /** The text being edited in place; its canvas text is hidden under the editor. */
+  private editingTextId: ElementId | null = null;
   private readonly interaction = new Konva.Layer();
   private readonly transformer: Konva.Transformer;
   private readonly smartGroup = new Konva.Group({ listening: false });
@@ -314,10 +318,14 @@ export class Renderer {
     this.stage.add(this.interaction);
     this.applyColors();
     this.unsubscribe = store.subscribe(() => this.update());
+    installTextMeasurer();
+    // New font metrics: rebuild every text node.
+    this.unsubscribeFonts = onFontsLoaded(() => this.redrawText());
   }
 
   destroy() {
     this.unsubscribe();
+    this.unsubscribeFonts();
     this.imageLoader?.dispose();
     this.stage.destroy();
     this.elementNodes.clear();
@@ -368,6 +376,7 @@ export class Renderer {
       this.drawSmartGuides();
       this.drawLayoutOverlay();
     }
+    this.fitAnchors();
     this.transformer.forceUpdate();
     this.stage.batchDraw();
   }
@@ -407,6 +416,30 @@ export class Renderer {
     this.marquee.setAttrs({ stroke: this.colors.selection, fill: this.colors.selection, opacity: 1 });
   }
 
+  /** Rebuilds the element nodes (fonts finished loading). */
+  private redrawText() {
+    const page = this.pageId ? this.store.project.pages[this.pageId] : undefined;
+    if (!page) return;
+    this.clearElements();
+    this.drawElements(page);
+    this.attachTransformer();
+    this.stage.batchDraw();
+  }
+
+  /** Hides an element's canvas text while it is edited in place; null shows it again. */
+  setEditingText(id: ElementId | null) {
+    this.editingTextId = id;
+    this.applyEditingText();
+    this.stage.batchDraw();
+  }
+
+  private applyEditingText() {
+    for (const { node, element } of this.nodeIndex.values()) {
+      if (element.type !== 'text' && element.type !== 'balloon') continue;
+      node.findOne('.text-content')?.visible(element.id !== this.editingTextId);
+    }
+  }
+
   // ---------- selection & interaction ----------
 
   /** Attaches the transform handles to these top-level elements. */
@@ -423,8 +456,31 @@ export class Renderer {
     const locked = entries.some((e) => e.element.locked);
     this.transformer.nodes(entries.map((e) => e.node));
     this.transformer.setAttrs({ resizeEnabled: !locked, rotateEnabled: !locked });
+    this.fitAnchors();
     this.transformer.forceUpdate();
     this.drawMaskGuide();
+  }
+
+  /**
+   * Small selections (on screen) drop their side handles so the corners stay
+   * apart and the middle stays clickable (double-click to type, drag to move).
+   */
+  private fitAnchors() {
+    const nodes = this.transformer.nodes();
+    if (!nodes.length) return;
+    // Screen size of the selection (client rects include the zoom).
+    const rects = nodes.map((n) => n.getClientRect({ skipShadow: true, skipStroke: true }));
+    const width = Math.max(...rects.map((r) => r.x + r.width)) - Math.min(...rects.map((r) => r.x));
+    const height = Math.max(...rects.map((r) => r.y + r.height)) - Math.min(...rects.map((r) => r.y));
+    const SMALL = 36;
+    this.transformer.enabledAnchors([
+      'top-left',
+      'top-right',
+      'bottom-left',
+      'bottom-right',
+      ...(height < SMALL ? [] : ['middle-left', 'middle-right']),
+      ...(width < SMALL ? [] : ['top-center', 'bottom-center']),
+    ]);
   }
 
   /** Shows what a selected floating image's break-out mask keeps. */
@@ -1213,7 +1269,15 @@ export class Renderer {
     this.nodeIndex = new Map();
     for (const entry of this.elementNodes.values()) this.indexNode(entry.element, entry.node);
     this.applyIsolation();
+    this.applyEditingText();
     this.drawHover();
+    // Web fonts load on demand; redraw once the page's fonts are in.
+    const fonts = fontsOf(page.elements);
+    if (!fontsReady(fonts)) {
+      void loadFonts(fonts).then(() => {
+        if (this.pageId === page.id) this.redrawText();
+      });
+    }
   }
 
   private indexNode(element: Element, node: Konva.Group) {

@@ -1,5 +1,6 @@
 import type { CommandDefinition } from '@core/commands';
 import type {
+  BalloonElement,
   EdgeId,
   ElementId,
   ImageFill,
@@ -10,6 +11,7 @@ import type {
   Project,
   Rect,
   ShapeKind,
+  TextElement,
 } from '@core/model';
 import type { CropView } from '../cropHandles';
 import type { Renderer } from '../renderer';
@@ -67,6 +69,8 @@ export interface ToolContext {
   /** Ends crop mode, keeping the framing as one undo step. */
   finishCrop(): void;
   setSelection(ids: readonly ElementId[]): void;
+  /** Opens the in-place text editor on a text or balloon (new ones are added when typing ends). */
+  editText(element: TextElement | BalloonElement, isNew: boolean): void;
   setLayoutSelection(selection: Partial<LayoutSelection>): void;
   /** Panel or divider under the pointer, for hover outlines. */
   setLayoutHover(hover: { panel?: PanelId | null; edge?: EdgeId | null; node?: NodeId | null }): void;

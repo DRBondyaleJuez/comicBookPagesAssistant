@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Next up: 6.1. The document schema is at version 5.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1 done). Next up: 6.2. The document schema is at version 6.
 
 ---
 
@@ -650,7 +650,7 @@ Build the Image Editor modal (opened from the inspector or by pressing I on a fi
 ## Phase 6: Text, balloons and lettering
 
 ### 6.1 Text boxes and fonts
-- [ ] **What it does:** Text boxes with font family, size, weight, italic, color, outline, shadow, alignment, spacing, vertical orientation, rotation and auto-fit, using bundled comic fonts or your own uploaded fonts.
+- [x] **What it does:** Text boxes with font family, size, weight, italic, color, outline, shadow, alignment, spacing, vertical orientation, rotation and auto-fit, using bundled comic fonts or your own uploaded fonts.
 
 **Prompt**
 ```
@@ -662,6 +662,17 @@ Add text elements and font management.
 - Make sure fonts are loaded before rendering thumbnails or exporting.
 ```
 **Commit:** `feat(text): add text boxes with rich typography, vertical text, auto-fit, custom fonts and text styles`
+
+**Notes:**
+- Schema 6: text styles gained `shadow`, letter spacing became a share of the font size, text got an `autoWidth` auto-fit mode and a `styleId` link, the project gained `textStyles` (seeded with Dialogue, Caption and SFX, fixed ids `tst_dialogue`, `tst_caption`, `tst_sfx`), and `FontRef` gained `hash`, `fileName`, `mime`, `bytes`, `weight` and `italic`.
+- Layout lives in `src/core/text` (pure): word wrap, justify, letter spacing, vertical columns read right to left, shrink-to-fit by binary search, and `fitText` for auto-width and grow-height boxes. Measuring is pluggable: Node uses rough per-character widths; the canvas installs a 2D-canvas measurer (`src/canvas/text.ts`).
+- Commands: `text.update`, `textStyle.add|update|remove` (updating a style restyles every linked text on every page), `font.add|remove`. `element.add` and `element.transform` refit auto-sized text; resizing auto-width text by hand turns it into grow-height. Restyling a linked text by hand detaches it.
+- Canvas text is drawn from the layout: the outline is stroked at twice its width under the fill so it sits outside the letters, and the shadow is drawn once underneath. Web fonts load on demand (`loadFonts`), and text is redrawn when they finish.
+- Text tool (T): click starts auto-width text anchored per alignment, drag draws a fixed box, click a text to edit it. Double-click or Enter edits in place with a `contenteditable="plaintext-only"` overlay (native spellcheck, plain-text paste). Esc, Ctrl+Enter or clicking outside finishes; an emptied text is deleted, and a new empty one is never added.
+- Inspector "Text" panel: text style (apply, save as new, rename, delete, update from selection, detach), font picker that shows each family in its own face (search, keyboard), size in pt, weight, italic, all caps, color, alignment, vertical alignment, line height, letter spacing, direction, box mode, outline, shadow.
+- Font manager: upload TTF/OTF/WOFF/WOFF2 (checked with the FontFace API, stored by hash with the images, family, weight and style guessed from the file name and editable before adding). `FontRegistry.sync` registers a project's fonts when the editor opens.
+- Page thumbnails draw real text (SVG) from the same layout. Exports (7.1) will call `loadFonts` and `FontRegistry.sync` before rendering.
+- Also fixed: small selections hide their side handles so a double-click reaches the element; pressing a handle without moving no longer adds an undo step; the document can no longer scroll behind the app (hidden labels in the inspector stretched it).
 
 ### 6.2 Speech balloons, thought clouds and captions
 - [ ] **What it does:** Balloon tools for speech (oval or rounded), thought clouds with trailing bubbles, caption boxes, shouts/bursts, whispers and electronic speech, with draggable curved tails and auto-sizing around the text.

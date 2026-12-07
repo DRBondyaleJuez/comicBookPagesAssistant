@@ -1,3 +1,4 @@
+import { defaultTextStyles } from './factories';
 import { CURRENT_SCHEMA_VERSION, ProjectSchema, type Project } from './schema';
 
 export interface Migration {
@@ -86,6 +87,37 @@ export const MIGRATIONS: Migration[] = [
           Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
         ),
         schemaVersion: 5,
+      };
+    },
+  },
+  {
+    from: 5,
+    description: 'Text gained shadows and project text styles; letter spacing became a share of the size.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; children?: Raw[]; style?: Raw };
+      const style = (s: Raw | undefined): Raw | undefined =>
+        s && {
+          shadow: null,
+          ...s,
+          // Letter spacing used to be in mm; nothing set it, so start from none.
+          letterSpacing: 0,
+        };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'text' || e.type === 'balloon'
+            ? { ...e, style: style(e.style) }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        textStyles: doc.textStyles ?? defaultTextStyles(),
+        schemaVersion: 6,
       };
     },
   },

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatLength, liveArea } from '@core/model';
+  import { formatLength, liveArea, type BalloonElement, type TextElement } from '@core/model';
   import { Panel, Tabs, Toggle } from '../components';
   import PageStoryPanel from '../story/PageStoryPanel.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -15,6 +15,7 @@
   import BackgroundInspector from '../assets/BackgroundInspector.svelte';
   import FloatingImageInspector from '../assets/FloatingImageInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
+  import TextInspector from '../text/TextInspector.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -38,6 +39,11 @@
 
   const selectedShapes = $derived(selectedElements.filter((e) => e.type === 'shape'));
   const selectedImages = $derived(selectedElements.filter((e) => e.type === 'image'));
+  const selectedTexts = $derived(
+    selectedElements.filter(
+      (e): e is TextElement | BalloonElement => e.type === 'text' || e.type === 'balloon',
+    ),
+  );
   const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const selectedPanels = $derived(
     page ? page.layout.panels.filter((p) => editor.selectedPanelIds.includes(p.id)) : [],
@@ -75,6 +81,9 @@
             image={selectedShapes[0]!.fill.image}
           />
         {/if}
+      {/if}
+      {#if selectedTexts.length && selectedTexts.length === selectedElements.length}
+        <TextInspector elements={selectedTexts} />
       {/if}
       {#if selectedImages.length && selectedImages.length === selectedElements.length && pageId}
         <FloatingImageInspector {pageId} images={selectedImages} />
@@ -153,6 +162,8 @@
     border-bottom: 1px solid var(--color-border);
   }
   .scroll {
+    /* Contains absolutely positioned bits (visually hidden labels) so they never stretch the page. */
+    position: relative;
     flex: 1;
     overflow: auto;
   }

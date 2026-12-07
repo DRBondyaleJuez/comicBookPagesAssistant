@@ -39,6 +39,6 @@ export const TOOLS: readonly ToolInfo[] = [
   { id: 'split', label: 'Split panels', key: 'S', icon: SquareSplitHorizontal },
   { id: 'line', label: 'Divider lines', key: 'L', icon: PenLine },
   { id: 'shape', label: 'Shapes', key: 'R', icon: Shapes },
-  { id: 'text', label: 'Text', key: 'T', icon: Type, comingIn: 'Phase 6' },
+  { id: 'text', label: 'Text', key: 'T', icon: Type },
   { id: 'balloon', label: 'Balloons', key: 'B', icon: MessageCircle, comingIn: 'Phase 6' },
 ];

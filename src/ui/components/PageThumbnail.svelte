@@ -1,7 +1,16 @@
 <script lang="ts">
   import { burstPoints } from '@core/geometry';
   import { computePanels, polygonPath } from '@core/layout';
-  import { bleedRect, type Element, type Page, type ProjectSettings } from '@core/model';
+  import {
+    bleedRect,
+    type AutoFit,
+    type Element,
+    type Page,
+    type ProjectSettings,
+    type Rect,
+    type TextStyle,
+  } from '@core/model';
+  import { fontStack, layoutBoxText } from '@core/text';
 
   interface Props {
     page: Page;
@@ -43,6 +52,32 @@
   }
 </script>
 
+{#snippet text(content: string, style: TextStyle, area: Rect, fit: AutoFit)}
+  {@const layout = layoutBoxText(content, style, area, fit)}
+  <text
+    font-family={fontStack(style.fontFamily)}
+    font-size={layout.font.size}
+    font-weight={style.fontWeight}
+    font-style={style.italic ? 'italic' : 'normal'}
+    fill={style.color}
+    stroke={style.outline.width > 0 ? style.outline.color : 'none'}
+    stroke-width={style.outline.width * 2 * layout.scale}
+    stroke-linejoin="round"
+    paint-order="stroke"
+    dominant-baseline="central"
+    text-anchor={layout.vertical ? 'middle' : 'start'}
+  >
+    {#each layout.runs as run, i (i)}
+      <tspan
+        x={run.chars ? run.chars.map((c) => area.x + run.x + c).join(' ') : area.x + run.x}
+        y={area.y + run.y}
+      >
+        {run.text}
+      </tspan>
+    {/each}
+  </text>
+{/snippet}
+
 {#snippet element(e: Element)}
   {#if e.visible}
     <g transform="rotate({e.rotation} {e.x + e.width / 2} {e.y + e.height / 2})" opacity={e.opacity}>
@@ -56,19 +91,23 @@
           stroke="#17161c"
           stroke-width="0.6"
         />
+        {#if e.type === 'balloon'}
+          {@render text(
+            e.text,
+            e.style,
+            {
+              x: e.x + e.padding,
+              y: e.y + e.padding,
+              width: Math.max(1, e.width - e.padding * 2),
+              height: Math.max(1, e.height - e.padding * 2),
+            },
+            'shrinkText',
+          )}
+        {/if}
       {:else if outline(e) && e.type === 'shape'}
         <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
       {:else if e.type === 'text'}
-        {#each [0.3, 0.55, 0.8] as f (f)}
-          <line
-            x1={e.x + e.width * 0.1}
-            x2={e.x + e.width * 0.9}
-            y1={e.y + e.height * f}
-            y2={e.y + e.height * f}
-            stroke={e.style.color}
-            stroke-width={Math.max(0.6, e.height * 0.08)}
-          />
-        {/each}
+        {@render text(e.text, e.style, e, e.autoFit)}
       {:else}
         <rect
           x={e.x}

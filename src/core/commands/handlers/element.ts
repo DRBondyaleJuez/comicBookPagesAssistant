@@ -17,6 +17,7 @@ import {
 } from '../../model';
 import { CommandError, defineCommand } from '../types';
 import { requirePage } from './helpers';
+import { refit } from './text';
 
 function requireElement(page: Draft<Page>, id: ElementId) {
   const found = findElement(page.elements as Element[], id);
@@ -54,11 +55,16 @@ export const addElements = defineCommand({
   apply: (draft, { pageId, elements, index }): { ids: ElementId[] } => {
     const page = requirePage(draft, pageId);
     const existing = new Set(allElementIds(page.elements as Element[]));
-    for (const id of allElementIds(elements)) {
+    const ids = new Set<string>(allElementIds(elements));
+    for (const id of ids) {
       if (existing.has(id)) throw new CommandError('duplicate-id', `Element ${id} already exists`);
       existing.add(id);
     }
     page.elements.splice(index ?? page.elements.length, 0, ...(elements as Draft<Element>[]));
+    for (const e of flattenElements(page.elements as Element[])) {
+      if (ids.has(e.id) && (e.type === 'text' || e.type === 'balloon')) refit(e);
+    }
+    refitGroups(page.elements as Element[]);
     return { ids: elements.map((e) => e.id) };
   },
 });
@@ -113,11 +119,17 @@ export const transformElements = defineCommand({
     const page = requirePage(draft, pageId);
     for (const c of changes) {
       const e = requireElement(page, c.id).element as Element;
+      const resized =
+        (c.width !== undefined && Math.abs(c.width - e.width) > 1e-6) ||
+        (c.height !== undefined && Math.abs(c.height - e.height) > 1e-6);
       setElementBox(
         e,
         { x: c.x ?? e.x, y: c.y ?? e.y, width: c.width ?? e.width, height: c.height ?? e.height },
         c.rotation ?? e.rotation,
       );
+      // Resizing auto-width text by hand fixes its width; the height still follows the text.
+      if (resized && e.type === 'text' && e.autoFit === 'autoWidth') e.autoFit = 'growBox';
+      if (resized && (e.type === 'text' || e.type === 'balloon')) refit(e);
     }
     refitGroups(page.elements as Element[]);
   },

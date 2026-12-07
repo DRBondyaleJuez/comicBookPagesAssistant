@@ -181,6 +181,7 @@ describe('page commands', () => {
         letterSpacing: 0,
         orientation: 'horizontal',
         outline: { color: '#ffffff', width: 0 },
+        shadow: null,
       },
       fill: { type: 'color', color: '#ffffff' },
       stroke: { color: '#000000', width: 0.4, dash: [] },

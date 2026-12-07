@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -22,6 +22,7 @@ export const AssetIdSchema = idSchema('asset');
 export const FontIdSchema = idSchema('font');
 export const TemplateIdSchema = idSchema('template');
 export const AdjustmentIdSchema = idSchema('adjustment');
+export const TextStyleIdSchema = idSchema('textStyle');
 
 const length = z.number().finite();
 const positiveLength = z.number().finite().positive();
@@ -348,18 +349,40 @@ export const TextStyleSchema = z.object({
   align: z.enum(['left', 'center', 'right', 'justify']),
   verticalAlign: z.enum(['top', 'middle', 'bottom']),
   lineHeight: z.number().positive(),
-  letterSpacing: z.number(),
+  /** Extra space between letters, as a share of the font size (0.1 = 10 %). */
+  letterSpacing: z.number().min(-0.5).max(2),
+  /** Vertical stacks letters top to bottom in columns read right to left (manga). */
   orientation: z.enum(['horizontal', 'vertical']),
+  /** Drawn outside the letters (mm). */
   outline: z.object({ color: ColorSchema, width: nonNegLength }),
+  shadow: ShadowSchema.nullable(),
 });
 export type TextStyle = z.infer<typeof TextStyleSchema>;
+
+/**
+ * How a text box relates to its text: `autoWidth` sizes the box to the text
+ * (no wrapping), `growBox` keeps the width and grows the height, `shrinkText`
+ * scales the text down to fit the box, `none` leaves both alone.
+ */
+export const AutoFitSchema = z.enum(['none', 'shrinkText', 'growBox', 'autoWidth']);
+export type AutoFit = z.infer<typeof AutoFitSchema>;
+
+/** A named, project-level text style; linked text follows its changes. */
+export const TextStyleDefSchema = z.object({
+  id: TextStyleIdSchema,
+  name: z.string().trim().min(1).max(80),
+  style: TextStyleSchema,
+});
+export type TextStyleDef = z.infer<typeof TextStyleDefSchema>;
 
 export const TextElementSchema = z.object({
   ...elementBase,
   type: z.literal('text'),
   text: z.string(),
   style: TextStyleSchema,
-  autoFit: z.enum(['none', 'shrinkText', 'growBox']),
+  autoFit: AutoFitSchema,
+  /** The project text style this text follows, if linked. */
+  styleId: TextStyleIdSchema.optional(),
 });
 export type TextElement = z.infer<typeof TextElementSchema>;
 
@@ -400,6 +423,8 @@ export const BalloonElementSchema = z.object({
   containerPanelId: PanelIdSchema.optional(),
   /** Character speaking, used by script import and reading-order tools. */
   speaker: z.string().optional(),
+  /** The project text style the balloon's text follows, if linked. */
+  styleId: TextStyleIdSchema.optional(),
 });
 export type BalloonElement = z.infer<typeof BalloonElementSchema>;
 
@@ -491,8 +516,19 @@ export const FontRefSchema = z.object({
   id: FontIdSchema,
   family: z.string().min(1),
   source: z.enum(['bundled', 'user']),
-  /** For user fonts, the asset holding the font file. */
+  /** Unused; fonts are stored by hash. Kept so older files still load. */
   assetId: AssetIdSchema.optional(),
+  /** For user fonts: SHA-256 of the font file in the asset store. */
+  hash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+  fileName: z.string().optional(),
+  mime: z.string().optional(),
+  bytes: z.number().int().nonnegative().optional(),
+  /** The face's weight (100–900) and style; one FontRef per file. */
+  weight: z.number().int().min(100).max(900).optional(),
+  italic: z.boolean().optional(),
 });
 export type FontRef = z.infer<typeof FontRefSchema>;
 
@@ -517,6 +553,8 @@ export const ProjectSchema = z.object({
   pages: z.record(PageIdSchema, PageSchema),
   assets: z.record(AssetIdSchema, AssetRefSchema),
   fonts: z.array(FontRefSchema),
+  /** Named text styles ("Dialogue", "Caption", "SFX"). */
+  textStyles: z.array(TextStyleDefSchema),
   templates: z.array(LayoutTemplateSchema),
   /** Guides shown on every page, in addition to each page's own guides. */
   guides: GuidesSchema,

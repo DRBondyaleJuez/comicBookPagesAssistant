@@ -1,4 +1,4 @@
-import { DEFAULT_TEXT_STYLE, createImageFill } from './factories';
+import { DEFAULT_TEXT_STYLE, cloneTextStyle, createImageFill } from './factories';
 import { newId } from './ids';
 import type { Rect } from './primitives';
 import type {
@@ -80,10 +80,11 @@ export function createTextElement(
   overrides: Partial<TextElement> = {},
 ): TextElement {
   return {
-    ...base(box, 'Text'),
+    // Unnamed: the layers panel shows the text itself.
+    ...base(box, ''),
     type: 'text',
     text,
-    style: { ...DEFAULT_TEXT_STYLE, outline: { ...DEFAULT_TEXT_STYLE.outline } },
+    style: cloneTextStyle(DEFAULT_TEXT_STYLE),
     autoFit: 'none',
     ...overrides,
   };
@@ -96,11 +97,11 @@ export function createBalloonElement(
   overrides: Partial<BalloonElement> = {},
 ): BalloonElement {
   return {
-    ...base(box, 'Balloon'),
+    ...base(box, ''),
     type: 'balloon',
     kind,
     text,
-    style: { ...DEFAULT_TEXT_STYLE, outline: { ...DEFAULT_TEXT_STYLE.outline } },
+    style: cloneTextStyle(DEFAULT_TEXT_STYLE),
     fill: { type: 'color', color: '#ffffff' },
     stroke: { color: '#17161c', width: 0.4, dash: [] },
     padding: 3,

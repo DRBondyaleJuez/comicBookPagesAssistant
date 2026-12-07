@@ -5,6 +5,7 @@ import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
 import type {
   Adjustment,
+  BalloonElement,
   EdgeId,
   Element,
   ElementId,
@@ -16,6 +17,7 @@ import type {
   Point,
   Rect,
   ShapeKind,
+  TextElement,
 } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
@@ -26,6 +28,13 @@ export type DropTarget = ImageTarget | { kind: 'float' };
 export interface CropSession extends CropView {
   pageId: PageId;
   original: ImageFill;
+}
+
+/** Text being edited in place: an existing text or balloon, or a new text not added yet. */
+export interface TextEditSession {
+  pageId: PageId;
+  element: TextElement | BalloonElement;
+  isNew: boolean;
 }
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
@@ -170,6 +179,8 @@ export class EditorState {
   crop = $state.raw<CropSession | null>(null);
   /** The image open in the image editor (filters, color to transparent). */
   imageEdit = $state.raw<{ pageId: PageId; target: ImageTarget } | null>(null);
+  /** Text being typed on the canvas. Replaced, never mutated. */
+  textEdit = $state.raw<TextEditSession | null>(null);
   /** An adjustment stack copied with "Copy adjustments". */
   adjustmentClipboard = $state.raw<Adjustment[] | null>(null);
   /** Where a dragged image would land, for the drop hint. */
