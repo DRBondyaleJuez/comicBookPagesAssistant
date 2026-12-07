@@ -11,9 +11,11 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import Zap from '@lucide/svelte/icons/zap';
   import type { LucideIcon } from '@lucide/svelte';
   import {
     addTextStyle,
+    convertTextToSfx,
     removeTextStyle,
     updateText,
     updateTextStyle,
@@ -275,6 +277,13 @@
     />
     {#if texts.length === elements.length}
       <Select label="Box" value={texts[0]!.autoFit} options={AUTOFIT} onchange={setAutoFit} />
+      <Button
+        size="sm"
+        icon={Zap}
+        onclick={() => pageId && doc.run(convertTextToSfx, { pageId, ids: texts.map((t) => t.id) })}
+      >
+        Convert to SFX lettering
+      </Button>
     {/if}
 
     <div class="row">

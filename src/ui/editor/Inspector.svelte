@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { formatLength, liveArea, type BalloonElement, type TextElement } from '@core/model';
+  import {
+    formatLength,
+    liveArea,
+    type BalloonElement,
+    type ShapeElement,
+    type SfxElement,
+    type TextElement,
+  } from '@core/model';
   import { Panel, Tabs, Toggle } from '../components';
   import PageStoryPanel from '../story/PageStoryPanel.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -18,6 +25,7 @@
   import TextInspector from '../text/TextInspector.svelte';
   import BalloonInspector from '../text/BalloonInspector.svelte';
   import PlacementPanel from '../text/PlacementPanel.svelte';
+  import SfxInspector from '../text/SfxInspector.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -49,6 +57,13 @@
   const selectedBalloons = $derived(
     selectedElements.filter((e): e is BalloonElement => e.type === 'balloon'),
   );
+  const selectedSfx = $derived(selectedElements.filter((e): e is SfxElement => e.type === 'sfx'));
+  /** A pen path selected together with one SFX, to set the letters on. */
+  const sfxPath = $derived.by(() => {
+    if (selectedSfx.length !== 1 || selectedElements.length !== 2) return null;
+    const other = selectedElements.find((e) => e.type !== 'sfx');
+    return other?.type === 'shape' && other.shape === 'path' ? (other as ShapeElement) : null;
+  });
   const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const selectedPanels = $derived(
     page ? page.layout.panels.filter((p) => editor.selectedPanelIds.includes(p.id)) : [],
@@ -76,6 +91,9 @@
       {#if selectedElements.length}
         <TransformPanel elements={selectedElements} />
         <ArrangePanel elements={selectedElements} />
+      {/if}
+      {#if selectedSfx.length && (selectedSfx.length === selectedElements.length || sfxPath)}
+        <SfxInspector elements={selectedSfx} pathShape={sfxPath} />
       {/if}
       {#if selectedShapes.length && selectedShapes.length === selectedElements.length}
         <ShapeInspector shapes={selectedShapes} />

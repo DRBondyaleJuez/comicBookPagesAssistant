@@ -379,7 +379,8 @@
             editor.tool === 'line' ||
             editor.tool === 'shape' ||
             editor.tool === 'text' ||
-            editor.tool === 'balloon'
+            editor.tool === 'balloon' ||
+            editor.tool === 'sfx'
           ? editor.tool
           : 'select',
   );

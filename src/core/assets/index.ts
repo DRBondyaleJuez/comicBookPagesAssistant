@@ -18,8 +18,8 @@ import {
   type Rect,
 } from '../model';
 
-/** Where an image is used: a panel, a shape or balloon fill, a free image element or a page background. */
-export type AssetUseKind = 'panel' | 'shape' | 'balloon' | 'image' | 'background';
+/** Where an image is used: a panel, a shape or balloon fill, an SFX pattern, a free image element or a page background. */
+export type AssetUseKind = 'panel' | 'shape' | 'balloon' | 'sfx' | 'image' | 'background';
 
 export interface AssetUse {
   assetId: AssetId;
@@ -66,6 +66,15 @@ export function assetUses(project: Project): AssetUse[] {
       if (e.type === 'image') add(pageId, 'image', e.id, e, e.image);
       else if (e.type === 'shape') add(pageId, 'shape', e.id, e, imageOf(e.fill));
       else if (e.type === 'balloon') add(pageId, 'balloon', e.id, e, imageOf(e.fill));
+      else if (e.type === 'sfx' && e.fill.type === 'pattern') {
+        // One tile is the frame the image covers.
+        const asset = project.assets[e.fill.assetId];
+        const tile = {
+          width: e.fill.size,
+          height: asset ? (e.fill.size * asset.height) / asset.width : e.fill.size,
+        };
+        uses.push({ assetId: e.fill.assetId, pageId, kind: 'sfx', targetId: e.id, frame: tile, scale: 1 });
+      }
     }
   }
   return uses;

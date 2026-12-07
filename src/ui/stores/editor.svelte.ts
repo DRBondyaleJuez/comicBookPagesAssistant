@@ -40,7 +40,7 @@ export interface TextEditSession {
   created?: boolean;
 }
 
-export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
+export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon' | 'sfx';
 export type InspectorTab = 'design' | 'page' | 'layers';
 
 export type Overlays = OverlayOptions;

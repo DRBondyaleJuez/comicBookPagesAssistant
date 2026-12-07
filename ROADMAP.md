@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1–6.3 done). Next up: 6.4. The document schema is at version 8.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1–6.4 done). Next up: 6.5. The document schema is at version 9.
 
 ---
 
@@ -723,7 +723,7 @@ Implement balloon/text containment.
 - UI: a Placement panel in the inspector (Float / Keep inside / Clip, plus "In panel N"); the layers panel lists attached elements under their panel; Project settings has a "Lettering placement" section with the default per kind and for text.
 
 ### 6.4 SFX lettering
-- [ ] **What it does:** Big sound-effect text: text on a path, arc, wave and perspective warps, gradient fill, and multiple outlines.
+- [x] **What it does:** Big sound-effect text: text on a path, arc, wave and perspective warps, gradient fill, and multiple outlines.
 
 **Prompt**
 ```
@@ -733,6 +733,14 @@ Add an SFX text type.
 - Render glyph outlines via opentype.js so warps are vector-accurate and export cleanly.
 ```
 **Commit:** `feat(text): add SFX lettering with warps, text on path, gradients and stacked outlines`
+
+**Notes:**
+- Schema 9: a new `sfx` element type with the words, font face, letter spacing, `warp` (none, arc, bulge, wave, rise, perspective, shake, with an amount from -1 to 1), `stretch`, `path` (a baseline normalized to the box, with a start offset), `jitter` (rotation, size, seed), `fill` (solid, linear or radial gradient with stops, or a tiled image pattern), up to three `outlines`, `extrude` and `shadow`. Older projects load unchanged.
+- Geometry (`src/core/sfx`, pure): letters are laid out in em units from an `SfxFont` (metrics, glyph outlines, kerning), jittered per letter from a seeded sequence (editing a letter does not reshuffle the others), flattened and bent by the warp, then fitted to the box (keeping proportions, or stretched). On a path, letters stand on the curve and span it from the start offset. Each glyph also gets the warp's local matrix so letters without outlines can be drawn as text.
+- Outlines come from the font files with opentype.js (`src/services/fonts/outlines.ts`): the bundled fonts' WOFF files, and uploaded TTF, OTF and WOFF fonts from the asset store. opentype.js cannot read WOFF2 (Inter, and uploaded WOFF2 files), so SFX in those fonts are drawn letter by letter as text through the per-glyph matrices. The canvas redraws once a face's outlines load.
+- Drawing (`src/canvas/sfx.ts`): shadow, then the extruded depth (the silhouette repeated along the direction), then the outlines from the outermost in (each stroked at the running width), then the fill. Page thumbnails draw the outlines when they are loaded.
+- Commands: `sfx.update` (merges drags), `text.toSfx` (same id and box; keeps font, color, outline and shadow), `sfx.attachPath` (takes the pen path's place and removes the shape; the box grows above the path by an estimate of the letter height), `sfx.detachPath`. Image patterns count as asset uses (the tile is the frame) and fall back to a color when the image is deleted. Page size changes scale outline widths, depth and tile size.
+- UI: the SFX tool (X) drops "BOOM!" with a box sized to the word, or draws a box; text boxes have "Convert to SFX lettering". The inspector has SFX (text, font, weight, italic, spacing), Shape (warp and amount, stretch, "Put on selected path" when a pen path is selected too, start along the path, jitter and shuffle), Fill and outlines, and Depth and shadow panels.
 
 ### 6.5 Lettering helpers and script import
 - [ ] **What it does:** Reading-order numbers, word counts with a density warning, find and replace across the project, and script import that turns a pasted script into balloons.

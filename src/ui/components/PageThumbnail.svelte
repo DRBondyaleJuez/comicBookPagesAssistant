@@ -12,6 +12,8 @@
     type TextStyle,
   } from '@core/model';
   import { fontStack, layoutBoxText } from '@core/text';
+  import { sfxFace, sfxGeometry } from '@core/sfx';
+  import { getFontOutlines } from '@services/fonts';
 
   interface Props {
     page: Page;
@@ -42,6 +44,23 @@
     if (pts.length < 2) return null;
     const path = polygonPath(pts.map((p) => ({ x: e.x + p.x * e.width, y: e.y + p.y * e.height })));
     return e.shape === 'path' && !e.closed ? path.slice(0, -1) : path;
+  }
+
+  /** SFX letters as SVG path data in page mm, when the font's outlines are loaded. */
+  function sfxPath(e: Element): string | null {
+    if (e.type !== 'sfx') return null;
+    const font = getFontOutlines().get(sfxFace(e));
+    if (!font) return null;
+    const r = (v: number) => Math.round(v * 100) / 100;
+    return sfxGeometry(e, font)
+      .glyphs.flatMap((g) => g.contours ?? [])
+      .map((poly) => `M${poly.map((p) => `${r(e.x + p.x)} ${r(e.y + p.y)}`).join('L')}Z`)
+      .join('');
+  }
+  function sfxColor(e: Element): string {
+    if (e.type !== 'sfx') return '#17161c';
+    if (e.fill.type === 'color') return e.fill.color;
+    return e.fill.type === 'pattern' ? '#b9b2a6' : e.fill.stops[0]!.color;
   }
 
   const uid = $props.id();
@@ -120,6 +139,35 @@
           <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
         {:else if e.type === 'text'}
           {@render text(e.text, e.style, e, e.autoFit)}
+        {:else if e.type === 'sfx'}
+          {@const d = sfxPath(e)}
+          {@const outline = e.outlines.reduce((sum, o) => sum + o.width, 0)}
+          {#if d}
+            {#if outline > 0}
+              <path
+                {d}
+                fill="none"
+                stroke={e.outlines.at(-1)!.color}
+                stroke-width={outline * 2}
+                stroke-linejoin="round"
+              />
+            {/if}
+            <path {d} fill={sfxColor(e)} />
+          {:else}
+            <text
+              x={e.x + e.width / 2}
+              y={e.y + e.height * 0.8}
+              text-anchor="middle"
+              font-family={fontStack(e.fontFamily)}
+              font-weight={e.fontWeight}
+              font-size={e.height * 0.9}
+              textLength={e.width}
+              lengthAdjust="spacingAndGlyphs"
+              fill={sfxColor(e)}
+            >
+              {e.text}
+            </text>
+          {/if}
         {:else}
           <rect
             x={e.x}

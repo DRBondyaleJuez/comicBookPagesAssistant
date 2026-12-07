@@ -45,9 +45,10 @@ export function elementLabel(e: Element): string {
     case 'group':
       return 'Group';
     case 'text':
-    case 'balloon': {
+    case 'balloon':
+    case 'sfx': {
       const text = e.text.replace(/\s+/g, ' ').trim();
-      if (!text) return e.type === 'text' ? 'Text' : 'Balloon';
+      if (!text) return e.type === 'text' ? 'Text' : e.type === 'sfx' ? 'SFX' : 'Balloon';
       return text.length > 28 ? `${text.slice(0, 27)}…` : text;
     }
   }

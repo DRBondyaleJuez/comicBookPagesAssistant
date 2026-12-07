@@ -89,3 +89,4 @@ export function getFontRegistry(): FontRegistry {
   shared ??= new FontRegistry();
   return shared;
 }
+export * from './outlines';

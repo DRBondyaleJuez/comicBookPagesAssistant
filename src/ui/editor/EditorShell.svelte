@@ -17,7 +17,7 @@
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
-  import { getFontRegistry } from '@services/fonts';
+  import { getFontOutlines, getFontRegistry } from '@services/fonts';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -89,9 +89,12 @@
   });
 
   // Uploaded fonts are registered with the browser so text can use them.
+  // SFX lettering reads glyph outlines from the same files.
   const fontRegistry = getFontRegistry();
+  const fontOutlines = getFontOutlines();
   $effect(() => {
     void fontRegistry.sync({ fonts: doc.project.fonts });
+    fontOutlines.sync({ fonts: doc.project.fonts });
   });
 
   // Image files dropped or pasted anywhere in the editor go into the asset library.

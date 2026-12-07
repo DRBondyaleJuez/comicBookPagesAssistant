@@ -103,6 +103,9 @@ export function fontsOf(elements: readonly Element[]): Omit<FontSpec, 'size'>[] 
       else if (e.type === 'text' || e.type === 'balloon') {
         const f = { family: e.style.fontFamily, weight: e.style.fontWeight, italic: e.style.italic };
         seen.set(faceKey(f), f);
+      } else if (e.type === 'sfx') {
+        const f = { family: e.fontFamily, weight: e.fontWeight, italic: e.italic };
+        seen.set(faceKey(f), f);
       }
     }
   };

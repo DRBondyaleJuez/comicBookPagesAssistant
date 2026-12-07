@@ -179,6 +179,11 @@ export const MIGRATIONS: Migration[] = [
       };
     },
   },
+  {
+    from: 8,
+    description: 'SFX lettering elements were added (nothing to change).',
+    migrate: (doc) => ({ ...doc, schemaVersion: 9 }),
+  },
 ];
 
 export class MigrationError extends Error {}

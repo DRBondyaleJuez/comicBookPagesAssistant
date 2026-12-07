@@ -68,7 +68,7 @@
 
 <Panel title="Transform">
   <p class="summary">
-    {#if single}{single.name || single.type}{:else}{elements.length} elements{/if}
+    {#if single}{single.name || (single.type === 'sfx' ? 'SFX' : single.type)}{:else}{elements.length} elements{/if}
     {#if locked}<span class="locked">Locked</span>{/if}
   </p>
   <div class="grid">

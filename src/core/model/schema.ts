@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -475,6 +475,91 @@ export const BalloonElementSchema = z.object({
 });
 export type BalloonElement = z.infer<typeof BalloonElementSchema>;
 
+// ─── SFX lettering ─────────────────────────────────────────────────────────
+
+/** How SFX letters are bent: presets that reshape the whole word. */
+export const SfxWarpKindSchema = z.enum(['none', 'arc', 'bulge', 'wave', 'rise', 'perspective', 'shake']);
+export type SfxWarpKind = z.infer<typeof SfxWarpKindSchema>;
+
+export const SfxWarpSchema = z.object({
+  kind: SfxWarpKindSchema,
+  /** Strength and direction, -1..1 (arc: negative sags, bulge: negative pinches). */
+  amount: z.number().min(-1).max(1),
+});
+export type SfxWarp = z.infer<typeof SfxWarpSchema>;
+
+export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
+export type GradientStop = z.infer<typeof GradientStopSchema>;
+
+export const SfxFillSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('color'), color: ColorSchema }),
+  /** Across the box at an angle (degrees, 0 = left to right, clockwise). */
+  z.object({
+    type: z.literal('linear'),
+    stops: z.array(GradientStopSchema).min(2).max(8),
+    angle: z.number().finite(),
+  }),
+  /** From the box center out to its corners. */
+  z.object({ type: z.literal('radial'), stops: z.array(GradientStopSchema).min(2).max(8) }),
+  /** An image tiled across the letters; `size` is the tile width in mm. */
+  z.object({ type: z.literal('pattern'), assetId: AssetIdSchema, size: z.number().positive() }),
+]);
+export type SfxFill = z.infer<typeof SfxFillSchema>;
+
+export const SfxOutlineSchema = z.object({ color: ColorSchema, width: nonNegLength });
+export type SfxOutline = z.infer<typeof SfxOutlineSchema>;
+
+/** A solid 3D-ish depth behind the letters. */
+export const SfxExtrudeSchema = z.object({
+  color: ColorSchema,
+  /** mm. */
+  depth: nonNegLength,
+  /** Direction the depth goes, degrees (0 = right, clockwise). */
+  angle: z.number().finite(),
+});
+export type SfxExtrude = z.infer<typeof SfxExtrudeSchema>;
+
+/** Random per-letter rotation and size, repeatable through the seed. */
+export const SfxJitterSchema = z.object({
+  /** Largest rotation, degrees. */
+  rotation: z.number().min(0).max(45),
+  /** Largest size change, as a share (0.2 = ±20 %). */
+  scale: z.number().min(0).max(0.6),
+  seed: z.number().int(),
+});
+export type SfxJitter = z.infer<typeof SfxJitterSchema>;
+
+/** A baseline the letters follow, normalized to the element box like path shapes. */
+export const SfxPathSchema = z.object({
+  points: z.array(PointSchema).min(2),
+  curves: z.array(BezierHandlesSchema),
+  /** Where the text starts along the path, as a share of its length. */
+  start: unitInterval,
+});
+export type SfxPath = z.infer<typeof SfxPathSchema>;
+
+export const SfxElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('sfx'),
+  text: z.string(),
+  fontFamily: z.string().min(1),
+  fontWeight: z.number().int().min(100).max(900),
+  italic: z.boolean(),
+  /** Extra space between letters, as a share of the letter height. */
+  letterSpacing: z.number().min(-0.5).max(2),
+  warp: SfxWarpSchema,
+  /** Stretch the letters to fill the box; otherwise they keep their proportions. */
+  stretch: z.boolean(),
+  path: SfxPathSchema.nullable(),
+  jitter: SfxJitterSchema,
+  fill: SfxFillSchema,
+  /** Up to three outlines, innermost first; widths add up outward. */
+  outlines: z.array(SfxOutlineSchema).max(3),
+  extrude: SfxExtrudeSchema.nullable(),
+  shadow: ShadowSchema.nullable(),
+});
+export type SfxElement = z.infer<typeof SfxElementSchema>;
+
 type ElementBase = z.infer<z.ZodObject<typeof elementBase>>;
 
 export interface GroupElement extends ElementBase {
@@ -482,7 +567,7 @@ export interface GroupElement extends ElementBase {
   children: Element[];
 }
 
-export type Element = ShapeElement | ImageElement | TextElement | BalloonElement | GroupElement;
+export type Element = ShapeElement | ImageElement | TextElement | BalloonElement | SfxElement | GroupElement;
 export type ElementType = Element['type'];
 
 export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
@@ -491,6 +576,7 @@ export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
     ImageElementSchema,
     TextElementSchema,
     BalloonElementSchema,
+    SfxElementSchema,
     GroupElementSchema,
   ]),
 );

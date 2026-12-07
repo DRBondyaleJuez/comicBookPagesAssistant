@@ -11,6 +11,7 @@ import type {
   ImageElement,
   ShapeElement,
   ShapeKind,
+  SfxElement,
   TextElement,
 } from './schema';
 
@@ -142,6 +143,35 @@ export function createBalloonElement(
     link: null,
     tails,
     containment: 'float',
+    ...overrides,
+  };
+}
+
+/** A sound-effect word: bold letters, a dark outline, no warp yet. */
+export function createSfxElement(box: Rect, text: string, overrides: Partial<SfxElement> = {}): SfxElement {
+  return {
+    ...base(box, ''),
+    type: 'sfx',
+    text,
+    fontFamily: 'Bangers',
+    fontWeight: 400,
+    italic: false,
+    letterSpacing: 0.02,
+    warp: { kind: 'none', amount: 0.5 },
+    stretch: false,
+    path: null,
+    jitter: { rotation: 0, scale: 0, seed: 1 },
+    fill: {
+      type: 'linear',
+      stops: [
+        { offset: 0, color: '#ffe14a' },
+        { offset: 1, color: '#ff7a1a' },
+      ],
+      angle: 90,
+    },
+    outlines: [{ color: '#17161c', width: 0.8 }],
+    extrude: null,
+    shadow: null,
     ...overrides,
   };
 }

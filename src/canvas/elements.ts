@@ -6,6 +6,7 @@ import type {
   AutoFit,
   BalloonElement,
   Element,
+  SfxElement,
   Fill,
   ImageElement,
   Point,
@@ -18,6 +19,7 @@ import type {
 import { IMAGE_PLACEHOLDER, nativeContext, paintImageFill, type ImageResolver } from './images';
 import { drawTextLayout } from './text';
 import { balloonPaths, drawBalloonShape } from './balloons';
+import { drawSfx } from './sfx';
 
 export function fillColor(fill: Fill): string | undefined {
   if (fill.type === 'color') return fill.color;
@@ -95,6 +97,9 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       break;
     case 'balloon':
       for (const node of balloonNodes(e, look)) group.add(node);
+      break;
+    case 'sfx':
+      group.add(sfxNode(e, look));
       break;
     case 'group':
       for (const child of e.children) group.add(buildElement(child, look));
@@ -344,6 +349,28 @@ function balloonNodes(e: BalloonElement, look: ElementLook): Konva.Shape[] {
     fill: '#000000',
   });
   return [body, textShape(e.text, e.style, balloonTextArea(e), 'shrinkText')];
+}
+
+/** SFX lettering: drawn from glyph outlines; the whole box is clickable. */
+function sfxNode(e: SfxElement, look: ElementLook): Konva.Shape {
+  const { x, y, width, height } = e;
+  return new Konva.Shape({
+    name: 'sfx-letters',
+    x,
+    y,
+    width,
+    height,
+    fill: '#000000',
+    sceneFunc(ctx) {
+      drawSfx(nativeContext(ctx as unknown as { _context: unknown }), e, look.images);
+    },
+    hitFunc(ctx, shape) {
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.closePath();
+      ctx.fillShape(shape);
+    },
+  });
 }
 
 /**

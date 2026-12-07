@@ -11,4 +11,5 @@ export { PointsTool, pageNodes } from './points';
 export { CropTool } from './crop';
 export { TextTool, newTextStyle } from './text';
 export { BalloonTool } from './balloon';
+export { SfxTool } from './sfxTool';
 export * from './tails';

@@ -40,6 +40,8 @@ import {
 import { screenToWorld, worldToScreen, type View } from './viewport';
 import { fontsOf, fontsReady, installTextMeasurer, loadFonts, onFontsLoaded } from './text';
 import { drawBalloonBridge } from './balloons';
+import { resetSfxFallbacks } from './sfx';
+import { getFontOutlines } from '@services/fonts';
 
 export interface OverlayOptions {
   trim: boolean;
@@ -338,7 +340,15 @@ export class Renderer {
     this.unsubscribe = store.subscribe(() => this.update());
     installTextMeasurer();
     // New font metrics: rebuild every text node.
-    this.unsubscribeFonts = onFontsLoaded(() => this.redrawText());
+    const unsubscribeWebFonts = onFontsLoaded(() => {
+      resetSfxFallbacks();
+      this.redrawText();
+    });
+    const unsubscribeOutlines = getFontOutlines().onLoad(() => this.redrawText());
+    this.unsubscribeFonts = () => {
+      unsubscribeWebFonts();
+      unsubscribeOutlines();
+    };
   }
 
   destroy() {

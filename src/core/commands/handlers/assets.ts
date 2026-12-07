@@ -78,6 +78,8 @@ function stripElements(elements: Draft<Element>[], ids: Set<string>): Draft<Elem
       if (!e.children.length) continue;
     } else if ((e.type === 'shape' || e.type === 'balloon') && usesAny(e.fill, ids)) {
       e.fill = { type: 'none' };
+    } else if (e.type === 'sfx' && e.fill.type === 'pattern' && ids.has(e.fill.assetId)) {
+      e.fill = { type: 'color', color: '#ffe14a' };
     }
     kept.push(e);
   }
