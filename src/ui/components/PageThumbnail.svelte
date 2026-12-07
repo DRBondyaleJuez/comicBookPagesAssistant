@@ -1,5 +1,6 @@
 <script lang="ts">
   import { burstPoints } from '@core/geometry';
+  import { balloonBody, balloonTails, balloonTextArea, pathToSvg } from '@core/balloons';
   import { computePanels, polygonPath } from '@core/layout';
   import {
     bleedRect,
@@ -46,7 +47,8 @@
   function fillOf(e: Element): string {
     if (e.type === 'shape' && e.fill.type === 'color') return e.fill.color;
     if (e.type === 'shape' && e.fill.type === 'gradient') return e.fill.from;
-    if (e.type === 'balloon') return '#ffffff';
+    if (e.type === 'balloon')
+      return e.fill.type === 'color' ? e.fill.color : e.fill.type === 'none' ? 'none' : '#ffffff';
     if (e.type === 'image') return '#b9b2a6';
     return 'none';
   }
@@ -81,7 +83,21 @@
 {#snippet element(e: Element)}
   {#if e.visible}
     <g transform="rotate({e.rotation} {e.x + e.width / 2} {e.y + e.height / 2})" opacity={e.opacity}>
-      {#if (e.type === 'shape' && e.shape === 'ellipse') || e.type === 'balloon'}
+      {#if e.type === 'balloon'}
+        {@const parts = [balloonBody(e), ...balloonTails(e)].map(pathToSvg)}
+        {@const d = parts.join('')}
+        <!-- Merged outline: stroke at twice the width, then fill over the inner half. -->
+        <path
+          {d}
+          fill="none"
+          stroke={e.stroke.color}
+          stroke-width={e.stroke.width * 2}
+          stroke-linejoin="round"
+        />
+        <!-- Each part filled on its own, so overlapping parts never cancel out. -->
+        {#each parts as part, i (i)}<path d={part} fill={fillOf(e)} />{/each}
+        {@render text(e.text, e.style, balloonTextArea(e), 'shrinkText')}
+      {:else if e.type === 'shape' && e.shape === 'ellipse'}
         <ellipse
           cx={e.x + e.width / 2}
           cy={e.y + e.height / 2}
@@ -91,19 +107,6 @@
           stroke="#17161c"
           stroke-width="0.6"
         />
-        {#if e.type === 'balloon'}
-          {@render text(
-            e.text,
-            e.style,
-            {
-              x: e.x + e.padding,
-              y: e.y + e.padding,
-              width: Math.max(1, e.width - e.padding * 2),
-              height: Math.max(1, e.height - e.padding * 2),
-            },
-            'shrinkText',
-          )}
-        {/if}
       {:else if outline(e) && e.type === 'shape'}
         <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
       {:else if e.type === 'text'}

@@ -1,5 +1,6 @@
 import Konva from 'konva';
 import { burstPoints, floatingImageFrame, maskRegions } from '@core/geometry';
+import { balloonTextArea, tracePath } from '@core/balloons';
 import { layoutBoxText, type TextLayout } from '@core/text';
 import type {
   AutoFit,
@@ -16,6 +17,7 @@ import type {
 
 import { IMAGE_PLACEHOLDER, nativeContext, paintImageFill, type ImageResolver } from './images';
 import { drawTextLayout } from './text';
+import { balloonPaths, drawBalloonShape } from './balloons';
 
 export function fillColor(fill: Fill): string | undefined {
   if (fill.type === 'color') return fill.color;
@@ -92,7 +94,7 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       group.add(textShape(e.text, e.style, e, e.autoFit));
       break;
     case 'balloon':
-      for (const node of balloonNodes(e)) group.add(node);
+      for (const node of balloonNodes(e, look)) group.add(node);
       break;
     case 'group':
       for (const child of e.children) group.add(buildElement(child, look));
@@ -310,132 +312,38 @@ export function textShape(
   });
 }
 
-/** Simple balloon shapes. Phase 6 replaces these with merged outlines and smart tails. */
-function balloonNodes(e: BalloonElement): (Konva.Shape | Konva.Group)[] {
-  const cx = e.x + e.width / 2;
-  const cy = e.y + e.height / 2;
-  const fill = fillColor(e.fill);
-  const stroke = strokeProps(e.stroke);
-  const nodes: (Konva.Shape | Konva.Group)[] = [];
-
-  for (const tail of e.tails) {
-    const dx = tail.tip.x - cx;
-    const dy = tail.tip.y - cy;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len;
-    const uy = dy / len;
-    const reach = Math.min(e.width, e.height) * 0.35;
-    const bx = cx + ux * reach;
-    const by = cy + uy * reach;
-    const half = tail.baseWidth / 2;
-    if (e.kind === 'thought') {
-      for (let i = 1; i <= 3; i++) {
-        const t = 0.45 + i * 0.17;
-        nodes.push(
-          new Konva.Circle({
-            x: cx + dx * t,
-            y: cy + dy * t,
-            radius: Math.max(0.6, half * (1 - i * 0.22)),
-            fill,
-            ...stroke,
-          }),
-        );
-      }
-    } else {
-      nodes.push(
-        new Konva.Line({
-          points: [bx - uy * half, by + ux * half, tail.tip.x, tail.tip.y, bx + uy * half, by - ux * half],
-          closed: true,
-          fill,
-          ...stroke,
-        }),
-      );
-    }
-  }
-
-  const body: Konva.ShapeConfig = { fill, ...stroke };
-  switch (e.kind) {
-    case 'speechRect':
-    case 'caption':
-      nodes.push(
-        new Konva.Rect({
-          ...body,
-          x: e.x,
-          y: e.y,
-          width: e.width,
-          height: e.height,
-          cornerRadius: e.kind === 'caption' ? 0 : Math.min(e.width, e.height) * 0.2,
-        }),
-      );
-      break;
-    case 'thought':
-      nodes.push(cloud(e, body));
-      break;
-    case 'shout':
-      nodes.push(burst(e, body));
-      break;
-    default:
-      nodes.push(
-        new Konva.Ellipse({
-          ...body,
-          x: cx,
-          y: cy,
-          radiusX: e.width / 2,
-          radiusY: e.height / 2,
-          dash: e.kind === 'whisper' ? [1.2, 0.8] : body.dash,
-        }),
-      );
-  }
-
-  const pad = e.padding;
-  nodes.push(
-    textShape(e.text, e.style, {
-      x: e.x + pad,
-      y: e.y + pad,
-      width: Math.max(0, e.width - pad * 2),
-      height: Math.max(0, e.height - pad * 2),
-    }),
-  );
-  return nodes;
-}
-
-function cloud(e: BalloonElement, config: Konva.ShapeConfig): Konva.Shape {
-  const cx = e.x + e.width / 2;
-  const cy = e.y + e.height / 2;
-  const rx = e.width / 2;
-  const ry = e.height / 2;
-  const bumps = 12;
-  return new Konva.Shape({
-    ...config,
-    sceneFunc(ctx, shape) {
-      ctx.beginPath();
-      for (let i = 0; i < bumps; i++) {
-        const a0 = (i / bumps) * Math.PI * 2;
-        const a1 = ((i + 1) / bumps) * Math.PI * 2;
-        const am = (a0 + a1) / 2;
-        const p0 = { x: cx + Math.cos(a0) * rx * 0.88, y: cy + Math.sin(a0) * ry * 0.88 };
-        const p1 = { x: cx + Math.cos(a1) * rx * 0.88, y: cy + Math.sin(a1) * ry * 0.88 };
-        const c = { x: cx + Math.cos(am) * rx * 1.12, y: cy + Math.sin(am) * ry * 1.12 };
-        if (i === 0) ctx.moveTo(p0.x, p0.y);
-        ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
-      }
-      ctx.closePath();
-      ctx.fillStrokeShape(shape);
+/**
+ * A balloon: one shape for the merged body and tails, then its text in the
+ * body's text area. The shape node covers the box (so selection bounds are
+ * the body's) but draws and hit-tests the tails outside it too.
+ */
+function balloonNodes(e: BalloonElement, look: ElementLook): Konva.Shape[] {
+  const box = { x: e.x, y: e.y, width: e.width, height: e.height };
+  const paths = balloonPaths(e);
+  const body = new Konva.Shape({
+    ...box,
+    name: 'balloon-body',
+    sceneFunc(ctx) {
+      const native = nativeContext(ctx as unknown as { _context: unknown });
+      native.save();
+      native.translate(-e.x, -e.y);
+      drawBalloonShape(native, e, look.images);
+      native.restore();
     },
+    hitFunc(ctx, shape) {
+      ctx.save();
+      ctx.translate(-e.x, -e.y);
+      for (const p of paths) {
+        ctx.beginPath();
+        tracePath(ctx, p);
+        ctx.closePath();
+        ctx.fillShape(shape);
+      }
+      ctx.restore();
+    },
+    fill: '#000000',
   });
-}
-
-function burst(e: BalloonElement, config: Konva.ShapeConfig): Konva.Line {
-  const cx = e.x + e.width / 2;
-  const cy = e.y + e.height / 2;
-  const spikes = 14;
-  const points: number[] = [];
-  for (let i = 0; i < spikes * 2; i++) {
-    const a = (i / (spikes * 2)) * Math.PI * 2;
-    const r = i % 2 === 0 ? 1 : 0.78;
-    points.push(cx + (Math.cos(a) * e.width * r) / 2, cy + (Math.sin(a) * e.height * r) / 2);
-  }
-  return new Konva.Line({ ...config, points, closed: true });
+  return [body, textShape(e.text, e.style, balloonTextArea(e), 'shrinkText')];
 }
 
 /**

@@ -4,6 +4,7 @@ import type { Rect } from './primitives';
 import type {
   BalloonElement,
   BalloonKind,
+  BalloonLook,
   Element,
   AssetRef,
   GroupElement,
@@ -90,12 +91,40 @@ export function createTextElement(
   };
 }
 
+/** Default outline look per balloon kind. */
+export function defaultBalloonLook(kind: BalloonKind): BalloonLook {
+  switch (kind) {
+    case 'thought':
+      return { points: 11, depth: 0.5, jitter: 0.35 };
+    case 'shout':
+      return { points: 16, depth: 0.55, jitter: 0.45 };
+    case 'electronic':
+      return { points: 18, depth: 0.35, jitter: 0 };
+    default:
+      return { points: 12, depth: 0.5, jitter: 0 };
+  }
+}
+
+/** Kinds that point at a speaker (captions and narration boxes do not). */
+export function balloonHasTails(kind: BalloonKind): boolean {
+  return kind !== 'caption' && kind !== 'narration';
+}
+
 export function createBalloonElement(
   box: Rect,
   text: string,
   kind: BalloonKind = 'speech',
   overrides: Partial<BalloonElement> = {},
 ): BalloonElement {
+  const tails = balloonHasTails(kind)
+    ? [
+        {
+          tip: { x: box.x + box.width * 0.3, y: box.y + box.height + Math.max(8, box.height * 0.6) },
+          baseWidth: kind === 'thought' ? 4 : 6,
+          bend: kind === 'thought' ? 0 : 0.25,
+        },
+      ]
+    : [];
   return {
     ...base(box, ''),
     type: 'balloon',
@@ -103,9 +132,14 @@ export function createBalloonElement(
     text,
     style: cloneTextStyle(DEFAULT_TEXT_STYLE),
     fill: { type: 'color', color: '#ffffff' },
-    stroke: { color: '#17161c', width: 0.4, dash: [] },
-    padding: 3,
-    tails: [{ tip: { x: box.x + box.width * 0.3, y: box.y + box.height * 1.6 }, baseWidth: 6, bend: 0 }],
+    stroke: { color: '#17161c', width: 0.4, dash: kind === 'whisper' ? [1.2, 0.8] : [] },
+    padding: kind === 'caption' || kind === 'narration' ? 2 : 2.5,
+    autoSize: true,
+    aspect: kind === 'caption' || kind === 'narration' ? 3 : 1.6,
+    look: defaultBalloonLook(kind),
+    shadow: null,
+    link: null,
+    tails,
     containment: 'float',
     ...overrides,
   };

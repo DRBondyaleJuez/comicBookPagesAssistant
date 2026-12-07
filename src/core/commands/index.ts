@@ -10,6 +10,7 @@ import { shapeCommands } from './handlers/shapes';
 import { assetCommands } from './handlers/assets';
 import { imageCommands } from './handlers/images';
 import { textCommands } from './handlers/text';
+import { balloonCommands } from './handlers/balloons';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -25,6 +26,7 @@ registerCommands([
   ...assetCommands,
   ...imageCommands,
   ...textCommands,
+  ...balloonCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -39,6 +41,7 @@ export * from './handlers/shapes';
 export * from './handlers/assets';
 export * from './handlers/images';
 export * from './handlers/text';
+export * from './handlers/balloons';
 export { getCommand, listCommandTypes } from './registry';
 export * from './store';
 export * from './types';

@@ -129,6 +129,8 @@ export const transformElements = defineCommand({
       );
       // Resizing auto-width text by hand fixes its width; the height still follows the text.
       if (resized && e.type === 'text' && e.autoFit === 'autoWidth') e.autoFit = 'growBox';
+      // Resizing a balloon by hand fixes its size; its text then shrinks to fit.
+      if (resized && e.type === 'balloon') e.autoSize = false;
       if (resized && (e.type === 'text' || e.type === 'balloon')) refit(e);
     }
     refitGroups(page.elements as Element[]);

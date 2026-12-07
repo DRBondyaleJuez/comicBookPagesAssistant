@@ -3,6 +3,7 @@
   import { worldToScreen, type View } from '@canvas/viewport';
   import { fontStack, PT_TO_MM, shrinkScale } from '@core/text';
   import type { AutoFit, BalloonElement, TextElement } from '@core/model';
+  import { balloonTextArea } from '@core/balloons';
 
   interface Props {
     element: TextElement | BalloonElement;
@@ -11,28 +12,34 @@
     origin: { x: number; y: number };
     /** Called once when typing ends: the new text, or null to keep the old one. */
     onfinish: (text: string | null) => void;
+    /** Called as the text changes (balloons grow around it while you type). */
+    oninput?: (text: string) => void;
   }
 
-  let { element, view, origin, onfinish }: Props = $props();
+  let { element, view, origin, onfinish, oninput }: Props = $props();
 
   let el: HTMLDivElement | undefined = $state();
   let done = false;
 
-  // The box the text flows in: a balloon's padded inside, or the text box.
+  // The box the text flows in: a balloon's text area, or the text box.
   const box = $derived.by(() => {
-    const pad = element.type === 'balloon' ? element.padding : 0;
+    const area = element.type === 'balloon' ? balloonTextArea(element) : element;
     return {
-      x: element.x + pad,
-      y: element.y + pad,
-      width: Math.max(1, element.width - pad * 2),
-      height: Math.max(1, element.height - pad * 2),
+      x: area.x,
+      y: area.y,
+      width: Math.max(1, area.width),
+      height: Math.max(1, area.height),
     };
   });
   const autoFit = $derived<AutoFit>(element.type === 'text' ? element.autoFit : 'shrinkText');
   const style = $derived(element.style);
   const vertical = $derived(style.orientation === 'vertical');
   // Shrunk text is edited at the size it is shown (fixed when editing starts).
-  const scale = $derived(autoFit === 'shrinkText' ? shrinkScale(element.text, style, box) : 1);
+  const scale = $derived(
+    autoFit === 'shrinkText' && !(element.type === 'balloon' && element.autoSize)
+      ? shrinkScale(element.text, style, box)
+      : 1,
+  );
   const center = $derived(worldToScreen(view, { x: box.x + box.width / 2, y: box.y + box.height / 2 }));
   const px = (mm: number) => mm * view.zoom;
   const sized = $derived(autoFit !== 'autoWidth');
@@ -89,6 +96,17 @@
     sel?.addRange(range);
   });
 
+  /** The typed text, without the all-caps display (innerText applies text-transform). */
+  function currentText(): string {
+    if (!el) return '';
+    const transform = el.style.textTransform;
+    el.style.textTransform = 'none';
+    // innerText turns line breaks into \n (contenteditable may add a trailing one).
+    const text = el.innerText.replace(/\n$/, '');
+    el.style.textTransform = transform;
+    return text;
+  }
+
   function finish(keep: boolean) {
     if (done) return;
     done = true;
@@ -96,10 +114,7 @@
       onfinish(null);
       return;
     }
-    // innerText turns line breaks into \n (contenteditable may add a trailing one),
-    // but it also applies text-transform: read it without the all-caps display.
-    el.style.textTransform = 'none';
-    onfinish(el.innerText.replace(/\n$/, ''));
+    onfinish(currentText());
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -132,6 +147,7 @@
     spellcheck="true"
     {onkeydown}
     {onpaste}
+    oninput={() => oninput?.(currentText())}
     onblur={() => finish(true)}
     onpointerdown={(e) => e.stopPropagation()}
   ></div>

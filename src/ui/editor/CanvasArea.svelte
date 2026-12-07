@@ -10,6 +10,7 @@
   import {
     ToolController,
     pageNodes,
+    selectedBalloon,
     snapMovingBox,
     snapTargets,
     type CanvasToolId,
@@ -18,6 +19,7 @@
     type ToolPointer,
   } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
+  import { tailHandles } from '@core/balloons';
   import { toFrameSpace } from '@canvas/cropHandles';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
   import FlipVertical2 from '@lucide/svelte/icons/flip-vertical-2';
@@ -219,6 +221,9 @@
     get shapeKind() {
       return editor.shapeKind;
     },
+    get balloonKind() {
+      return editor.balloonKind;
+    },
     get editingShapeId() {
       return editor.editingShapeId;
     },
@@ -235,7 +240,7 @@
       actions.finishCrop();
     },
     setSelection: (ids) => editor.selectElements(ids),
-    editText: (element, isNew) => startTextEdit(element, isNew),
+    editText: (element, isNew, options) => startTextEdit(element, isNew, options?.created),
     setLayoutSelection: (selection) => editor.selectLayout(selection),
     setLayoutHover: (hover) => {
       if (hover.panel !== undefined && hover.panel !== editor.hoveredPanelId)
@@ -373,7 +378,8 @@
         : editor.tool === 'split' ||
             editor.tool === 'line' ||
             editor.tool === 'shape' ||
-            editor.tool === 'text'
+            editor.tool === 'text' ||
+            editor.tool === 'balloon'
           ? editor.tool
           : 'select',
   );
@@ -389,6 +395,20 @@
   });
   $effect(() => {
     renderer?.setShapeHandles(editingShape ? { nodes: pageNodes(editingShape) } : null);
+  });
+
+  /** The selected balloon whose tails can be dragged (not while typing into it). */
+  const tailBalloon = $derived(
+    editor.textEdit || editor.crop || pointerTool !== 'select'
+      ? null
+      : selectedBalloon({
+          project: doc.project,
+          pageId: editor.currentPageId,
+          selection: editor.selectedElementIds,
+        }),
+  );
+  $effect(() => {
+    renderer?.setBalloonHandles(tailBalloon ? { tails: tailHandles(tailBalloon) } : null);
   });
   let lastPointer: ToolPointer | null = null;
 
@@ -413,14 +433,14 @@
 
   // ---------- typing text ----------
 
-  function startTextEdit(element: TextElement | BalloonElement, isNew: boolean) {
+  function startTextEdit(element: TextElement | BalloonElement, isNew: boolean, created = false) {
     const pageId = editor.currentPageId;
     if (!pageId) return;
     actions.finishCrop();
     if (!isNew) editor.selectElements([element.id]);
-    editor.textEdit = { pageId, element, isNew };
-    // Like other editors, the text tool hands over to Select once you type.
-    if (editor.tool === 'text') editor.tool = 'select';
+    editor.textEdit = { pageId, element, isNew, created };
+    // Like other editors, the text tools hand over to Select once you type.
+    if (editor.tool === 'text' || editor.tool === 'balloon') editor.tool = 'select';
   }
 
   /** The text being edited as it is now (an existing one may change while typing, e.g. undo). */
@@ -438,7 +458,22 @@
     renderer?.setEditingText(edit && !edit.isNew ? edit.element.id : null);
   });
 
+  let typingSession = 0;
+
+  /** Balloons take each change as you type, so their body grows around the text. */
+  function typeLive(text: string) {
+    const edit = editor.textEdit;
+    if (!edit || edit.isNew || edit.element.type !== 'balloon') return;
+    doc.run(updateText, {
+      pageId: edit.pageId,
+      ids: [edit.element.id],
+      patch: { text },
+      merge: `typing-${typingSession}`,
+    });
+  }
+
   function finishTextEdit(text: string | null) {
+    typingSession++;
     const edit = editor.textEdit;
     editor.textEdit = null;
     stageEl?.focus({ preventScroll: true });
@@ -451,7 +486,7 @@
       return;
     }
     const current = editingText ?? element;
-    if (current.type === 'text' && !text.trim()) {
+    if ((current.type === 'text' || edit.created) && !text.trim()) {
       doc.run(removeElements, { pageId, ids: [current.id] });
       return;
     }
@@ -992,6 +1027,7 @@
         view={editor.viewTransform}
         origin={{ x: stageEl.offsetLeft, y: stageEl.offsetTop }}
         onfinish={finishTextEdit}
+        oninput={typeLive}
       />
     {/key}
   {/if}
@@ -1050,6 +1086,14 @@
   {:else if editor.tool === 'text'}
     <div class="tool-hint" role="status">
       Click to type · drag to draw a text box · click a text or balloon to edit it
+    </div>
+  {:else if editor.tool === 'balloon'}
+    <div class="tool-hint" role="status">
+      Click to add a balloon that fits its text · drag for a fixed size · click a balloon to edit it
+    </div>
+  {:else if tailBalloon && tailBalloon.tails.length}
+    <div class="tool-hint" role="status">
+      Drag the dot to point the tail · drag the ring to bend it · <Kbd>Alt</Kbd> click the dot to remove it
     </div>
   {:else if editor.tool === 'shape'}
     <div class="tool-hint" role="status">

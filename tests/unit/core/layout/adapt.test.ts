@@ -75,6 +75,11 @@ function balloon(): BalloonElement {
     fill: { type: 'color', color: '#ffffff' },
     stroke: { color: '#000000', width: 0.4, dash: [] },
     padding: 3,
+    autoSize: false,
+    aspect: 1.6,
+    look: { points: 12, depth: 0.5, jitter: 0 },
+    shadow: null,
+    link: null,
     tails: [{ tip: { x: 110, y: 90 }, baseWidth: 8, bend: 0 }],
     containment: 'float',
   };

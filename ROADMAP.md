@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1 done). Next up: 6.2. The document schema is at version 6.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1–6.2 done). Next up: 6.3. The document schema is at version 7.
 
 ---
 
@@ -675,7 +675,7 @@ Add text elements and font management.
 - Also fixed: small selections hide their side handles so a double-click reaches the element; pressing a handle without moving no longer adds an undo step; the document can no longer scroll behind the app (hidden labels in the inspector stretched it).
 
 ### 6.2 Speech balloons, thought clouds and captions
-- [ ] **What it does:** Balloon tools for speech (oval or rounded), thought clouds with trailing bubbles, caption boxes, shouts/bursts, whispers and electronic speech, with draggable curved tails and auto-sizing around the text.
+- [x] **What it does:** Balloon tools for speech (oval or rounded), thought clouds with trailing bubbles, caption boxes, shouts/bursts, whispers and electronic speech, with draggable curved tails and auto-sizing around the text.
 
 **Prompt**
 ```
@@ -688,6 +688,15 @@ Add balloon elements.
 - Generate all shapes as paths in src/core (pure geometry) so they export identically.
 ```
 **Commit:** `feat(balloons): add speech, thought, caption, shout, whisper and electronic balloons with draggable tails`
+
+**Notes:**
+- Schema 7: balloons gained `autoSize`, `aspect`, `look` (points, depth, jitter), `shadow` and `link` (bridge to another balloon); the kind list gained `narration`; the project gained `balloonStyles` (saved look per kind). Old balloons load at a fixed size.
+- Geometry lives in `src/core/balloons` (pure): bodies per kind as path commands (ellipse, rounded rect, cloud of cubic bumps, burst, zigzag, caption box, narration box with a tab), seeded by the balloon id so irregular outlines never change. Tails are tapered quadratic curves (electronic: a lightning bolt; thought: three shrinking bubbles), with the base hidden inside the body. `balloonTextArea` gives the box the text flows in, `fitBalloonBox` the body that fits a text block wrapped to the aspect preference (never narrower than the longest word), keeping the center. `pathToSvg` and `tracePath` draw the same paths in SVG and on canvas.
+- Drawing (`src/canvas/balloons.ts`): body and tails are stroked at twice the width and then filled, so they merge into one outline; the shadow is drawn on its own underneath. Linked balloons get a bridge drawn just above the higher one, covering both outlines where it joins them.
+- Commands: `balloon.update` (kind, fill, outline, padding, fit, aspect, look, shadow, speaker; a kind change resets the look and the whisper dash and adds a tail if needed), `balloon.setTails` (merges drags into one undo step; captions refuse tails), `balloon.link` (one bridge per pair), `balloon.setDefault`. Auto-sized balloons refit whenever their text or style changes; a manual resize turns fitting off and the text then shrinks to fit. Resizing or rotating a balloon no longer moves its tail tips (moving it, or scaling a group, still does).
+- Balloon tool (B, kind menu on the toolbar button): click adds a balloon that grows around the text as you type; drag draws a fixed size; click an existing balloon or text to edit it. A balloon left empty after clicking is removed again. New balloons take the kind's saved look and link the Caption or Dialogue text style.
+- With one balloon selected, each tail shows a tip dot (drag to point at the speaker, Alt-click to remove) and a bend ring. The inspector's Balloon panel has kind, fill, outline, padding, fit and shape, bumps/spikes/teeth, irregularity, shadow and "Use for new … balloons"; the Tails panel adds, removes, widens and bends tails; Linked balloon picks the balloon this one continues into.
+- Page thumbnails draw balloons from the same paths.
 
 ### 6.3 Contain-in-panel or float
 - [ ] **What it does:** Each balloon or text box can float above everything, be contained inside the panel behind it (kept inside its edges and following the panel when the layout changes), or be clipped by the panel edge.

@@ -180,6 +180,7 @@ export function createProject({
     assets: {},
     fonts: [],
     textStyles: defaultTextStyles(),
+    balloonStyles: {},
     templates: [],
     guides: { vertical: [], horizontal: [] },
   };

@@ -1,5 +1,6 @@
+import { defaultBalloonLook } from './elements';
 import { defaultTextStyles } from './factories';
-import { CURRENT_SCHEMA_VERSION, ProjectSchema, type Project } from './schema';
+import { CURRENT_SCHEMA_VERSION, ProjectSchema, type BalloonKind, type Project } from './schema';
 
 export interface Migration {
   /** Version this migration upgrades from; it produces from + 1. */
@@ -118,6 +119,39 @@ export const MIGRATIONS: Migration[] = [
         ),
         textStyles: doc.textStyles ?? defaultTextStyles(),
         schemaVersion: 6,
+      };
+    },
+  },
+  {
+    from: 6,
+    description:
+      'Balloons gained auto-size, outline looks, shadows and links; projects gained balloon defaults.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; kind?: string; children?: Raw[] };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'balloon'
+            ? {
+                // Existing balloons keep the size they were given.
+                autoSize: false,
+                aspect: 1.6,
+                look: defaultBalloonLook((e.kind ?? 'speech') as BalloonKind),
+                shadow: null,
+                link: null,
+                ...e,
+              }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        balloonStyles: doc.balloonStyles ?? {},
+        schemaVersion: 7,
       };
     },
   },

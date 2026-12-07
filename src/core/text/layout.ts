@@ -21,9 +21,12 @@ export interface TextLayout {
   /** Distance between lines (columns for vertical text), mm. */
   lineHeight: number;
   runs: TextRun[];
-  /** Size of the text block, mm. */
+  /** Size of the text block, mm (the box width when wrapping). */
   width: number;
   height: number;
+  /** Size of the text itself: the longest line and all the lines, mm. */
+  contentWidth: number;
+  contentHeight: number;
   lines: number;
   /** The text does not fit the box. */
   overflow: boolean;
@@ -168,6 +171,8 @@ function layoutHorizontal(
     runs,
     width: blockWidth,
     height,
+    contentWidth: natural,
+    contentHeight: height,
     lines: lines.length,
     overflow: height > box.height + 1e-3 || (!wrap && natural > box.width + 1e-3),
     broken,
@@ -223,6 +228,8 @@ function layoutVertical(
     runs,
     width,
     height: blockHeight,
+    contentWidth: width,
+    contentHeight: naturalHeight,
     lines: columns.length,
     overflow: width > box.width + 1e-3 || naturalHeight > box.height + 1e-3,
     broken,

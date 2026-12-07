@@ -6,6 +6,7 @@ import {
   bleedRect,
   findElement,
   liveArea,
+  type BalloonElement,
   type EdgeId,
   type Element,
   type ElementId,
@@ -32,6 +33,7 @@ import {
 } from './images';
 import { screenToWorld, worldToScreen, type View } from './viewport';
 import { fontsOf, fontsReady, installTextMeasurer, loadFonts, onFontsLoaded } from './text';
+import { drawBalloonBridge } from './balloons';
 
 export interface OverlayOptions {
   trim: boolean;
@@ -114,6 +116,13 @@ export interface ShapePreview {
   active?: number | null;
 }
 
+/** The tail handles of the selected balloon, in page mm. */
+export interface BalloonHandles {
+  tails: readonly { tip: Point; bend: Point }[];
+  /** Handle being dragged or hovered. */
+  active?: { index: number; part: 'tip' | 'bend' } | null;
+}
+
 /** The divider path being drawn with the line tool. */
 export interface LinePreview {
   points: readonly Point[];
@@ -183,6 +192,8 @@ export class Renderer {
   private readonly elementNodes = new Map<ElementId, ElementNode>();
   /** Every element node, nested ones included, rebuilt with the elements. */
   private nodeIndex = new Map<ElementId, ElementNode>();
+  /** Bridges between linked balloons, rebuilt with the elements. */
+  private bridges: Konva.Shape[] = [];
   private readonly hoverRect: Konva.Rect = new Konva.Rect({
     visible: false,
     listening: false,
@@ -204,6 +215,7 @@ export class Renderer {
   private linePreview: LinePreview | null = null;
   private shapePreview: ShapePreview | null = null;
   private shapeHandles: ShapePreview | null = null;
+  private balloonHandles: BalloonHandles | null = null;
   /** Elements changed since the hit canvas was last drawn. */
   private hitStale = false;
   private imageLoader: ImageLoader | null = null;
@@ -614,6 +626,43 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** Shows the tip and bend handles of a balloon's tails; null hides them. */
+  setBalloonHandles(handles: BalloonHandles | null) {
+    this.balloonHandles = handles;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  private drawBalloonHandles(h: BalloonHandles) {
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    h.tails.forEach((t, index) => {
+      const on = (part: 'tip' | 'bend') => h.active?.index === index && h.active.part === part;
+      this.layoutGroup.add(
+        new Konva.Circle({
+          name: 'tail-bend',
+          x: t.bend.x,
+          y: t.bend.y,
+          radius: (on('bend') ? 4.5 : 3.5) / z,
+          fill: on('bend') ? color : '#ffffff',
+          stroke: color,
+          strokeWidth: 1.25,
+          strokeScaleEnabled: false,
+        }),
+        new Konva.Circle({
+          name: 'tail-tip',
+          x: t.tip.x,
+          y: t.tip.y,
+          radius: (on('tip') ? 6 : 5) / z,
+          fill: color,
+          stroke: '#ffffff',
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+        }),
+      );
+    });
+  }
+
   /** Shows the line tool's path; null hides it. */
   setLinePreview(preview: LinePreview | null) {
     this.linePreview = preview;
@@ -699,6 +748,7 @@ export class Renderer {
     this.drawNodeHandles(layout, positions);
     this.drawLinePreview();
     if (this.shapeHandles) this.drawShapePreview(this.shapeHandles);
+    if (this.balloonHandles) this.drawBalloonHandles(this.balloonHandles);
     if (this.shapePreview) this.drawShapePreview(this.shapePreview);
 
     const cut = this.splitPreview;
@@ -1266,6 +1316,7 @@ export class Renderer {
         node.zIndex(z === 'below' ? i + 1 : i);
       });
     }
+    this.drawBridges(page);
     this.nodeIndex = new Map();
     for (const entry of this.elementNodes.values()) this.indexNode(entry.element, entry.node);
     this.applyIsolation();
@@ -1277,6 +1328,34 @@ export class Renderer {
       void loadFonts(fonts).then(() => {
         if (this.pageId === page.id) this.redrawText();
       });
+    }
+  }
+
+  /** Draws each balloon link just above the higher of its two balloons. */
+  private drawBridges(page: Page) {
+    for (const b of this.bridges) b.destroy();
+    this.bridges = [];
+    const balloons = new Map<ElementId, BalloonElement>();
+    for (const e of page.elements) if (e.type === 'balloon') balloons.set(e.id, e);
+    for (const from of balloons.values()) {
+      const to = from.link ? balloons.get(from.link.to) : undefined;
+      if (!to || !from.visible || !to.visible) continue;
+      const a = this.elementNodes.get(from.id)?.node;
+      const b = this.elementNodes.get(to.id)?.node;
+      if (!a || !b) continue;
+      const above = (n: Konva.Group) => (n.getParent() === this.layers.above ? 1 : 0);
+      const top = above(a) !== above(b) ? (above(a) ? a : b) : a.zIndex() > b.zIndex() ? a : b;
+      const bridge = new Konva.Shape({
+        name: 'balloon-bridge',
+        listening: false,
+        opacity: Math.min(from.opacity, to.opacity),
+        sceneFunc(ctx) {
+          drawBalloonBridge(nativeContext(ctx as unknown as { _context: unknown }), from, to);
+        },
+      });
+      top.getParent()!.add(bridge);
+      bridge.zIndex(top.zIndex() + 1);
+      this.bridges.push(bridge);
     }
   }
 

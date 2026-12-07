@@ -6,9 +6,11 @@ import { PointsTool } from './points';
 import { ShapeTool } from './shape';
 import { CropTool } from './crop';
 import { TextTool } from './text';
+import { BalloonTool } from './balloon';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
-export type CanvasToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'points' | 'crop' | 'text';
+export type CanvasToolId =
+  'select' | 'hand' | 'split' | 'line' | 'shape' | 'points' | 'crop' | 'text' | 'balloon';
 
 /**
  * The shared pointer pipeline: a press picks the tool that owns the gesture
@@ -25,6 +27,7 @@ export class ToolController {
     points: new PointsTool(),
     crop: new CropTool(),
     text: new TextTool(),
+    balloon: new BalloonTool(),
   };
   private hovered: Tool | null = null;
   private owner: Tool | null = null;

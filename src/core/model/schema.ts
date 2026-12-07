@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -391,6 +391,7 @@ export const BalloonKindSchema = z.enum([
   'speechRect',
   'thought',
   'caption',
+  'narration',
   'shout',
   'whisper',
   'electronic',
@@ -409,6 +410,37 @@ export const TailSchema = z.object({
 });
 export type Tail = z.infer<typeof TailSchema>;
 
+/** How a balloon's outline is drawn: cloud bumps, burst spikes or electronic teeth. */
+export const BalloonLookSchema = z.object({
+  /** Number of bumps (thought), spikes (shout) or teeth (electronic). */
+  points: z.number().int().min(3).max(64),
+  /** How far bumps and spikes stick out, 0..1. */
+  depth: unitInterval,
+  /** Random variation, 0 = regular. Seeded by the balloon id, so it never changes. */
+  jitter: unitInterval,
+});
+export type BalloonLook = z.infer<typeof BalloonLookSchema>;
+
+/** A narrow bridge to another balloon on the page ("continued speech"). */
+export const BalloonLinkSchema = z.object({
+  to: ElementIdSchema,
+  /** Bridge width, mm. */
+  width: positiveLength,
+});
+export type BalloonLink = z.infer<typeof BalloonLinkSchema>;
+
+/** The look of a balloon kind, saved as the project's default for that kind. */
+export const BalloonStyleSchema = z.object({
+  fill: FillSchema,
+  stroke: StrokeSchema,
+  padding: nonNegLength,
+  look: BalloonLookSchema,
+  shadow: ShadowSchema.nullable(),
+  aspect: z.number().min(0.25).max(6),
+  textStyleId: TextStyleIdSchema.optional(),
+});
+export type BalloonStyle = z.infer<typeof BalloonStyleSchema>;
+
 export const BalloonElementSchema = z.object({
   ...elementBase,
   type: z.literal('balloon'),
@@ -417,7 +449,15 @@ export const BalloonElementSchema = z.object({
   style: TextStyleSchema,
   fill: FillSchema,
   stroke: StrokeSchema,
+  /** Space between the text and the outline, mm. */
   padding: nonNegLength,
+  /** The body is sized around its text; a manual resize turns this off (the text then shrinks to fit). */
+  autoSize: z.boolean(),
+  /** Preferred width / height of the text block when auto-sizing. */
+  aspect: z.number().min(0.25).max(6),
+  look: BalloonLookSchema,
+  shadow: ShadowSchema.nullable(),
+  link: BalloonLinkSchema.nullable(),
   tails: z.array(TailSchema),
   containment: ContainmentSchema,
   containerPanelId: PanelIdSchema.optional(),
@@ -555,6 +595,8 @@ export const ProjectSchema = z.object({
   fonts: z.array(FontRefSchema),
   /** Named text styles ("Dialogue", "Caption", "SFX"). */
   textStyles: z.array(TextStyleDefSchema),
+  /** Default look of new balloons, per kind. */
+  balloonStyles: z.partialRecord(BalloonKindSchema, BalloonStyleSchema),
   templates: z.array(LayoutTemplateSchema),
   /** Guides shown on every page, in addition to each page's own guides. */
   guides: GuidesSchema,

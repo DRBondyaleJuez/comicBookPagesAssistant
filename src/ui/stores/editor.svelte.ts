@@ -17,6 +17,7 @@ import type {
   Point,
   Rect,
   ShapeKind,
+  BalloonKind,
   TextElement,
 } from '@core/model';
 import { selectRange } from '../lib/sorter';
@@ -35,6 +36,8 @@ export interface TextEditSession {
   pageId: PageId;
   element: TextElement | BalloonElement;
   isNew: boolean;
+  /** A balloon the balloon tool just added: it is removed again if left empty. */
+  created?: boolean;
 }
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
@@ -173,6 +176,8 @@ export class EditorState {
   assetsOpen = $state(false);
   /** What the shape tool draws. */
   shapeKind = $state<ShapeKind>('rect');
+  /** What the balloon tool adds. */
+  balloonKind = $state<BalloonKind>('speech');
   /** Polygon or path in point-editing mode. */
   editingShapeId = $state<ElementId | null>(null);
   /** An image fill being reframed (crop mode). Replaced, never mutated. */

@@ -16,6 +16,7 @@
   import FloatingImageInspector from '../assets/FloatingImageInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
   import TextInspector from '../text/TextInspector.svelte';
+  import BalloonInspector from '../text/BalloonInspector.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -43,6 +44,9 @@
     selectedElements.filter(
       (e): e is TextElement | BalloonElement => e.type === 'text' || e.type === 'balloon',
     ),
+  );
+  const selectedBalloons = $derived(
+    selectedElements.filter((e): e is BalloonElement => e.type === 'balloon'),
   );
   const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const selectedPanels = $derived(
@@ -81,6 +85,9 @@
             image={selectedShapes[0]!.fill.image}
           />
         {/if}
+      {/if}
+      {#if selectedBalloons.length && selectedBalloons.length === selectedElements.length}
+        <BalloonInspector balloons={selectedBalloons} />
       {/if}
       {#if selectedTexts.length && selectedTexts.length === selectedElements.length}
         <TextInspector elements={selectedTexts} />

@@ -27,7 +27,9 @@ function setup() {
   const pageId = orderedPageIds(project)[0]!;
   const a = createShapeElement({ x: 10, y: 10, width: 20, height: 20 });
   const b = createTextElement({ x: 40, y: 10, width: 30, height: 10 }, 'Hi');
-  const c = createBalloonElement({ x: 80, y: 10, width: 30, height: 20 }, 'Hey');
+  const c = createBalloonElement({ x: 80, y: 10, width: 30, height: 20 }, 'Hey', 'speech', {
+    autoSize: false,
+  });
   const d = createShapeElement({ x: 0, y: 0, width: 5, height: 5 }, 'ellipse', { zLayer: 'below' });
   store.run(addElements, { pageId, elements: [a, b, c, d] });
   const order = () => store.project.pages[pageId]!.elements.map((e) => e.id);

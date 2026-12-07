@@ -13,6 +13,7 @@
   import Sun from '@lucide/svelte/icons/sun';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { clearGuides, renameProject } from '@core/commands';
+  import { BALLOON_KINDS, balloonKindLabel } from '@core/balloons';
   import { Button, ContextMenu, IconButton, toasts, tooltip, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
@@ -57,6 +58,17 @@
       run: () => {
         editor.shapeKind = k.kind;
         editor.tool = 'shape';
+      },
+    })),
+  );
+  let balloonMenu = $state({ open: false, x: 0, y: 0 });
+  const balloonItems = $derived<MenuItem[]>(
+    BALLOON_KINDS.map((k) => ({
+      label: k.label,
+      checked: editor.tool === 'balloon' && editor.balloonKind === k.kind,
+      run: () => {
+        editor.balloonKind = k.kind;
+        editor.tool = 'balloon';
       },
     })),
   );
@@ -256,7 +268,9 @@
           ? `${tool.label} (coming in ${tool.comingIn})`
           : tool.id === 'shape'
             ? `Shapes: ${shapeLabel}`
-            : tool.label}
+            : tool.id === 'balloon'
+              ? `Balloons: ${balloonKindLabel(editor.balloonKind)}`
+              : tool.label}
         shortcut={tool.key}
         active={editor.tool === tool.id}
         aria-disabled={tool.comingIn ? 'true' : undefined}
@@ -267,6 +281,10 @@
             const r = e.currentTarget.getBoundingClientRect();
             editor.tool = 'shape';
             shapeMenu = { open: true, x: r.left, y: r.bottom + 6 };
+          } else if (tool.id === 'balloon') {
+            const r = e.currentTarget.getBoundingClientRect();
+            editor.tool = 'balloon';
+            balloonMenu = { open: true, x: r.left, y: r.bottom + 6 };
           } else editor.tool = tool.id;
         }}
       />
@@ -355,6 +373,13 @@
   y={shapeMenu.y}
   items={shapeItems}
   label="Shape kind"
+/>
+<ContextMenu
+  bind:open={balloonMenu.open}
+  x={balloonMenu.x}
+  y={balloonMenu.y}
+  items={balloonItems}
+  label="Balloon kind"
 />
 <ContextMenu bind:open={viewMenu.open} x={viewMenu.x} y={viewMenu.y} items={viewItems} label="View options" />
 
