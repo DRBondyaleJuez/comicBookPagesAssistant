@@ -17,6 +17,7 @@
   import LayersPanel from '../layers/LayersPanel.svelte';
   import TextInspector from '../text/TextInspector.svelte';
   import BalloonInspector from '../text/BalloonInspector.svelte';
+  import PlacementPanel from '../text/PlacementPanel.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -90,6 +91,7 @@
         <BalloonInspector balloons={selectedBalloons} />
       {/if}
       {#if selectedTexts.length && selectedTexts.length === selectedElements.length}
+        <PlacementPanel elements={selectedTexts} />
         <TextInspector elements={selectedTexts} />
       {/if}
       {#if selectedImages.length && selectedImages.length === selectedElements.length && pageId}

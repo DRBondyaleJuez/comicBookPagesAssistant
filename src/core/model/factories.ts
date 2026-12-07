@@ -181,6 +181,7 @@ export function createProject({
     fonts: [],
     textStyles: defaultTextStyles(),
     balloonStyles: {},
+    containmentDefaults: {},
     templates: [],
     guides: { vertical: [], horizontal: [] },
   };

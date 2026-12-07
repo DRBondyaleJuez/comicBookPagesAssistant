@@ -155,6 +155,30 @@ export const MIGRATIONS: Migration[] = [
       };
     },
   },
+  {
+    from: 7,
+    description: 'Text boxes can be contained in or clipped by panels; projects gained placement defaults.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown> & { type?: string; children?: Raw[] };
+      const upgrade = (elements: Raw[] | undefined): Raw[] =>
+        (elements ?? []).map((e) =>
+          e.type === 'text'
+            ? { containment: 'float', ...e }
+            : e.type === 'group'
+              ? { ...e, children: upgrade(e.children) }
+              : e,
+        );
+      const pages = (doc.pages ?? {}) as Record<string, { elements?: Raw[] }>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, elements: upgrade(page.elements) }]),
+        ),
+        containmentDefaults: doc.containmentDefaults ?? {},
+        schemaVersion: 8,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}

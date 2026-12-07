@@ -67,9 +67,15 @@ export class TextTool implements Tool {
     if (!start || !ctx.pageId) return;
     const dragged = Math.hypot(p.screen.x - start.screen.x, p.screen.y - start.screen.y) > CLICK_PX;
     const { style, styleId } = newTextStyle(ctx.project);
+    const containment = ctx.project.containmentDefaults.text ?? 'float';
     let element: TextElement;
     if (dragged) {
-      element = createTextElement(this.rect(start.world, p.world), '', { style, styleId, autoFit: 'none' });
+      element = createTextElement(this.rect(start.world, p.world), '', {
+        style,
+        styleId,
+        autoFit: 'none',
+        containment,
+      });
     } else {
       // The click marks where the line is anchored: its start, middle or end, per the alignment.
       const size = fitText('', style, { width: 1, height: 1 }, 'autoWidth');
@@ -82,7 +88,7 @@ export class TextTool implements Tool {
           height: size.height,
         },
         '',
-        { style, styleId, autoFit: 'autoWidth' },
+        { style, styleId, autoFit: 'autoWidth', containment },
       );
     }
     ctx.editText(element, true);

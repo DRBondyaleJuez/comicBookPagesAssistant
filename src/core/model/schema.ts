@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -375,6 +375,9 @@ export const TextStyleDefSchema = z.object({
 });
 export type TextStyleDef = z.infer<typeof TextStyleDefSchema>;
 
+export const ContainmentSchema = z.enum(['float', 'contain', 'clip']);
+export type Containment = z.infer<typeof ContainmentSchema>;
+
 export const TextElementSchema = z.object({
   ...elementBase,
   type: z.literal('text'),
@@ -383,6 +386,9 @@ export const TextElementSchema = z.object({
   autoFit: AutoFitSchema,
   /** The project text style this text follows, if linked. */
   styleId: TextStyleIdSchema.optional(),
+  /** Float above everything, stay inside the panel it sits on, or be cut by its edges. */
+  containment: ContainmentSchema,
+  containerPanelId: PanelIdSchema.optional(),
 });
 export type TextElement = z.infer<typeof TextElementSchema>;
 
@@ -398,8 +404,9 @@ export const BalloonKindSchema = z.enum([
 ]);
 export type BalloonKind = z.infer<typeof BalloonKindSchema>;
 
-export const ContainmentSchema = z.enum(['float', 'contain', 'clip']);
-export type Containment = z.infer<typeof ContainmentSchema>;
+/** What a containment default applies to: a balloon kind, or plain text. */
+export const ContainmentTargetSchema = z.enum([...BalloonKindSchema.options, 'text']);
+export type ContainmentTarget = z.infer<typeof ContainmentTargetSchema>;
 
 export const TailSchema = z.object({
   /** Tip position in page mm. */
@@ -597,6 +604,8 @@ export const ProjectSchema = z.object({
   textStyles: z.array(TextStyleDefSchema),
   /** Default look of new balloons, per kind. */
   balloonStyles: z.partialRecord(BalloonKindSchema, BalloonStyleSchema),
+  /** How new balloons of each kind (and new text, as "text") are placed in panels. */
+  containmentDefaults: z.partialRecord(ContainmentTargetSchema, ContainmentSchema),
   templates: z.array(LayoutTemplateSchema),
   /** Guides shown on every page, in addition to each page's own guides. */
   guides: GuidesSchema,

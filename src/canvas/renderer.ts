@@ -1,6 +1,12 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
-import { boundingBox, fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
+import {
+  boundingBox,
+  fromElementUnit,
+  pageToShapeFrame,
+  type PathNode,
+  type SnapGuide,
+} from '@core/geometry';
 import { computeLayout, computePanels, panelOutlines } from '@core/layout';
 import {
   bleedRect,
@@ -1317,6 +1323,7 @@ export class Renderer {
       });
     }
     this.drawBridges(page);
+    this.applyPanelClips(page);
     this.nodeIndex = new Map();
     for (const entry of this.elementNodes.values()) this.indexNode(entry.element, entry.node);
     this.applyIsolation();
@@ -1327,6 +1334,37 @@ export class Renderer {
     if (!fontsReady(fonts)) {
       void loadFonts(fonts).then(() => {
         if (this.pageId === page.id) this.redrawText();
+      });
+    }
+  }
+
+  /** Balloons and text in "clip" mode are cut by the outline of their panel. */
+  private applyPanelClips(page: Page) {
+    const layout = this.layoutPreview ?? page.layout;
+    let panels: Map<string, Point[]> | null = null;
+    for (const e of page.elements) {
+      const node = this.elementNodes.get(e.id)?.node;
+      if (!node) continue;
+      const clipped =
+        (e.type === 'balloon' || e.type === 'text') && e.containment === 'clip' && e.containerPanelId;
+      if (!clipped) {
+        if (node.clipFunc()) node.clipFunc(undefined as never);
+        continue;
+      }
+      panels ??= new Map(
+        computePanels(layout, this.store.project.settings).map((s) => [s.id, s.polygon] as const),
+      );
+      const polygon = panels.get(e.containerPanelId!);
+      if (!polygon) {
+        node.clipFunc(undefined as never);
+        continue;
+      }
+      // The node draws in the element's unrotated frame.
+      const local = polygon.map((p) => pageToShapeFrame(e, p));
+      node.clipFunc((ctx) => {
+        ctx.beginPath();
+        local.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
       });
     }
   }

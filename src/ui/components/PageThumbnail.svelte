@@ -44,6 +44,14 @@
     return e.shape === 'path' && !e.closed ? path.slice(0, -1) : path;
   }
 
+  const uid = $props.id();
+  /** Balloons and text in "clip" mode are cut by their panel's outline. */
+  function clipOf(e: Element): string | undefined {
+    if ((e.type !== 'balloon' && e.type !== 'text') || e.containment !== 'clip' || !e.containerPanelId)
+      return undefined;
+    return panels.some((p) => p.id === e.containerPanelId) ? `url(#${uid}-${e.containerPanelId})` : undefined;
+  }
+
   function fillOf(e: Element): string {
     if (e.type === 'shape' && e.fill.type === 'color') return e.fill.color;
     if (e.type === 'shape' && e.fill.type === 'gradient') return e.fill.from;
@@ -82,46 +90,48 @@
 
 {#snippet element(e: Element)}
   {#if e.visible}
-    <g transform="rotate({e.rotation} {e.x + e.width / 2} {e.y + e.height / 2})" opacity={e.opacity}>
-      {#if e.type === 'balloon'}
-        {@const parts = [balloonBody(e), ...balloonTails(e)].map(pathToSvg)}
-        {@const d = parts.join('')}
-        <!-- Merged outline: stroke at twice the width, then fill over the inner half. -->
-        <path
-          {d}
-          fill="none"
-          stroke={e.stroke.color}
-          stroke-width={e.stroke.width * 2}
-          stroke-linejoin="round"
-        />
-        <!-- Each part filled on its own, so overlapping parts never cancel out. -->
-        {#each parts as part, i (i)}<path d={part} fill={fillOf(e)} />{/each}
-        {@render text(e.text, e.style, balloonTextArea(e), 'shrinkText')}
-      {:else if e.type === 'shape' && e.shape === 'ellipse'}
-        <ellipse
-          cx={e.x + e.width / 2}
-          cy={e.y + e.height / 2}
-          rx={e.width / 2}
-          ry={e.height / 2}
-          fill={fillOf(e)}
-          stroke="#17161c"
-          stroke-width="0.6"
-        />
-      {:else if outline(e) && e.type === 'shape'}
-        <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
-      {:else if e.type === 'text'}
-        {@render text(e.text, e.style, e, e.autoFit)}
-      {:else}
-        <rect
-          x={e.x}
-          y={e.y}
-          width={e.width}
-          height={e.height}
-          fill={fillOf(e)}
-          stroke={e.type === 'shape' ? e.stroke.color : 'none'}
-          stroke-width={e.type === 'shape' ? e.stroke.width : 0}
-        />
-      {/if}
+    <g clip-path={clipOf(e)}>
+      <g transform="rotate({e.rotation} {e.x + e.width / 2} {e.y + e.height / 2})" opacity={e.opacity}>
+        {#if e.type === 'balloon'}
+          {@const parts = [balloonBody(e), ...balloonTails(e)].map(pathToSvg)}
+          {@const d = parts.join('')}
+          <!-- Merged outline: stroke at twice the width, then fill over the inner half. -->
+          <path
+            {d}
+            fill="none"
+            stroke={e.stroke.color}
+            stroke-width={e.stroke.width * 2}
+            stroke-linejoin="round"
+          />
+          <!-- Each part filled on its own, so overlapping parts never cancel out. -->
+          {#each parts as part, i (i)}<path d={part} fill={fillOf(e)} />{/each}
+          {@render text(e.text, e.style, balloonTextArea(e), 'shrinkText')}
+        {:else if e.type === 'shape' && e.shape === 'ellipse'}
+          <ellipse
+            cx={e.x + e.width / 2}
+            cy={e.y + e.height / 2}
+            rx={e.width / 2}
+            ry={e.height / 2}
+            fill={fillOf(e)}
+            stroke="#17161c"
+            stroke-width="0.6"
+          />
+        {:else if outline(e) && e.type === 'shape'}
+          <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
+        {:else if e.type === 'text'}
+          {@render text(e.text, e.style, e, e.autoFit)}
+        {:else}
+          <rect
+            x={e.x}
+            y={e.y}
+            width={e.width}
+            height={e.height}
+            fill={fillOf(e)}
+            stroke={e.type === 'shape' ? e.stroke.color : 'none'}
+            stroke-width={e.type === 'shape' ? e.stroke.width : 0}
+          />
+        {/if}
+      </g>
     </g>
   {/if}
 {/snippet}
@@ -134,6 +144,11 @@
   aria-label={label}
   aria-hidden={label ? undefined : 'true'}
 >
+  <defs>
+    {#each panels as shape (shape.id)}
+      <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+    {/each}
+  </defs>
   <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
   {#each below as e (e.id)}{@render element(e)}{/each}
   {#each panels as shape (shape.id)}

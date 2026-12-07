@@ -2,9 +2,17 @@
   import { untrack } from 'svelte';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
-  import { renameProject, updateSettings } from '@core/commands';
+  import { renameProject, setContainmentDefault, updateSettings } from '@core/commands';
+  import { BALLOON_KINDS, builtInContainment } from '@core/balloons';
   import { ADAPT_MODES, adaptPage, geometryChanged, type AdaptMode } from '@core/layout';
-  import { checkSettings, type Page, type ProjectSettings, type ReadingDirection } from '@core/model';
+  import {
+    checkSettings,
+    type Containment,
+    type ContainmentTarget,
+    type Page,
+    type ProjectSettings,
+    type ReadingDirection,
+  } from '@core/model';
   import {
     persistenceStatus,
     requestPersistence,
@@ -44,7 +52,25 @@
     { value: 'rtl', label: 'Right to left (manga)' },
   ];
 
+  const PLACEMENT_TARGETS: { value: ContainmentTarget; label: string }[] = [
+    ...BALLOON_KINDS.map((k) => ({ value: k.kind, label: k.label })),
+    { value: 'text', label: 'Text' },
+  ];
+  const PLACEMENTS: { value: Containment; label: string }[] = [
+    { value: 'float', label: 'Float above' },
+    { value: 'contain', label: 'Keep inside' },
+    { value: 'clip', label: 'Clip by edge' },
+  ];
+  const effectivePlacement = (t: ContainmentTarget) =>
+    doc.project.containmentDefaults[t] ?? builtInContainment(t);
+  const currentPlacements = () =>
+    Object.fromEntries(PLACEMENT_TARGETS.map((t) => [t.value, effectivePlacement(t.value)])) as Record<
+      ContainmentTarget,
+      Containment
+    >;
+
   let name = $state('');
+  let placement = $state(currentPlacements());
   let original = $state.raw<ProjectSettings>(doc.project.settings);
   let settings = $state<ProjectSettings>(structuredClone(doc.project.settings));
   let mode = $state<AdaptMode>('refit');
@@ -57,6 +83,7 @@
       name = doc.project.name;
       original = doc.project.settings;
       settings = structuredClone(doc.project.settings);
+      placement = currentPlacements();
       mode = 'refit';
     });
     void refreshStorage();
@@ -81,7 +108,14 @@
   const reshaped = $derived(geometryChanged(original, draft));
   const settingsChanged = $derived(JSON.stringify(draft) !== JSON.stringify(original));
   const nameChanged = $derived(name.trim() !== '' && name.trim() !== doc.project.name);
-  const canApply = $derived(issues.length === 0 && name.trim() !== '' && (settingsChanged || nameChanged));
+  const placementChanges = $derived(
+    PLACEMENT_TARGETS.filter((t) => placement[t.value] !== effectivePlacement(t.value)).map((t) => t.value),
+  );
+  const canApply = $derived(
+    issues.length === 0 &&
+      name.trim() !== '' &&
+      (settingsChanged || nameChanged || placementChanges.length > 0),
+  );
 
   const currentPage = $derived(editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined);
   const previews = $derived.by(() => {
@@ -101,6 +135,13 @@
     doc.transaction(reshaped ? 'Change page format' : 'Project settings', (tx) => {
       if (nameChanged) tx.run(renameProject, { name: name.trim() });
       if (settingsChanged) tx.run(updateSettings, { patch: draft, adapt: mode });
+      for (const target of placementChanges) {
+        const containment = placement[target];
+        tx.run(setContainmentDefault, {
+          target,
+          containment: containment === builtInContainment(target) ? null : containment,
+        });
+      }
     });
     if (doc.project !== before) open = false;
   }
@@ -148,6 +189,18 @@
         <p class="note">Applies to all {Object.keys(doc.project.pages).length} pages as one undoable step.</p>
       </section>
     {/if}
+
+    <section aria-labelledby="{uid}-placement">
+      <h3 id="{uid}-placement">Lettering placement</h3>
+      <div class="placements">
+        {#each PLACEMENT_TARGETS as t (t.value)}
+          <Select label={t.label} bind:value={placement[t.value]} options={PLACEMENTS} />
+        {/each}
+      </div>
+      <p class="note">
+        How new balloons and text sit in the panel they are placed on. Existing ones keep theirs.
+      </p>
+    </section>
 
     <section class="storage" aria-label="Storage">
       <span class="icon">
@@ -282,6 +335,11 @@
     box-shadow:
       0 0 0 1px var(--color-border),
       var(--shadow-sm);
+  }
+  .placements {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
   }
   .note {
     margin-top: var(--space-3);

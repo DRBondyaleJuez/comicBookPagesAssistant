@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1–6.2 done). Next up: 6.3. The document schema is at version 7.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1–6.3 done). Next up: 6.4. The document schema is at version 8.
 
 ---
 
@@ -699,7 +699,7 @@ Add balloon elements.
 - Page thumbnails draw balloons from the same paths.
 
 ### 6.3 Contain-in-panel or float
-- [ ] **What it does:** Each balloon or text box can float above everything, be contained inside the panel behind it (kept inside its edges and following the panel when the layout changes), or be clipped by the panel edge.
+- [x] **What it does:** Each balloon or text box can float above everything, be contained inside the panel behind it (kept inside its edges and following the panel when the layout changes), or be clipped by the panel edge.
 
 **Prompt**
 ```
@@ -713,6 +713,14 @@ Implement balloon/text containment.
 - Tests: clamping math for convex and non-convex panels, re-attachment when moving across panels.
 ```
 **Commit:** `feat(balloons): add float, contain and clip modes with panel attachment that follows layout edits`
+
+**Notes:**
+- Schema 8: text elements gained `containment` and `containerPanelId` (balloons already had them); the project gained `containmentDefaults` (placement per balloon kind and for text). Old text loads as `float`. Built-in defaults: captions and narration `contain`, everything else `float`.
+- Clamping (`src/core/balloons/containment.ts`, pure): the allowed moves are found exactly with a Minkowski sum (clipper2-js) of the shape's outline along the panel outline, subtracted from the panel, so non-convex panels (L shapes, slants) work; `containFit` binary-searches the largest scale at which a too-big shape fits. Only the body is kept inside (1.5 mm margin); tails may leave the panel.
+- Attachment is a store fixup (`registerFixup`, new in `DocumentStore.commit`): after every command, contained and clipped top-level elements that moved, were added or changed mode attach to the panel under their center; the rest follow their panel's bounding-box change (contained ones move with their tails, clipped ones move and keep tails pinned), then contained ones are pushed back inside or shrunk (auto-sized balloons switch to fixed size, text to shrink-to-fit). The fixup's changes join the same undo step, so moving a divider and the captions that follow it undo together. Positions stay absolute in the document; following panel edits replaces storing them relative to the bbox. Templates re-link attached text as well as balloons.
+- Commands: `element.setContainment` (top-level balloons and text; grouped elements can only float) and `project.setContainmentDefault`.
+- Canvas: dragging a single contained element clamps it live; clipped elements are drawn through a clip of their panel's polygon (page thumbnails too).
+- UI: a Placement panel in the inspector (Float / Keep inside / Clip, plus "In panel N"); the layers panel lists attached elements under their panel; Project settings has a "Lettering placement" section with the default per kind and for text.
 
 ### 6.4 SFX lettering
 - [ ] **What it does:** Big sound-effect text: text on a path, arc, wave and perspective warps, gradient fill, and multiple outlines.

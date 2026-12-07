@@ -11,6 +11,7 @@ import { assetCommands } from './handlers/assets';
 import { imageCommands } from './handlers/images';
 import { textCommands } from './handlers/text';
 import { balloonCommands } from './handlers/balloons';
+import { containmentCommands } from './handlers/containment';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -27,6 +28,7 @@ registerCommands([
   ...imageCommands,
   ...textCommands,
   ...balloonCommands,
+  ...containmentCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -42,6 +44,7 @@ export * from './handlers/assets';
 export * from './handlers/images';
 export * from './handlers/text';
 export * from './handlers/balloons';
+export * from './handlers/containment';
 export { getCommand, listCommandTypes } from './registry';
 export * from './store';
 export * from './types';

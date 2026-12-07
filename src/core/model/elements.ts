@@ -87,6 +87,7 @@ export function createTextElement(
     text,
     style: cloneTextStyle(DEFAULT_TEXT_STYLE),
     autoFit: 'none',
+    containment: 'float',
     ...overrides,
   };
 }

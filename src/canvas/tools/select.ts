@@ -3,12 +3,16 @@ import {
   moveDivider,
   moveElements,
   moveLayoutNodes,
+  containPlacement,
+  panelUnder,
   setBalloonTails,
   swapPanelImages,
 } from '@core/commands';
+import { isContainable } from '@core/balloons';
 import { elementBounds, rectFromPoints, rectsIntersect, unionRects, type SnapGuide } from '@core/geometry';
 import {
   computeLayout,
+  computePanels,
   dividerMoves,
   moveNodes,
   relayout,
@@ -382,6 +386,26 @@ export class SelectTool implements Tool {
       if (!(p.shift && dx === 0)) dx += snap.dx;
       if (!(p.shift && dy === 0)) dy += snap.dy;
       guides = snap.guides.filter((s) => (s.axis === 'x' ? !(p.shift && dx === 0) : !(p.shift && dy === 0)));
+    }
+    // A balloon kept inside panels stays inside the panel it is over.
+    const only = moving.length === 1 ? moving[0]! : null;
+    if (
+      page &&
+      only &&
+      isContainable(only) &&
+      only.containment === 'contain' &&
+      page.elements.includes(only)
+    ) {
+      const panels = new Map(computePanels(page.layout, ctx.project.settings).map((s) => [s.id, s]));
+      const over = panelUnder(panels, {
+        x: only.x + only.width / 2 + dx,
+        y: only.y + only.height / 2 + dy,
+      });
+      const fit = over ? containPlacement(only, panels.get(over)!, { x: dx, y: dy }) : null;
+      if (fit && fit.scale === 1) {
+        dx += fit.move.x;
+        dy += fit.move.y;
+      }
     }
     g.delta = { x: dx, y: dy };
     ctx.renderer.previewMove(g.ids, dx, dy);

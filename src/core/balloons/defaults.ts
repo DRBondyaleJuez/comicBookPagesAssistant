@@ -9,6 +9,7 @@ import {
   type Rect,
 } from '../model';
 import { fitBalloonBox } from './fit';
+import { builtInContainment } from './containment';
 
 export const BALLOON_KINDS: readonly { kind: BalloonKind; label: string }[] = [
   { kind: 'speech', label: 'Speech' },
@@ -61,14 +62,17 @@ function textStyleFor(project: Pick<Project, 'textStyles' | 'balloonStyles'>, ki
  * that size.
  */
 export function newBalloon(
-  project: Pick<Project, 'textStyles' | 'balloonStyles'>,
+  project: Pick<Project, 'textStyles' | 'balloonStyles' | 'containmentDefaults'>,
   kind: BalloonKind,
   at: { x: number; y: number } | Rect,
   text = '',
 ): BalloonElement {
   const sized = 'width' in at;
   const box = sized ? at : { x: at.x, y: at.y, width: 0, height: 0 };
-  const e = createBalloonElement(box, text, kind, { autoSize: !sized });
+  const e = createBalloonElement(box, text, kind, {
+    autoSize: !sized,
+    containment: project.containmentDefaults[kind] ?? builtInContainment(kind),
+  });
   const saved = project.balloonStyles[kind];
   if (saved) {
     e.fill = structuredClone(saved.fill);
