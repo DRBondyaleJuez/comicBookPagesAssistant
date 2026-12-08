@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 11;
+export const CURRENT_SCHEMA_VERSION = 12;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -641,8 +641,12 @@ export const WordLimitsSchema = z.object({
 });
 export type WordLimits = z.infer<typeof WordLimitsSchema>;
 
-export const ExportFormatSchema = z.enum(['png', 'jpeg', 'webp']);
+/** Image files (one per page), or one document: a print PDF or a CBZ comic archive. */
+export const ExportFormatSchema = z.enum(['png', 'jpeg', 'webp', 'pdf', 'cbz']);
 export type ExportFormat = z.infer<typeof ExportFormatSchema>;
+/** How pages are stored inside a PDF or CBZ. */
+export const PageImageFormatSchema = z.enum(['jpeg', 'png']);
+export type PageImageFormat = z.infer<typeof PageImageFormatSchema>;
 
 /** How pages are exported as image files. */
 export const ExportSettingsSchema = z.object({
@@ -657,8 +661,18 @@ export const ExportSettingsSchema = z.object({
   nameTemplate: z.string().trim().min(1).max(200),
   /** Pad numbers with zeros so files sort in order (001, 002…). */
   zeroPad: z.boolean(),
-  /** One folder per chapter. */
+  /** One folder per chapter (image files, and chapter folders inside a CBZ). */
   chapterFolders: z.boolean(),
+  /** PDF and CBZ: how each page is stored. */
+  pageImage: PageImageFormatSchema,
+  /** PDF: crop marks around the trim. */
+  cropMarks: z.boolean(),
+  /** PDF: facing pages side by side (the first page alone, as the cover). */
+  spreads: z.boolean(),
+  /** PDF and CBZ metadata. */
+  author: z.string().max(200),
+  /** PDF and CBZ: the file name, with tokens such as {project} and {date}. */
+  documentName: z.string().trim().min(1).max(200),
 });
 export type ExportSettings = z.infer<typeof ExportSettingsSchema>;
 

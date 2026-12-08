@@ -12,6 +12,11 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
   nameTemplate: DEFAULT_NAME_TEMPLATE,
   zeroPad: true,
   chapterFolders: false,
+  pageImage: 'jpeg',
+  cropMarks: false,
+  spreads: false,
+  author: '',
+  documentName: '{project}',
 };
 
 /** Presets offered in every project (not stored in the document). */
@@ -32,6 +37,23 @@ export const BUILTIN_EXPORT_PRESETS: readonly { id: string; name: string; settin
       chapterFolders: true,
     },
   },
+  {
+    id: 'builtin:pdf',
+    name: 'Print PDF',
+    settings: {
+      ...DEFAULT_EXPORT_SETTINGS,
+      format: 'pdf',
+      dpi: 300,
+      includeBleed: true,
+      cropMarks: true,
+      quality: 0.95,
+    },
+  },
+  {
+    id: 'builtin:cbz',
+    name: 'Comic reader (CBZ)',
+    settings: { ...DEFAULT_EXPORT_SETTINGS, format: 'cbz', dpi: 150, quality: 0.88 },
+  },
 ];
 
 /** DPI choices offered in the export dialog. */
@@ -42,8 +64,24 @@ export const DPI_PRESETS = [
   { dpi: 600, label: '600 DPI · line art' },
 ] as const;
 
-export const FORMAT_EXTENSION: Record<ExportFormat, string> = { png: 'png', jpeg: 'jpg', webp: 'webp' };
+export const FORMAT_EXTENSION: Record<ExportFormat, string> = {
+  png: 'png',
+  jpeg: 'jpg',
+  webp: 'webp',
+  pdf: 'pdf',
+  cbz: 'cbz',
+};
 
-/** Formats that keep transparency, and those with a quality setting. */
-export const formatHasAlpha = (f: ExportFormat) => f !== 'jpeg';
-export const formatHasQuality = (f: ExportFormat) => f !== 'png';
+/** PDF and CBZ make one file for all pages; the others one file per page. */
+export const isDocumentFormat = (f: ExportFormat): f is 'pdf' | 'cbz' => f === 'pdf' || f === 'cbz';
+
+/** The image format pages are rendered in for these settings. */
+export function pageImageFormat(s: Pick<ExportSettings, 'format' | 'pageImage'>): 'png' | 'jpeg' | 'webp' {
+  return isDocumentFormat(s.format) ? s.pageImage : s.format;
+}
+
+/** Whether pages can keep transparency, and whether there is a quality setting. */
+export const formatHasAlpha = (s: Pick<ExportSettings, 'format' | 'pageImage'>) =>
+  pageImageFormat(s) !== 'jpeg';
+export const formatHasQuality = (s: Pick<ExportSettings, 'format' | 'pageImage'>) =>
+  pageImageFormat(s) !== 'png';

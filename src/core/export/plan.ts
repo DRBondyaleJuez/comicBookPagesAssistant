@@ -92,3 +92,72 @@ export function exportFiles(
   });
   return files;
 }
+
+export interface DocumentPage {
+  pageId: PageId;
+  /** Chapter title, on the first exported page of each chapter. */
+  chapterStart: string | null;
+  /** Path of the image inside a CBZ. */
+  path: string;
+}
+
+/** A PDF or CBZ's pages in reading order, with chapter starts and CBZ entry paths. */
+export function documentPages(
+  project: Project,
+  scope: ExportScope,
+  settings: Pick<ExportSettings, 'pageImage' | 'chapterFolders'>,
+): DocumentPage[] {
+  const pageIds = new Set(scopePageIds(project, scope));
+  const total = pageIds.size;
+  const width = Math.max(3, digits(total));
+  const extension = FORMAT_EXTENSION[settings.pageImage];
+  const out: DocumentPage[] = [];
+  const folders = new Set<string>();
+  project.chapters.forEach((chapter, ci) => {
+    const ids = chapter.pageIds.filter((id) => pageIds.has(id as PageId) && project.pages[id]);
+    if (!ids.length) return;
+    const title = chapter.title.trim() || `Chapter ${ci + 1}`;
+    let folder = '';
+    if (settings.chapterFolders) {
+      const base = safeFileName(`${String(ci + 1).padStart(2, '0')} ${title}`, 'chapter');
+      folder = base;
+      for (let n = 2; folders.has(folder.toLowerCase()); n++) folder = `${base} (${n})`;
+      folders.add(folder.toLowerCase());
+    }
+    ids.forEach((id, i) => {
+      const name = `${String(out.length + 1).padStart(width, '0')}.${extension}`;
+      out.push({
+        pageId: id as PageId,
+        chapterStart: i === 0 ? title : null,
+        path: folder ? `${folder}/${name}` : name,
+      });
+    });
+  });
+  return out;
+}
+
+/** The PDF or CBZ file name: the document name template with the first page's tokens. */
+export function documentFileName(
+  project: Project,
+  scope: ExportScope,
+  settings: Pick<ExportSettings, 'format' | 'documentName'>,
+  date: Date = new Date(),
+): string {
+  const first = scopePageIds(project, scope)[0];
+  const ci = Math.max(
+    0,
+    project.chapters.findIndex((c) => first && c.pageIds.includes(first)),
+  );
+  const chapter = project.chapters[ci];
+  const page = first ? project.pages[first] : undefined;
+  const raw = expandName(settings.documentName, {
+    project: project.name,
+    chapter: chapter?.title.trim() || `Chapter ${ci + 1}`,
+    chapterNo: ci + 1,
+    page: first && chapter ? chapter.pageIds.indexOf(first) + 1 : 1,
+    pageNo: first ? orderedPageIds(project).indexOf(first) + 1 : 1,
+    title: page?.title.trim() ?? '',
+    date: dateStamp(date),
+  });
+  return `${safeFileName(raw, 'comic')}.${FORMAT_EXTENSION[settings.format]}`;
+}

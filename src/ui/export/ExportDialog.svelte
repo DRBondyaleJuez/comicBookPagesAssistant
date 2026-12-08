@@ -9,7 +9,10 @@
     DPI_PRESETS,
     NAME_TOKENS,
     canvasFits,
+    documentFileName,
+    documentPages,
     exportFiles,
+    isDocumentFormat,
     formatHasAlpha,
     formatHasQuality,
     maxDpi,
@@ -21,6 +24,7 @@
   import {
     ExportError,
     PageRenderer,
+    exportDocument,
     exportImages,
     getExportFolders,
     type ExportPrefs,
@@ -98,6 +102,11 @@
     return { kind: 'project' };
   });
   const files = $derived(exportFiles(doc.project, scope, settings));
+  // PDF and CBZ: one file holding every page.
+  const isDoc = $derived(isDocumentFormat(settings.format));
+  const docPages = $derived(isDoc ? documentPages(doc.project, scope, settings) : []);
+  const docName = $derived(isDoc ? documentFileName(doc.project, scope, settings) : '');
+  const pageCount = $derived(isDoc ? docPages.length : files.length);
   const useZip = $derived(!canUseFolders || destination === 'zip');
 
   const area = $derived(renderArea(doc.project.settings, settings.dpi, settings.includeBleed));
@@ -108,7 +117,11 @@
     { id: 'png', label: 'PNG' },
     { id: 'jpeg', label: 'JPG' },
     { id: 'webp', label: 'WebP' },
+    { id: 'pdf', label: 'PDF' },
+    { id: 'cbz', label: 'CBZ' },
   ];
+  const DOC_TOKENS = new Set(['project', 'chapter', 'chapterNo', 'title', 'date']);
+  const tokens = $derived(isDoc ? NAME_TOKENS.filter((t) => DOC_TOKENS.has(t.token)) : NAME_TOKENS);
   const dpiOptions = [
     ...DPI_PRESETS.map((p) => ({ value: String(p.dpi), label: p.label })),
     { value: 'custom', label: 'Custom…' },
@@ -157,13 +170,14 @@
   function insertToken(token: string) {
     const el = nameInput;
     const text = `{${token}}`;
+    const key = isDoc ? 'documentName' : 'nameTemplate';
     if (!el) {
-      settings.nameTemplate += text;
+      settings[key] += text;
       return;
     }
-    const start = el.selectionStart ?? settings.nameTemplate.length;
+    const start = el.selectionStart ?? settings[key].length;
     const end = el.selectionEnd ?? start;
-    settings.nameTemplate = settings.nameTemplate.slice(0, start) + text + settings.nameTemplate.slice(end);
+    settings[key] = settings[key].slice(0, start) + text + settings[key].slice(end);
     requestAnimationFrame(() => {
       el.focus();
       el.setSelectionRange(start + text.length, start + text.length);
@@ -186,7 +200,7 @@
   }
 
   async function start() {
-    if (!files.length || !fits) return;
+    if (!pageCount || !fits) return;
     const projectId = doc.project.id;
     let target: Parameters<typeof exportImages>[3];
     if (useZip) {
@@ -208,13 +222,13 @@
     const renderer = new PageRenderer({ resolveUrl: (hash) => getAssetManager().imageUrl(hash) });
     controller = new AbortController();
     phase = 'running';
-    progress = { done: 0, total: list.length, current: list[0] ?? null, fraction: 0 };
+    progress = { done: 0, total: pageCount, current: null, fraction: 0 };
+    const run = { renderer, signal: controller.signal, onProgress: (p: ExportProgress) => (progress = p) };
+    const chosen = $state.snapshot(settings);
     try {
-      result = await exportImages(project, list, $state.snapshot(settings), target, {
-        renderer,
-        signal: controller.signal,
-        onProgress: (p) => (progress = p),
-      });
+      result = isDoc
+        ? await exportDocument(project, $state.snapshot(docPages), docName, chosen, target, run)
+        : await exportImages(project, list, chosen, target, run);
       phase = 'done';
     } catch (err) {
       phase = 'setup';
@@ -301,8 +315,18 @@
         {/if}
 
         <h3>Format</h3>
-        <Tabs label="Image format" tabs={formatTabs} bind:value={settings.format} />
-        {#if formatHasQuality(settings.format)}
+        <Tabs label="Format" tabs={formatTabs} bind:value={settings.format} />
+        {#if isDoc}
+          <Tabs
+            label="Pages stored as"
+            tabs={[
+              { id: 'jpeg', label: 'JPEG pages' },
+              { id: 'png', label: 'PNG pages (lossless)' },
+            ]}
+            bind:value={settings.pageImage}
+          />
+        {/if}
+        {#if formatHasQuality(settings)}
           <Slider
             label="Quality"
             min={10}
@@ -331,8 +355,23 @@
           {/if}
         </div>
         <Toggle label="Include bleed" bind:checked={settings.includeBleed} />
-        {#if formatHasAlpha(settings.format)}
+        {#if formatHasAlpha(settings) && settings.format !== 'pdf'}
           <Toggle label="Transparent background" bind:checked={settings.transparent} />
+        {/if}
+        {#if settings.format === 'pdf'}
+          <Toggle label="Crop marks" bind:checked={settings.cropMarks} />
+          <Toggle label="Facing pages (spreads)" bind:checked={settings.spreads} />
+        {/if}
+        {#if isDoc}
+          <label class="field" for="{uid}-author">
+            <span>Author</span>
+            <input
+              id="{uid}-author"
+              bind:value={settings.author}
+              autocomplete="off"
+              placeholder="Shown in readers"
+            />
+          </label>
         {/if}
         <p class="note" class:warn={!fits}>
           {area.width} × {area.height} px per page
@@ -347,15 +386,16 @@
             label="Destination"
             tabs={[
               { id: 'folder', label: 'Folder' },
-              { id: 'zip', label: 'ZIP download' },
+              { id: 'zip', label: isDoc ? 'Download' : 'ZIP download' },
             ]}
             bind:value={destination}
           />
         {/if}
         {#if useZip}
           <p class="note">
-            {canUseFolders ? '' : 'This browser cannot save into a folder. '}The pages download as one ZIP
-            file.
+            {canUseFolders ? '' : 'This browser cannot save into a folder. '}{isDoc
+              ? `The ${settings.format.toUpperCase()} file downloads.`
+              : 'The pages download as one ZIP file.'}
           </p>
         {:else}
           <div class="folder">
@@ -367,21 +407,36 @@
             </Button>
           </div>
         {/if}
-        <Toggle label="A folder per chapter" bind:checked={settings.chapterFolders} />
+        {#if settings.format !== 'pdf'}
+          <Toggle
+            label={settings.format === 'cbz' ? 'Chapter folders inside the archive' : 'A folder per chapter'}
+            bind:checked={settings.chapterFolders}
+          />
+        {/if}
 
-        <h3>File names</h3>
+        <h3>{isDoc ? 'File name' : 'File names'}</h3>
         <label class="field" for="{uid}-name">
           <span>Name</span>
-          <input
-            id="{uid}-name"
-            bind:this={nameInput}
-            bind:value={settings.nameTemplate}
-            autocomplete="off"
-            spellcheck="false"
-          />
+          {#if isDoc}
+            <input
+              id="{uid}-name"
+              bind:this={nameInput}
+              bind:value={settings.documentName}
+              autocomplete="off"
+              spellcheck="false"
+            />
+          {:else}
+            <input
+              id="{uid}-name"
+              bind:this={nameInput}
+              bind:value={settings.nameTemplate}
+              autocomplete="off"
+              spellcheck="false"
+            />
+          {/if}
         </label>
         <div class="tokens" role="group" aria-label="Insert into the name">
-          {#each NAME_TOKENS as t (t.token)}
+          {#each tokens as t (t.token)}
             <button
               type="button"
               class="token"
@@ -393,8 +448,15 @@
             </button>
           {/each}
         </div>
-        <Toggle label="Pad numbers with zeros (001, 002…)" bind:checked={settings.zeroPad} />
-        {#if files.length}
+        {#if !isDoc}
+          <Toggle label="Pad numbers with zeros (001, 002…)" bind:checked={settings.zeroPad} />
+        {/if}
+        {#if isDoc && pageCount}
+          <ul class="examples" aria-label="File names">
+            <li>{docName}</li>
+            <li class="more">{pageCount} page{pageCount === 1 ? '' : 's'}</li>
+          </ul>
+        {:else if !isDoc && files.length}
           <ul class="examples" aria-label="File names">
             {#each files.slice(0, 4) as f (f.path)}
               <li>{f.path}</li>
@@ -411,8 +473,11 @@
       <progress max="1" value={progress.fraction} aria-label="Export progress"></progress>
       <p>
         {#if progress.current}
-          Rendering {Math.min(progress.done + 1, progress.total)} of {progress.total} · {progress.current
-            .path}
+          Rendering {Math.min(progress.done + 1, progress.total)} of {progress.total} · {isDoc
+            ? `page ${progress.done + 1}`
+            : progress.current.path}
+        {:else if isDoc}
+          {settings.format === 'pdf' ? 'Building the PDF…' : 'Packing the CBZ…'}
         {:else}
           {useZip ? 'Packing the ZIP…' : 'Finishing…'}
         {/if}
@@ -421,11 +486,17 @@
   {:else if phase === 'done' && result}
     <div class="summary" role="status">
       <p>
-        <strong>Exported {result.files} file{result.files === 1 ? '' : 's'}</strong>
-        ({formatBytes(result.bytes)}) {useZip ? 'as' : 'to the folder'} <strong>{result.destination}</strong>.
+        {#if result.pages !== undefined}
+          <strong>Exported {result.pages} page{result.pages === 1 ? '' : 's'}</strong>
+          ({formatBytes(result.bytes)}) {useZip ? 'as' : 'to'} <strong>{result.destination}</strong>.
+        {:else}
+          <strong>Exported {result.files} file{result.files === 1 ? '' : 's'}</strong>
+          ({formatBytes(result.bytes)}) {useZip ? 'as' : 'to the folder'}
+          <strong>{result.destination}</strong>.
+        {/if}
       </p>
       {#if !useZip}
-        <p class="note">Open the folder in your file manager to see them.</p>
+        <p class="note">Open the folder in your file manager to see {isDoc ? 'it' : 'them'}.</p>
       {/if}
       {#if result.failed.length}
         <ul class="failed" aria-label="Pages that failed">
@@ -440,8 +511,8 @@
   {#snippet footer()}
     {#if phase === 'setup'}
       <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-      <Button variant="primary" disabled={!files.length || !fits} onclick={start}>
-        Export {files.length} page{files.length === 1 ? '' : 's'}
+      <Button variant="primary" disabled={!pageCount || !fits} onclick={start}>
+        Export {pageCount} page{pageCount === 1 ? '' : 's'}
       </Button>
     {:else if phase === 'running'}
       <Button variant="secondary" onclick={cancel}>Cancel export</Button>

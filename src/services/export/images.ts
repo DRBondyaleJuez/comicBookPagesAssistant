@@ -2,7 +2,7 @@
  * Exports pages as image files: renders each page in turn and writes it into
  * the chosen folder, or collects everything into a ZIP download.
  */
-import { safeFileName, type ExportFile } from '@core/export';
+import { pageImageFormat, safeFileName, type ExportFile } from '@core/export';
 import type { ExportSettings, Project } from '@core/model';
 import { writeFile, downloadBlob } from './folder';
 import { ExportError, type PageRenderer } from './render';
@@ -24,6 +24,8 @@ export interface ExportProgress {
 
 export interface ExportResult {
   files: number;
+  /** Pages in a PDF or CBZ. */
+  pages?: number;
   bytes: number;
   /** Folder name, or the ZIP file name. */
   destination: string;
@@ -71,7 +73,7 @@ export async function exportImages(
         dpi: settings.dpi,
         includeBleed: settings.includeBleed,
         transparent: settings.transparent,
-        format: settings.format,
+        format: pageImageFormat(settings),
         quality: settings.quality,
         signal,
         onProgress: (part) => report(file, part),

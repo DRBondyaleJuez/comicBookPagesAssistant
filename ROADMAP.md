@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1–7.2 done). Next up: 7.3 (PDF and CBZ export). The document schema is at version 11.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1–7.3 done). Next up: 7.4 (native .cbpm files). The document schema is at version 12.
 
 ---
 
@@ -813,7 +813,7 @@ Add the Export dialog (top bar button and Ctrl+E).
 - The e2e test exports a chapter into a folder (the browser's private file system stands in for the picker), saves a preset, then downloads the whole comic as a ZIP and checks its contents.
 
 ### 7.3 PDF and CBZ export
-- [ ] **What it does:** Print-ready PDF (real page size, optional bleed and crop marks, spreads) and CBZ comic archives for comic readers.
+- [x] **What it does:** Print-ready PDF (real page size, optional bleed and crop marks, spreads) and CBZ comic archives for comic readers.
 
 **Prompt**
 ```
@@ -823,6 +823,13 @@ Add PDF and CBZ export using pdf-lib and JSZip in a Worker.
 - Both available in the Export dialog with the same scope/destination options and presets.
 ```
 **Commit:** `feat(export): add print-ready PDF with bleed and crop marks plus CBZ comic archive export`
+
+**Notes:**
+- Schema 12: PDF and CBZ are export formats, and export settings (and saved presets) gained `pageImage` (pages stored as JPEG or PNG), `cropMarks`, `spreads`, `author` and `documentName` (the file name template, `{project}` by default). Older presets get the defaults, and so do the dialog's remembered settings.
+- PDF (`src/core/export/pdf.ts` lays it out, pure and tested; pdf-lib builds it in a Worker): each sheet is the trim size in points; with bleed it grows by the bleed, and with crop marks by room for marks 2 mm outside the bleed. TrimBox and BleedBox are set. Facing pages put the first page alone as the cover and then pairs, the earlier page on the right in right-to-left projects; a spread keeps only its outer bleed (the images are cut at the fold) and gets fold marks. The document has title, author, creator and dates, and a bookmark per chapter that opens in the bookmarks panel.
+- CBZ: the pages as `001.jpg`, `002.jpg`… in reading order (optionally in chapter folders), with a ComicInfo.xml: title, series, writer, date, page count, manga (right-to-left) flag, the cover, and each chapter's title as a bookmark on its first page.
+- The Export dialog adds PDF and CBZ to the formats, with "Print PDF" (300 DPI, bleed, crop marks) and "Comic reader (CBZ)" (150 DPI JPEG) presets. For a single-file export the destination is a folder or a plain download, and the name field becomes the file name.
+- Tests: unit tests for the layout (boxes, margins, marks, spreads, right-to-left, bookmarks), a real PDF built in Node and read back with pdf-lib (boxes, metadata, outline, byte-identical rebuilds), ComicInfo.xml, entry names and the migration. The e2e test downloads a PDF with spreads and a CBZ and checks both files.
 
 ### 7.4 Native .cbpm project files
 - [ ] **What it does:** Save and open whole projects, chapters or single pages as `.cbpm` files (ZIP of JSON plus assets). Import pages from another file into the current project, with schema migrations.

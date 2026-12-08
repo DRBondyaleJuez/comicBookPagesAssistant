@@ -207,6 +207,25 @@ export const MIGRATIONS: Migration[] = [
     description: 'Projects gained saved export presets.',
     migrate: (doc) => ({ ...doc, exportPresets: doc.exportPresets ?? [], schemaVersion: 11 }),
   },
+  {
+    from: 11,
+    description: 'Export settings gained PDF and CBZ options.',
+    migrate: (doc) => ({
+      ...doc,
+      exportPresets: ((doc.exportPresets ?? []) as { settings: Record<string, unknown> }[]).map((p) => ({
+        ...p,
+        settings: {
+          pageImage: 'jpeg',
+          cropMarks: false,
+          spreads: false,
+          author: '',
+          documentName: '{project}',
+          ...p.settings,
+        },
+      })),
+      schemaVersion: 12,
+    }),
+  },
 ];
 
 export class MigrationError extends Error {}

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import { createComic, expect, test } from './fixtures';
 import { settle } from './canvas-helpers';
 
@@ -81,4 +82,45 @@ test('export a chapter as PNG files into a folder, then the comic as a ZIP', asy
     '02 Chapter 2/Test comic_004.jpg',
   ]);
   await expect(dialog.getByRole('status')).toContainText('Exported 4 files');
+});
+
+test('export a print PDF with spreads and a CBZ for comic readers', async ({ page }) => {
+  await createComic(page, { chapters: 2, pages: 2 });
+  await settle(page);
+  await page.keyboard.press('Control+e');
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+
+  // Print PDF: real page size with bleed and crop marks, facing pages, chapter bookmarks.
+  await dialog.getByLabel('Preset', { exact: true }).selectOption({ label: 'Print PDF' });
+  await dialog.getByLabel('Resolution').selectOption('72');
+  await dialog.getByText('Facing pages (spreads)').click();
+  await expect(dialog.getByRole('switch', { name: 'Facing pages (spreads)' })).toBeChecked();
+  await dialog.getByLabel('Author').fill('Sam Ink');
+  await dialog.getByRole('tab', { name: 'Download' }).click();
+  await expect(dialog.getByRole('list', { name: 'File names' })).toContainText('Test comic.pdf');
+  let download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export 4 pages' }).click();
+  const pdfFile = await download;
+  expect(pdfFile.suggestedFilename()).toBe('Test comic.pdf');
+  const pdf = await PDFDocument.load(await readFile((await pdfFile.path())!));
+  // Cover alone, pages 2–3 side by side, page 4 alone.
+  expect(pdf.getPageCount()).toBe(3);
+  expect(pdf.getPage(1).getTrimBox().width).toBeCloseTo(2 * pdf.getPage(0).getTrimBox().width, 3);
+  expect(pdf.getAuthor()).toBe('Sam Ink');
+  expect(pdf.catalog.has(PDFName.of('Outlines'))).toBe(true);
+  await expect(dialog.getByRole('status')).toContainText('Exported 4 pages');
+
+  // CBZ with ComicInfo.xml.
+  await dialog.getByRole('button', { name: 'Export again' }).click();
+  await dialog.getByLabel('Preset', { exact: true }).selectOption({ label: 'Comic reader (CBZ)' });
+  await dialog.getByRole('tab', { name: 'Download' }).click();
+  download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export 4 pages' }).click();
+  const cbzFile = await download;
+  expect(cbzFile.suggestedFilename()).toBe('Test comic.cbz');
+  const cbz = await JSZip.loadAsync(await readFile((await cbzFile.path())!));
+  expect(Object.keys(cbz.files)).toEqual(['ComicInfo.xml', '001.jpg', '002.jpg', '003.jpg', '004.jpg']);
+  const info = await cbz.file('ComicInfo.xml')!.async('string');
+  expect(info).toContain('<PageCount>4</PageCount>');
+  expect(info).toContain('Bookmark="Chapter 2"');
 });

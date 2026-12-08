@@ -3,6 +3,7 @@
  * once per project; its handle is kept in IndexedDB and permission is asked
  * again when the browser has forgotten it. Other browsers download a ZIP.
  */
+import { DEFAULT_EXPORT_SETTINGS } from '@core/export';
 import { ExportSettingsSchema, type ExportSettings } from '@core/model';
 import { getDatabase, type CbpmDatabase } from '../storage/db';
 
@@ -63,7 +64,8 @@ export class ExportFolders {
   async prefs(projectId: string): Promise<ExportPrefs | null> {
     const value = (await this.db.settings.get(prefsKey(projectId)))?.value as
       Partial<ExportPrefs> | undefined;
-    const settings = ExportSettingsSchema.safeParse(value?.settings);
+    // Settings saved by an older version lack newer fields: fill them with defaults.
+    const settings = ExportSettingsSchema.safeParse({ ...DEFAULT_EXPORT_SETTINGS, ...value?.settings });
     if (!value || !settings.success) return null;
     return {
       settings: settings.data,
