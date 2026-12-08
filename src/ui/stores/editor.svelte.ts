@@ -1,3 +1,4 @@
+import type { CbpmContents } from '@services/files';
 import { getContext, setContext } from 'svelte';
 import type { CropView } from '@canvas/cropHandles';
 import type { OverlayOptions } from '@canvas/renderer';
@@ -181,6 +182,10 @@ export class EditorState {
   scriptOpen = $state(false);
   /** The Export dialog. */
   exportOpen = $state(false);
+  /** Open the Export dialog on its .cbpm tab (File > Save a copy). */
+  exportNative = $state(false);
+  /** A .cbpm file opened for "Import pages from a file", waiting in the import dialog. */
+  importFile = $state.raw<CbpmContents | null>(null);
   /** What the shape tool draws. */
   shapeKind = $state<ShapeKind>('rect');
   /** What the balloon tool adds. */

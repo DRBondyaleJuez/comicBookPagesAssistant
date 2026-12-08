@@ -1,5 +1,9 @@
 <script lang="ts">
   import Download from '@lucide/svelte/icons/download';
+  import FileStack from '@lucide/svelte/icons/file-stack';
+  import FileDown from '@lucide/svelte/icons/file-down';
+  import FileUp from '@lucide/svelte/icons/file-up';
+  import FolderSync from '@lucide/svelte/icons/folder-sync';
   import Eye from '@lucide/svelte/icons/eye';
   import Maximize from '@lucide/svelte/icons/maximize';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
@@ -25,6 +29,9 @@
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
   import ExportDialog from '../export/ExportDialog.svelte';
   import ScriptImportDialog from '../lettering/ScriptImportDialog.svelte';
+  import ImportFileDialog from '../files/ImportFileDialog.svelte';
+  import { openCbpmForImport, pickCbpmFile } from '../files/open';
+  import { folderLinkSupported } from '@services/files';
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Images from '@lucide/svelte/icons/images';
@@ -52,6 +59,71 @@
     nameDraft = null;
   }
 
+  let fileMenu = $state({ open: false, x: 0, y: 0 });
+  const fileItems = $derived.by((): MenuItem[] => {
+    const link = session.linkStatus;
+    const items: MenuItem[] = [
+      {
+        label: 'Import pages from a file…',
+        icon: FileUp,
+        run: async () => {
+          const file = await pickCbpmFile();
+          if (file) await openCbpmForImport(file, editor);
+        },
+      },
+      {
+        label: 'Save a copy as .cbpm…',
+        icon: FileDown,
+        run: () => {
+          editor.exportNative = true;
+          editor.exportOpen = true;
+        },
+      },
+      { kind: 'separator' },
+    ];
+    if (!folderLinkSupported()) {
+      items.push({
+        label: 'Link to a folder (Chrome and Edge only)',
+        icon: FolderSync,
+        disabled: true,
+        run: () => {},
+      });
+    } else if (link.state === 'off') {
+      items.push({
+        label: 'Link to a folder…',
+        icon: FolderSync,
+        run: () =>
+          void session.link.link().then(
+            (ok) =>
+              ok &&
+              toasts.show(
+                `Autosave now also writes ${session.linkStatus.file} to ${session.linkStatus.folder}`,
+              ),
+            (err: unknown) =>
+              toasts.show(err instanceof Error ? err.message : 'Could not link that folder', {
+                kind: 'error',
+              }),
+          ),
+      });
+    } else {
+      items.push({ kind: 'label', label: `Linked to ${link.folder}` });
+      if (link.state === 'paused') {
+        items.push({
+          label: 'Allow saving to the folder',
+          icon: FolderSync,
+          run: () => void session.link.resume(),
+        });
+      } else {
+        items.push({
+          label: 'Write the file now',
+          icon: FolderSync,
+          run: () => void session.link.writeNow(),
+        });
+      }
+      items.push({ label: 'Unlink folder', run: () => void session.link.unlink() });
+    }
+    return items;
+  });
   let viewMenu = $state({ open: false, x: 0, y: 0 });
   let letteringMenu = $state({ open: false, x: 0, y: 0 });
   let shapeMenu = $state({ open: false, x: 0, y: 0 });
@@ -256,6 +328,15 @@
       }}
       spellcheck="false"
     />
+    <IconButton
+      icon={FileStack}
+      label="File"
+      active={fileMenu.open}
+      onclick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        fileMenu = { open: true, x: r.left, y: r.bottom + 6 };
+      }}
+    />
     <div class="divider"></div>
     <IconButton
       icon={Undo2}
@@ -399,6 +480,8 @@
 <FindReplaceDialog bind:open={editor.findOpen} />
 <ExportDialog bind:open={editor.exportOpen} />
 <ScriptImportDialog bind:open={editor.scriptOpen} />
+<ImportFileDialog />
+<ContextMenu bind:open={fileMenu.open} x={fileMenu.x} y={fileMenu.y} items={fileItems} label="File" />
 <ContextMenu
   bind:open={letteringMenu.open}
   x={letteringMenu.x}

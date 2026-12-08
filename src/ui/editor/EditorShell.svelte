@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { isCbpmFile } from '@services/files';
+  import { openCbpmForImport } from '../files/open';
   import { untrack } from 'svelte';
   import { allElementIds, orderedPageIds, type PageId } from '@core/model';
   import { Resizer } from '../components';
@@ -152,6 +154,16 @@
     e.preventDefault();
     void importFiles(Array.from(e.dataTransfer?.files ?? []));
   }
+  /** A .cbpm dropped anywhere opens "Import pages" (before the canvas or sorter sees the drop). */
+  function ondropcapture(e: DragEvent) {
+    const file = Array.from(e.dataTransfer?.files ?? []).find(isCbpmFile);
+    if (!file) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fileDrag = 0;
+    editor.dropTarget = null;
+    void openCbpmForImport(file, editor);
+  }
   function onpaste(e: ClipboardEvent) {
     const target = e.target as HTMLElement | null;
     if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
@@ -173,6 +185,7 @@
   {ondragleave}
   {ondragover}
   {ondrop}
+  {ondropcapture}
   {onpaste}
   ondragend={() => (editor.dropTarget = null)}
 />
@@ -217,7 +230,9 @@
     {#if editor.imageEdit}<ImageEditor />{/if}
   {/key}
   {#if fileDrag > 0 && !editor.dropTarget}
-    <div class="drop-hint" aria-hidden="true"><span>Drop images to add them to the library</span></div>
+    <div class="drop-hint" aria-hidden="true">
+      <span>Drop images to add them to the library, or a .cbpm file to import its pages</span>
+    </div>
   {/if}
 </div>
 

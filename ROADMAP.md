@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1–7.3 done). Next up: 7.4 (native .cbpm files). The document schema is at version 12.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1–7.4 done); next up is 7.5 (weight dashboard). The document schema is at version 12.
 
 ---
 
@@ -832,7 +832,7 @@ Add PDF and CBZ export using pdf-lib and JSZip in a Worker.
 - Tests: unit tests for the layout (boxes, margins, marks, spreads, right-to-left, bookmarks), a real PDF built in Node and read back with pdf-lib (boxes, metadata, outline, byte-identical rebuilds), ComicInfo.xml, entry names and the migration. The e2e test downloads a PDF with spreads and a CBZ and checks both files.
 
 ### 7.4 Native .cbpm project files
-- [ ] **What it does:** Save and open whole projects, chapters or single pages as `.cbpm` files (ZIP of JSON plus assets). Import pages from another file into the current project, with schema migrations.
+- [x] **What it does:** Save and open whole projects, chapters or single pages as `.cbpm` files (ZIP of JSON plus assets). Import pages from another file into the current project, with schema migrations.
 
 **Prompt**
 ```
@@ -845,6 +845,22 @@ Implement the native file format.
 - Round-trip tests: export → import yields an equal document (modulo ids where re-generated).
 ```
 **Commit:** `feat(files): add .cbpm native format with project/chapter/page export, import-merge and folder linking`
+
+**Notes:**
+- A `.cbpm` file is a ZIP with `manifest.json` (format, format version 1, app version, schema version, scope, creation time, name, page count, and the stored files by hash), `project.json`, `assets/<hash>.<ext>` and `fonts/<hash>.<ext>`. `src/core/files` describes the layout and cuts a project down to chosen chapters or pages: only their chapters, pages, images and uploaded fonts, plus the project's styles and settings. A whole project keeps everything, unused library images included. `writeCbpm` can add `thumbnails/cover.*`, but the app does not pass a cover yet.
+- Saving: File menu (top bar) > "Save a copy as .cbpm…" opens the Export dialog on its new ".cbpm" tab, with the same page choices (current page, selected pages, chapters, whole comic) and destinations (folder or download). Images missing from storage are left out with a warning.
+- Opening: "Open file…" on the home screen, or dropping a `.cbpm` on it, adds the file as a project. If the library already has that project id, the file gets a new id, so nothing is overwritten. Older schemas are migrated. A file that is not a `.cbpm`, comes from a newer version, or is damaged gets a message saying which. Files are judged by their contents, not their names. The PWA file handler comes with Phase 8.
+- Importing: File > "Import pages from a file…", or dropping a `.cbpm` anywhere in the editor, opens "Import pages". There you pick chapters, then add them as new chapters at the end or put them into a chapter at a position. The new `project.importFile` command (one undo step) handles this:
+  - Pages and their contents get new ids.
+  - An image is reused when this comic already has the same file (same hash); otherwise it is added, with a new id if its id is taken.
+  - Uploaded fonts the pages use come along, deduplicated by hash.
+  - Linked text styles map by id, then by name, otherwise they are added.
+  - Pages of another size are scaled to this comic's page size, and the dialog warns about it first.
+- Folder link (Chromium): File > "Link to a folder…". After each autosave (3 s later, one write at a time), the whole project is also written as `<name>.cbpm` into that folder. The link is remembered per project. When the browser forgets the permission, writing pauses, and the status bar chip asks for a click to allow it again. The chip also shows the file and writes it on click. "Unlink folder" stops it.
+- Tests:
+  - Unit, `.cbpm` files: a round trip (an equal document, the files, the cover), what chapter files keep, missing images, a schema-11 file migrated, and each error kind.
+  - Unit, import command: imported pages equal the originals apart from ids; reuse of images, fonts and styles; a clashing image id; inserting at a position with scaling; no pages; undo.
+  - E2E: saves a comic as a download, opens it from the home screen, and imports one of its chapters into the opened copy (the image is not added twice). A second test checks that a broken file gets a clear message.
 
 ### 7.5 Weight dashboard
 - [ ] **What it does:** Shows how heavy the comic is: total and per page/chapter/asset sizes, estimated export sizes for each format and DPI, browser storage quota, and one-click suggestions for making it smaller.

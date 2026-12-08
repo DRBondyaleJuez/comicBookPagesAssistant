@@ -1,6 +1,7 @@
 <script lang="ts">
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CloudCheck from '@lucide/svelte/icons/cloud-check';
+  import FolderSync from '@lucide/svelte/icons/folder-sync';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Scale from '@lucide/svelte/icons/scale';
@@ -47,6 +48,30 @@
   } as const;
   const saveIcons = { saved: CloudCheck, saving: LoaderCircle, unsaved: Pencil, error: CircleAlert } as const;
   const SaveIcon = $derived(saveIcons[session.saveState]);
+
+  const link = $derived(session.linkStatus);
+  const linkText = $derived(
+    link.state === 'paused'
+      ? `Allow saving to ${link.folder}`
+      : link.state === 'writing'
+        ? `Writing ${link.file}…`
+        : link.state === 'error'
+          ? `Could not write to ${link.folder}`
+          : `${link.folder}/${link.file}`,
+  );
+  const linkTip = $derived(
+    link.state === 'paused'
+      ? 'The browser needs your permission again to write the linked file. Click to allow it.'
+      : link.state === 'error'
+        ? `${link.error ?? ''} Click to try again.`
+        : link.savedAt
+          ? `Linked folder. Written at ${new Date(link.savedAt).toLocaleTimeString()}. Click to write now.`
+          : 'Linked folder: autosave also writes this file. Click to write now.',
+  );
+  function onLinkClick() {
+    if (link.state === 'paused') void session.link.resume();
+    else void session.link.writeNow();
+  }
 </script>
 
 <footer class="statusbar">
@@ -72,6 +97,20 @@
     <Scale size={12} aria-hidden="true" />
     {weight}
   </span>
+  {#if link.state !== 'off'}
+    <button
+      type="button"
+      class="link"
+      class:warn={link.state === 'error'}
+      class:attention={link.state === 'paused'}
+      use:tooltip={{ text: linkTip, placement: 'top' }}
+      onclick={onLinkClick}
+      data-testid="folder-link"
+    >
+      <FolderSync size={12} aria-hidden="true" />
+      {linkText}
+    </button>
+  {/if}
   <span
     class="save"
     class:warn={session.saveState === 'error'}
@@ -108,7 +147,8 @@
     flex: 1;
   }
   .chip,
-  .save {
+  .save,
+  .link {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -117,6 +157,26 @@
     padding: 1px var(--space-4);
     border-radius: var(--radius-full);
     background: var(--color-surface-2);
+  }
+  .link {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px var(--space-3);
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .link:hover {
+    background: var(--color-surface-2);
+    color: var(--color-text);
+  }
+  .link.attention {
+    background: var(--color-accent-soft);
+    color: var(--color-text);
   }
   .warn {
     color: var(--color-danger);
