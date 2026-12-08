@@ -46,6 +46,15 @@
   --color-tag-locations: #d28e05;
   --color-tag-events: #e24d8b;
 
+  /* Data-viz (weight dashboard), validated against --color-surface:
+     categorical slots 1–3 in fixed order, a one-hue sequential bar and its meter track. */
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-bar: #338ced;
+  --viz-track: #1f3a5e;
+  --viz-grid: #34323f;
+
   /* The comic page itself stays paper-colored in both themes */
   --color-paper: #fbf8f2;
   --color-ink: #17161c;
@@ -112,6 +121,13 @@
   --color-tag-characters: #257de0;
   --color-tag-locations: #f2a600;
   --color-tag-events: #ee7fac;
+
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-bar: #257de0;
+  --viz-track: #cce3fd;
+  --viz-grid: #e6dfd2;
 
   --color-guide-bleed: rgb(212 42 60 / 0.5);
   --color-guide-live: rgb(42 111 212 / 0.7);

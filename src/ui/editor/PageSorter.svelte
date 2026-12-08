@@ -30,6 +30,7 @@
   import { CHAPTER_COLORS, getChapterOfPage, orderedPageIds, type ChapterId, type PageId } from '@core/model';
   import { ContextMenu, IconButton, PageThumbnail, toasts, tooltip, type MenuItem } from '../components';
   import { formatBytes } from '../lib/format';
+  import { getWeightContext } from '../stores/weight.svelte';
   import { wordWarnings } from '@core/lettering';
   import {
     buildRows,
@@ -536,10 +537,17 @@
     return parts.join(', ');
   }
 
-  /** Placeholder until real export sizes arrive in Phase 7: size of the page's JSON. */
+  const weights = getWeightContext();
+  /** The page's data plus its share of the images it shows. */
   function pageWeight(id: PageId): string {
-    const page = project.pages[id];
-    return page ? formatBytes(JSON.stringify(page).length) : '';
+    const w = weights.pages.get(id);
+    return w ? formatBytes(w.total) : '';
+  }
+  function pageWeightTitle(id: PageId): string {
+    const w = weights.pages.get(id);
+    return w
+      ? `${formatBytes(w.json)} of page data + ${formatBytes(w.images)} of images (shared images split between their pages)`
+      : '';
   }
 </script>
 
@@ -693,7 +701,7 @@
                       <span class="title">{page.title || `Page ${n}`}</span>
                       <span class="info">
                         <span class="badge">{page.status}</span>
-                        <span class="weight" title="Approximate size">{pageWeight(pageId)}</span>
+                        <span class="weight" title={pageWeightTitle(pageId)}>{pageWeight(pageId)}</span>
                         {#if wordy.has(pageId)}
                           <span
                             class="words"

@@ -184,6 +184,8 @@ export class EditorState {
   exportOpen = $state(false);
   /** Open the Export dialog on its .cbpm tab (File > Save a copy). */
   exportNative = $state(false);
+  /** The weight dashboard drawer (status bar size chip). */
+  weightOpen = $state(false);
   /** A .cbpm file opened for "Import pages from a file", waiting in the import dialog. */
   importFile = $state.raw<CbpmContents | null>(null);
   /** What the shape tool draws. */

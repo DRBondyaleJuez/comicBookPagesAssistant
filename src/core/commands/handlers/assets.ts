@@ -56,9 +56,14 @@ export const replaceAsset = defineCommand({
       hasAlpha: true,
     }),
     name: z.string().trim().min(1).max(200).optional(),
-    reason: z.enum(['replace', 'downscale']).optional(),
+    reason: z.enum(['replace', 'downscale', 'convert']).optional(),
   }),
-  label: (p) => (p.reason === 'downscale' ? 'Downscale image' : 'Replace image'),
+  label: (p) =>
+    p.reason === 'downscale'
+      ? 'Downscale image'
+      : p.reason === 'convert'
+        ? 'Convert image to JPG'
+        : 'Replace image',
   apply: (draft, { id, data, name }) => {
     const asset = requireAsset(draft, id);
     Object.assign(asset, data);

@@ -5,3 +5,4 @@ export * from './imaging';
 export * from './fonts';
 export * from './export';
 export * from './files';
+export * from './metrics';

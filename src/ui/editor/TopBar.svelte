@@ -81,7 +81,7 @@
       },
       { kind: 'separator' },
     ];
-    if (!folderLinkSupported()) {
+    if (link.state === 'off' && !folderLinkSupported()) {
       items.push({
         label: 'Link to a folder (Chrome and Edge only)',
         icon: FolderSync,

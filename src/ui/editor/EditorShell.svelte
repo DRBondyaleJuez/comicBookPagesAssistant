@@ -22,6 +22,8 @@
   import { getFontOutlines, getFontRegistry } from '@services/fonts';
   import { PageRenderer, type EncodeOptions } from '@services/export';
   import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
+  import { WeightState, setWeightContext } from '../stores/weight.svelte';
+  import WeightDashboard from '../metrics/WeightDashboard.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -32,6 +34,7 @@
   const doc = setDocumentContext(new DocumentState(session.store));
   const editor = setEditorContext(new EditorState());
   const actions = setElementActionsContext(new ElementActions(doc, editor));
+  setWeightContext(new WeightState(doc));
   // Tests read the view and selection through this hook.
   if (import.meta.env.DEV) (window as unknown as { cbpmEditor?: EditorState }).cbpmEditor = editor;
   // Raster page thumbnails, drawn by the export renderer.
@@ -211,6 +214,7 @@
         <CanvasArea />
         {#if editor.templatesOpen}<TemplateGallery />{/if}
         {#if editor.assetsOpen}<AssetLibrary />{/if}
+        {#if editor.weightOpen}<WeightDashboard />{/if}
       </div>
     {/if}
     <Resizer

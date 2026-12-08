@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1–7.4 done); next up is 7.5 (weight dashboard). The document schema is at version 12.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Next up is Phase 8, starting with 8.1 (command palette, shortcuts and onboarding). The document schema is at version 12.
 
 ---
 
@@ -863,7 +863,7 @@ Implement the native file format.
   - E2E: saves a comic as a download, opens it from the home screen, and imports one of its chapters into the opened copy (the image is not added twice). A second test checks that a broken file gets a clear message.
 
 ### 7.5 Weight dashboard
-- [ ] **What it does:** Shows how heavy the comic is: total and per page/chapter/asset sizes, estimated export sizes for each format and DPI, browser storage quota, and one-click suggestions for making it smaller.
+- [x] **What it does:** Shows how heavy the comic is: total and per page/chapter/asset sizes, estimated export sizes for each format and DPI, browser storage quota, and one-click suggestions for making it smaller.
 
 **Prompt**
 ```
@@ -877,6 +877,30 @@ Build the Weight dashboard.
 - Follow the dataviz guidance: accessible palette, readable in both themes.
 ```
 **Commit:** `feat(metrics): add weight dashboard with size breakdowns, export size estimates, quota meter and optimizations`
+
+**Notes:**
+- `src/core/metrics` (pure, unit-tested) measures the comic:
+  - The total is the document's JSON plus each stored image and uploaded font counted once by hash.
+  - Each page's size is its own data plus its share of the images it shows (an image on three pages counts a third on each). A chapter's size is the sum of its pages.
+  - It lists images heaviest first, marks copies of the same file, and finds unused images.
+  - Levels: heavy from 200 MB, very heavy from 1 GB.
+- The status bar chip now shows that real total, with a warning icon and label when the comic is heavy. Clicking it opens the "Comic weight" drawer on the right of the canvas. The page sorter's per-page badge now shows real sizes, with the data/images split on hover.
+- The drawer contains:
+  - The total as a hero figure, and a tall segmented bar for images / fonts / pages and settings (categorical slots 1–3, checked with the dataviz validator against both themes' surfaces, with a legend and figures).
+  - By-chapter and by-page bars in one hue. Clicking a page row opens that page.
+  - The 10 heaviest images, with thumbnail, size, type and the pages that use them, plus the unused total.
+  - Look-alike images: same pixel size and a 64-bit difference hash at most 6 bits apart.
+  - An export-size table and a browser storage meter, described next.
+- Export sizes ("≈"): up to four sample pages are rendered at 24 and 48 DPI and saved as PNG and JPEG (90%). A curve `bytes = a·pixels^k` is fitted through the two sizes and extrapolated. Samples are cached per page content (page data, page size, image hashes, fonts).
+  - Rows: PNG, JPG, PDF and CBZ at 150 and 300 DPI, the .cbpm file, and the dialog's last export settings.
+  - On the test comic the estimates were within about 25% of real renders.
+- Browser storage: usage against quota on a meter, the persistence status, and a button to ask the browser to keep storage.
+- "Make it lighter" offers one-click fixes, each undoable, with the expected saving:
+  - Remove unused images.
+  - Downscale oversized images, reusing 4.1's sizing.
+  - Convert opaque PNGs to JPG at 92%, a new `asset.replace` reason. Suggested when the estimate saves at least 30% and 200 KB, and kept only if the file actually gets smaller.
+  - Bake adjustment stacks of 4 or more. This saves drawing and export time, not space.
+- Tests: unit tests for the weights, UTF-8 sizes, levels, content keys, each suggestion, look-alike grouping and the estimate math; an e2e test opens the dashboard, waits for the estimates, removes an unused image and opens a page from its row.
 
 ### ★ v1.0 milestone
 The full human workflow works, from idea, story organization, layout, art and lettering through to print-ready PDF or web images in a chosen folder, with saved, reopenable projects.

@@ -5,6 +5,10 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Scale from '@lucide/svelte/icons/scale';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import { weightLevel } from '@core/metrics';
+  import { formatBytes } from '../lib/format';
+  import { getWeightContext } from '../stores/weight.svelte';
   import { fromMm, pageCount } from '@core/model';
   import { pageWords } from '@core/lettering';
   import { tooltip } from '../components';
@@ -25,15 +29,10 @@
     return `${f(c.x)}, ${f(c.y)} ${settings.unit}`;
   });
 
-  // Rough JSON size until the weight dashboard (Phase 7) measures assets too.
-  const jsonBytes = $derived(new Blob([JSON.stringify(doc.project)]).size);
-  const weight = $derived(
-    jsonBytes < 1024
-      ? `${jsonBytes} B`
-      : jsonBytes < 1024 ** 2
-        ? `${(jsonBytes / 1024).toFixed(1)} KB`
-        : `${(jsonBytes / 1024 ** 2).toFixed(1)} MB`,
-  );
+  const weights = getWeightContext();
+  const total = $derived(weights.weight?.total ?? 0);
+  const level = $derived(weightLevel(total));
+  const levelText = { light: '', heavy: 'Heavy', 'very-heavy': 'Very heavy' } as const;
 
   const words = $derived.by(() => {
     const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
@@ -93,10 +92,29 @@
     </span>
   {/if}
   <span class="spacer"></span>
-  <span class="chip" use:tooltip={{ text: 'Project data size (images not included yet)', placement: 'top' }}>
-    <Scale size={12} aria-hidden="true" />
-    {weight}
-  </span>
+  <button
+    type="button"
+    class="chip"
+    class:heavy={level === 'heavy'}
+    class:very-heavy={level === 'very-heavy'}
+    aria-pressed={editor.weightOpen}
+    aria-label="Comic size {formatBytes(total)}{levelText[level]
+      ? ` (${levelText[level].toLowerCase()})`
+      : ''}"
+    use:tooltip={{
+      text: 'Comic size: data, images and fonts. Click for the weight dashboard.',
+      placement: 'top',
+    }}
+    onclick={() => (editor.weightOpen = !editor.weightOpen)}
+  >
+    {#if level === 'light'}
+      <Scale size={12} aria-hidden="true" />
+    {:else}
+      <TriangleAlert size={12} aria-hidden="true" />
+      {levelText[level]} ·
+    {/if}
+    {formatBytes(total)}
+  </button>
   {#if link.state !== 'off'}
     <button
       type="button"
@@ -155,8 +173,25 @@
   }
   .chip {
     padding: 1px var(--space-4);
+    border: none;
     border-radius: var(--radius-full);
     background: var(--color-surface-2);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .chip:hover,
+  .chip[aria-pressed='true'] {
+    background: var(--color-surface-3);
+    color: var(--color-text);
+  }
+  .chip.heavy {
+    box-shadow: inset 0 0 0 1px var(--color-warning);
+    color: var(--color-text);
+  }
+  .chip.very-heavy {
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+    color: var(--color-text);
   }
   .link {
     max-width: 280px;
