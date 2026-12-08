@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { allElementIds, orderedPageIds } from '@core/model';
+  import { allElementIds, orderedPageIds, type PageId } from '@core/model';
   import { Resizer } from '../components';
   import { DocumentState, setDocumentContext } from '../stores/document.svelte';
   import { EditorState, setEditorContext } from '../stores/editor.svelte';
@@ -18,6 +18,8 @@
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
   import { getFontOutlines, getFontRegistry } from '@services/fonts';
+  import { PageRenderer, type EncodeOptions } from '@services/export';
+  import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -30,6 +32,27 @@
   const actions = setElementActionsContext(new ElementActions(doc, editor));
   // Tests read the view and selection through this hook.
   if (import.meta.env.DEV) (window as unknown as { cbpmEditor?: EditorState }).cbpmEditor = editor;
+  // Raster page thumbnails, drawn by the export renderer.
+  const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
+  $effect(() => () => thumbnails.dispose());
+  // Tests and agents render pages through this hook (returns the size and a hash of the file).
+  if (import.meta.env.DEV) {
+    (window as unknown as { cbpmRender?: unknown }).cbpmRender = async (
+      pageId: PageId,
+      options: EncodeOptions,
+    ) => {
+      const renderer = new PageRenderer({ resolveUrl: (hash) => getAssetManager().imageUrl(hash) });
+      try {
+        const blob = await renderer.renderPage(doc.project, pageId, options);
+        const bitmap = await createImageBitmap(blob);
+        const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+        const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        return { width: bitmap.width, height: bitmap.height, type: blob.type, bytes: blob.size, hash };
+      } finally {
+        renderer.dispose();
+      }
+    };
+  }
 
   // Keep the current page and the selection valid as pages are added, removed or undone.
   $effect(() => {

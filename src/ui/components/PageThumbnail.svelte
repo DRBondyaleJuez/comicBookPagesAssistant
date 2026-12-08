@@ -14,6 +14,7 @@
   import { fontStack, layoutBoxText } from '@core/text';
   import { sfxFace, sfxGeometry } from '@core/sfx';
   import { getFontOutlines } from '@services/fonts';
+  import { getThumbnailContext } from '../stores/thumbnails.svelte';
 
   interface Props {
     page: Page;
@@ -64,6 +65,14 @@
   }
 
   const uid = $props.id();
+
+  // In the editor, a raster thumbnail from the export renderer covers this
+  // SVG sketch once it is ready (it shows real images and effects).
+  const thumbnails = getThumbnailContext();
+  const raster = $derived(showBleed ? null : (thumbnails?.url(page, settings) ?? null));
+  $effect(() => {
+    if (!showBleed) thumbnails?.request(page, settings);
+  });
   /** Balloons and text in "clip" mode are cut by their panel's outline. */
   function clipOf(e: Element): string | undefined {
     if ((e.type !== 'balloon' && e.type !== 'text') || e.containment !== 'clip' || !e.containerPanelId)
@@ -184,37 +193,54 @@
   {/if}
 {/snippet}
 
-<svg
-  class="thumb"
-  viewBox="{box.x} {box.y} {box.width} {box.height}"
-  preserveAspectRatio="xMidYMid meet"
-  role={label ? 'img' : undefined}
-  aria-label={label}
-  aria-hidden={label ? undefined : 'true'}
->
-  <defs>
+<div class="thumb">
+  <svg
+    class="sketch"
+    viewBox="{box.x} {box.y} {box.width} {box.height}"
+    preserveAspectRatio="xMidYMid meet"
+    role={label ? 'img' : undefined}
+    aria-label={label}
+    aria-hidden={label ? undefined : 'true'}
+  >
+    <defs>
+      {#each panels as shape (shape.id)}
+        <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+      {/each}
+    </defs>
+    <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
+    {#each below as e (e.id)}{@render element(e)}{/each}
     {#each panels as shape (shape.id)}
-      <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+      {@const panel = panelData.get(shape.id)}
+      <path
+        d={polygonPath(shape.polygon)}
+        fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
+        stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
+        stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
+      />
     {/each}
-  </defs>
-  <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
-  {#each below as e (e.id)}{@render element(e)}{/each}
-  {#each panels as shape (shape.id)}
-    {@const panel = panelData.get(shape.id)}
-    <path
-      d={polygonPath(shape.polygon)}
-      fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
-      stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
-      stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
-    />
-  {/each}
-  {#each above as e (e.id)}{@render element(e)}{/each}
-</svg>
+    {#each above as e (e.id)}{@render element(e)}{/each}
+  </svg>
+  {#if raster}<img class="raster" src={raster} alt="" draggable="false" />{/if}
+</div>
 
 <style>
   .thumb {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .sketch {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .raster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
   }
 </style>

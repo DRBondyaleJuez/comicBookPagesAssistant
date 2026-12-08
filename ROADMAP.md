@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way: next up is 7.1. The document schema is at version 10.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1 done). Next up: 7.2 (image export to a folder). The document schema is at version 10.
 
 ---
 
@@ -770,7 +770,7 @@ Add lettering productivity tools.
 ## Phase 7: Export, import and weight metrics
 
 ### 7.1 Offscreen renderer
-- [ ] **What it does:** Renders any page off-screen at the chosen DPI, with or without bleed and guides, in a Worker where possible. Used for exports and high-quality thumbnails.
+- [x] **What it does:** Renders any page off-screen at the chosen DPI, with or without bleed and guides, in a Worker where possible. Used for exports and high-quality thumbnails.
 
 **Prompt**
 ```
@@ -780,6 +780,15 @@ Build an export renderer in src/services/export.
 - A deterministic render test: same document → identical PNG hash in Playwright.
 ```
 **Commit:** `feat(export): add offscreen page renderer with DPI control, tiling and bleed options`
+
+**Notes:**
+- One set of page builders (`src/canvas/page.ts`: sheet, panels, elements, balloon links, panel clips) now serves both the editor renderer and the export renderer, so exports look exactly like the canvas.
+- `PageRenderer` (`src/services/export/render.ts`): `renderCanvas(project, pageId, { dpi, includeBleed, transparent, tileSize, signal, onProgress })` and `renderPage(…, { format: 'png' | 'jpeg' | 'webp', quality })` → Blob. Before drawing it registers uploaded fonts, loads the web fonts and SFX glyph outlines the page uses, and draws the page twice off-screen so every image (then every adjusted copy) loads at full resolution. `measure()` gives the pixel size, whether it fits, and the highest DPI that does.
+- Big renders are drawn in tiles (4096 px by default) on a small detached stage at pixel ratio 1 and copied into one output canvas, so memory stays at one full-size canvas. Browsers cap a canvas at 16384 px a side and 268 M pixels; bigger renders are refused with the highest DPI that fits (`src/core/export/size.ts`, pure and unit-tested). Tiled and single-tile renders match to within 10/255 on a few resampled image pixels.
+- Transparent backgrounds leave out the page color (PNG and WebP; JPEG always has it). A browser that cannot write a format (WebP in Safari) gets a clear error.
+- It runs on the main thread, yielding between tiles: Konva text and the uploaded fonts need the document, which a Worker does not have.
+- Thumbnails: in the editor, `PageThumbnail` shows a raster image from this renderer (320 px wide, images decoded at most 1024 px) over the SVG sketch, which stays as the instant placeholder and for previews with other settings (project settings dialog, home screen). `ThumbnailService` queues changed pages and renders them one at a time when the browser is idle, 400 ms after the last change; the old image stays up until the new one is ready.
+- Tests and agents can render through the dev hook `window.cbpmRender(pageId, options)`, which returns the size, type, byte count and SHA-256 of the file. The e2e test checks that the same document gives the same PNG hash, and that sizes, bleed, JPEG, tiling, the size limit and thumbnail updates behave.
 
 ### 7.2 Image export (PNG, JPG) to a chosen folder
 - [ ] **What it does:** Export a page, a selection, a chapter or the whole project as PNG or JPG into a folder you pick (remembered for next time), with file naming templates. Falls back to a ZIP download.

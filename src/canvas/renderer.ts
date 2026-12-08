@@ -1,18 +1,11 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
-import {
-  boundingBox,
-  fromElementUnit,
-  pageToShapeFrame,
-  type PathNode,
-  type SnapGuide,
-} from '@core/geometry';
-import { computeLayout, computePanels, panelOutlines } from '@core/layout';
+import { fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
+import { computeLayout, computePanels } from '@core/layout';
 import {
   bleedRect,
   findElement,
   liveArea,
-  type BalloonElement,
   type EdgeId,
   type Element,
   type ElementId,
@@ -29,7 +22,8 @@ import {
   type Rect,
 } from '@core/model';
 import { cropHandles, type CropView } from './cropHandles';
-import { buildElement, fillColor, tracePolygon, traceShape, type ElementLook } from './elements';
+import { buildElement, traceShape } from './elements';
+import { addBridges, applyPanelClip, pageLook, panelNodes, panelPolygons, sheetNodes } from './page';
 import {
   ImageLoader,
   nativeContext,
@@ -39,7 +33,6 @@ import {
 } from './images';
 import { screenToWorld, worldToScreen, type View } from './viewport';
 import { fontsOf, fontsReady, installTextMeasurer, loadFonts, onFontsLoaded } from './text';
-import { drawBalloonBridge } from './balloons';
 import { resetSfxFallbacks } from './sfx';
 import { getFontOutlines } from '@services/fonts';
 
@@ -1216,97 +1209,16 @@ export class Renderer {
   private drawBackground(project: Project, page: Page) {
     const layer = this.backgroundGroup;
     layer.destroyChildren();
-    const b = bleedRect(project.settings);
-    const bg = page.background;
-    layer.add(
-      new Konva.Rect({
-        x: b.x,
-        y: b.y,
-        width: b.width,
-        height: b.height,
-        fill: bg.type === 'color' ? bg.color : '#ffffff',
-        shadowColor: this.colors.shadow,
-        shadowBlur: 24,
-        shadowOffsetY: 6,
-        shadowOpacity: 0.55,
-        shadowForStrokeEnabled: false,
-      }),
-    );
-    if (bg.type === 'image') {
-      const images = this.images;
-      layer.add(
-        new Konva.Shape({
-          ...b,
-          listening: false,
-          sceneFunc(ctx) {
-            const n = nativeContext(ctx as unknown as { _context: unknown });
-            n.save();
-            n.beginPath();
-            n.rect(0, 0, b.width, b.height);
-            n.clip();
-            paintImageFill(n, images, 'background', bg.image, { ...b, x: 0, y: 0 });
-            n.restore();
-          },
-        }),
-      );
+    for (const node of sheetNodes(project.settings, page, this.images, { shadow: this.colors.shadow })) {
+      layer.add(node);
     }
   }
 
   private drawPanels(project: Project, page: Page) {
     const layer = this.layers.panels;
     layer.destroyChildren();
-    const layout = this.layoutPreview ?? page.layout;
-    for (const shape of computePanels(layout, project.settings)) {
-      const panel = layout.panels.find((p) => p.id === shape.id);
-      if (!panel) continue;
-      const { outer, radius, inner, innerRadius } = panelOutlines(panel, shape.polygon);
-      const { width, color, dash } = panel.border;
-      const image = panel.fill.type === 'image' ? panel.fill.image : null;
-      const frame = boundingBox(shape.polygon);
-      const images = this.images;
-      layer.add(
-        new Konva.Shape({
-          id: panel.id,
-          name: 'panel',
-          listening: false,
-          fill: image ? undefined : fillColor(panel.fill),
-          stroke: width > 0 ? color : undefined,
-          strokeWidth: width,
-          strokeEnabled: width > 0,
-          dash: dash.length ? dash : undefined,
-          lineJoin: radius > 0 || panel.borderEffect.rough > 0 ? 'round' : 'miter',
-          sceneFunc(ctx, node) {
-            tracePolygon(ctx, outer, radius);
-            if (image) {
-              // The image is clipped to the panel; the border draws over it.
-              const n = nativeContext(ctx as unknown as { _context: unknown });
-              n.save();
-              n.clip();
-              paintImageFill(n, images, panel.id, image, frame);
-              n.restore();
-              tracePolygon(ctx, outer, radius);
-            }
-            ctx.fillStrokeShape(node);
-          },
-        }),
-      );
-      if (inner) {
-        layer.add(
-          new Konva.Shape({
-            name: 'panel-inner',
-            listening: false,
-            stroke: color,
-            strokeWidth: Math.max(width * 0.5, 0.15),
-            dash: dash.length ? dash : undefined,
-            lineJoin: 'round',
-            sceneFunc(ctx, node) {
-              tracePolygon(ctx, inner, innerRadius);
-              ctx.strokeShape(node);
-            },
-          }),
-        );
-      }
-    }
+    for (const node of panelNodes(this.layoutPreview ?? page.layout, project.settings, this.images))
+      layer.add(node);
   }
 
   private clearElements() {
@@ -1317,11 +1229,7 @@ export class Renderer {
 
   private drawElements(page: Page) {
     this.hitStale = true;
-    const look: ElementLook = {
-      gutter: page.layout.gutter,
-      paper: page.background.type === 'color' ? page.background.color : '#ffffff',
-      images: this.images,
-    };
+    const look = pageLook(page, this.images);
     const lookKey = `${look.gutter}|${look.paper}`;
     const seen = new Set<ElementId>();
     const order: Record<'below' | 'above', Konva.Group[]> = { below: [], above: [] };
@@ -1369,59 +1277,21 @@ export class Renderer {
   private applyPanelClips(page: Page) {
     const layout = this.layoutPreview ?? page.layout;
     let panels: Map<string, Point[]> | null = null;
+    const polygons = () => (panels ??= panelPolygons(layout, this.store.project.settings));
     for (const e of page.elements) {
       const node = this.elementNodes.get(e.id)?.node;
-      if (!node) continue;
-      const clipped =
-        (e.type === 'balloon' || e.type === 'text') && e.containment === 'clip' && e.containerPanelId;
-      if (!clipped) {
-        if (node.clipFunc()) node.clipFunc(undefined as never);
-        continue;
-      }
-      panels ??= new Map(
-        computePanels(layout, this.store.project.settings).map((s) => [s.id, s.polygon] as const),
-      );
-      const polygon = panels.get(e.containerPanelId!);
-      if (!polygon) {
-        node.clipFunc(undefined as never);
-        continue;
-      }
-      // The node draws in the element's unrotated frame.
-      const local = polygon.map((p) => pageToShapeFrame(e, p));
-      node.clipFunc((ctx) => {
-        ctx.beginPath();
-        local.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-        ctx.closePath();
-      });
+      if (node) applyPanelClip(node, e, polygons);
     }
   }
 
   /** Draws each balloon link just above the higher of its two balloons. */
   private drawBridges(page: Page) {
     for (const b of this.bridges) b.destroy();
-    this.bridges = [];
-    const balloons = new Map<ElementId, BalloonElement>();
-    for (const e of page.elements) if (e.type === 'balloon') balloons.set(e.id, e);
-    for (const from of balloons.values()) {
-      const to = from.link ? balloons.get(from.link.to) : undefined;
-      if (!to || !from.visible || !to.visible) continue;
-      const a = this.elementNodes.get(from.id)?.node;
-      const b = this.elementNodes.get(to.id)?.node;
-      if (!a || !b) continue;
-      const above = (n: Konva.Group) => (n.getParent() === this.layers.above ? 1 : 0);
-      const top = above(a) !== above(b) ? (above(a) ? a : b) : a.zIndex() > b.zIndex() ? a : b;
-      const bridge = new Konva.Shape({
-        name: 'balloon-bridge',
-        listening: false,
-        opacity: Math.min(from.opacity, to.opacity),
-        sceneFunc(ctx) {
-          drawBalloonBridge(nativeContext(ctx as unknown as { _context: unknown }), from, to);
-        },
-      });
-      top.getParent()!.add(bridge);
-      bridge.zIndex(top.zIndex() + 1);
-      this.bridges.push(bridge);
-    }
+    this.bridges = addBridges(
+      page,
+      (id) => this.elementNodes.get(id)?.node,
+      (n) => n.getParent() === this.layers.above,
+    );
   }
 
   private indexNode(element: Element, node: Konva.Group) {

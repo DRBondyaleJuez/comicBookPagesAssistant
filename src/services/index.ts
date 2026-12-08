@@ -3,3 +3,4 @@ export * from './templates';
 export * from './assets';
 export * from './imaging';
 export * from './fonts';
+export * from './export';
