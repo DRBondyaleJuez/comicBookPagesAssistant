@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -22,6 +22,7 @@ export const AssetIdSchema = idSchema('asset');
 export const FontIdSchema = idSchema('font');
 export const TemplateIdSchema = idSchema('template');
 export const AdjustmentIdSchema = idSchema('adjustment');
+export const ExportPresetIdSchema = idSchema('exportPreset');
 export const TextStyleIdSchema = idSchema('textStyle');
 
 const length = z.number().finite();
@@ -640,6 +641,34 @@ export const WordLimitsSchema = z.object({
 });
 export type WordLimits = z.infer<typeof WordLimitsSchema>;
 
+export const ExportFormatSchema = z.enum(['png', 'jpeg', 'webp']);
+export type ExportFormat = z.infer<typeof ExportFormatSchema>;
+
+/** How pages are exported as image files. */
+export const ExportSettingsSchema = z.object({
+  format: ExportFormatSchema,
+  /** JPEG and WebP quality, 0.1–1. */
+  quality: z.number().min(0.1).max(1),
+  dpi: z.number().int().min(36).max(2400),
+  includeBleed: z.boolean(),
+  /** Leave out the page color (PNG and WebP). */
+  transparent: z.boolean(),
+  /** File name with tokens such as {project} and {pageNo}; the extension is added. */
+  nameTemplate: z.string().trim().min(1).max(200),
+  /** Pad numbers with zeros so files sort in order (001, 002…). */
+  zeroPad: z.boolean(),
+  /** One folder per chapter. */
+  chapterFolders: z.boolean(),
+});
+export type ExportSettings = z.infer<typeof ExportSettingsSchema>;
+
+export const ExportPresetSchema = z.object({
+  id: ExportPresetIdSchema,
+  name: z.string().trim().min(1).max(80),
+  settings: ExportSettingsSchema,
+});
+export type ExportPreset = z.infer<typeof ExportPresetSchema>;
+
 export const ChapterSchema = z.object({
   id: ChapterIdSchema,
   title: z.string(),
@@ -712,6 +741,8 @@ export const ProjectSchema = z.object({
   /** How new balloons of each kind (and new text, as "text") are placed in panels. */
   containmentDefaults: z.partialRecord(ContainmentTargetSchema, ContainmentSchema),
   wordLimits: WordLimitsSchema,
+  /** Export settings saved by name ("Web preview", "Print 300 DPI"). */
+  exportPresets: z.array(ExportPresetSchema),
   templates: z.array(LayoutTemplateSchema),
   /** Guides shown on every page, in addition to each page's own guides. */
   guides: GuidesSchema,

@@ -23,6 +23,7 @@
   import { theme } from '../theme/theme.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
+  import ExportDialog from '../export/ExportDialog.svelte';
   import ScriptImportDialog from '../lettering/ScriptImportDialog.svelte';
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
@@ -383,12 +384,20 @@
       onclick={() => theme.toggle()}
     />
     <IconButton icon={Settings} label="Project settings" onclick={() => (settingsOpen = true)} />
-    <Button variant="primary" icon={Download} onclick={() => comingSoon('Export', 'Phase 7')}>Export</Button>
+    <Button
+      variant="primary"
+      icon={Download}
+      onclick={() => (editor.exportOpen = true)}
+      title="Export ({mod}E)"
+    >
+      Export
+    </Button>
   </div>
 </header>
 
 <ProjectSettingsDialog bind:open={settingsOpen} />
 <FindReplaceDialog bind:open={editor.findOpen} />
+<ExportDialog bind:open={editor.exportOpen} />
 <ScriptImportDialog bind:open={editor.scriptOpen} />
 <ContextMenu
   bind:open={letteringMenu.open}

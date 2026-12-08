@@ -188,6 +188,7 @@ export function createProject({
     balloonStyles: {},
     containmentDefaults: {},
     wordLimits: { ...DEFAULT_WORD_LIMITS },
+    exportPresets: [],
     templates: [],
     guides: { vertical: [], horizontal: [] },
   };

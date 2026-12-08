@@ -138,6 +138,10 @@ export function handleShortcut(
     editor.findOpen = true;
     return true;
   }
+  if (mod && key === 'e' && !e.shiftKey && !e.altKey) {
+    editor.exportOpen = true;
+    return true;
+  }
   if (mod && key === 'y') {
     if (isTyping(e.target)) return false;
     doc.redo();

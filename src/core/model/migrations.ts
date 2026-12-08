@@ -202,6 +202,11 @@ export const MIGRATIONS: Migration[] = [
       };
     },
   },
+  {
+    from: 10,
+    description: 'Projects gained saved export presets.',
+    migrate: (doc) => ({ ...doc, exportPresets: doc.exportPresets ?? [], schemaVersion: 11 }),
+  },
 ];
 
 export class MigrationError extends Error {}

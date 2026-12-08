@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1 done). Next up: 7.2 (image export to a folder). The document schema is at version 10.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way (7.1–7.2 done). Next up: 7.3 (PDF and CBZ export). The document schema is at version 11.
 
 ---
 
@@ -791,7 +791,7 @@ Build an export renderer in src/services/export.
 - Tests and agents can render through the dev hook `window.cbpmRender(pageId, options)`, which returns the size, type, byte count and SHA-256 of the file. The e2e test checks that the same document gives the same PNG hash, and that sizes, bleed, JPEG, tiling, the size limit and thumbnail updates behave.
 
 ### 7.2 Image export (PNG, JPG) to a chosen folder
-- [ ] **What it does:** Export a page, a selection, a chapter or the whole project as PNG or JPG into a folder you pick (remembered for next time), with file naming templates. Falls back to a ZIP download.
+- [x] **What it does:** Export a page, a selection, a chapter or the whole project as PNG or JPG into a folder you pick (remembered for next time), with file naming templates. Falls back to a ZIP download.
 
 **Prompt**
 ```
@@ -803,6 +803,14 @@ Add the Export dialog (top bar button and Ctrl+E).
 - Export presets saved per project (e.g. "Web preview", "Print 300 DPI").
 ```
 **Commit:** `feat(export): add PNG/JPG/WebP export for page, chapter or project to a chosen folder with naming templates`
+
+**Notes:**
+- Schema 11: projects have `exportPresets` (name and export settings: format, quality, DPI, bleed, transparency, name template, zero padding, chapter folders), saved with `export.savePreset` (same id or name replaces) and removed with `export.deletePreset`. "Web preview" (JPG, 150 DPI) and "Print 300 DPI" (PNG with bleed, chapter folders) are built in and not stored. Older projects get an empty list.
+- The Export dialog (top bar button, Ctrl+E) picks the pages (current page, selected pages in the sorter, chosen chapters, or the whole comic), the format (PNG, JPG or WebP with quality), the resolution (72, 150, 300, 600 DPI or custom), bleed and transparency (PNG and WebP), and shows the pixel size per page; sizes over the browser's canvas limit are blocked with the highest DPI that fits.
+- File names come from a template with {project} {chapter} {chapterNo} {page} {pageNo} {title} {date} (chips insert them at the cursor). Numbers can be zero-padded, names are made safe for every file system and numbered when two would clash, and the first names are shown as you type (`src/core/export/naming.ts` and `plan.ts`, unit-tested).
+- Destination: in Chromium, a folder picked with the File System Access API. The handle is remembered per project in IndexedDB, permission is asked again when the browser has dropped it, and pages can go in a folder per chapter. Elsewhere, or by choice, the pages download as one ZIP built with JSZip in a Worker (images are stored, not recompressed). The dialog also remembers its last settings per project (outside the document and its undo history).
+- While exporting, a progress bar shows which page is rendering, and Cancel stops after the current tile. The summary gives the file count, total size and destination, and lists pages that failed.
+- The e2e test exports a chapter into a folder (the browser's private file system stands in for the picker), saves a preset, then downloads the whole comic as a ZIP and checks its contents.
 
 ### 7.3 PDF and CBZ export
 - [ ] **What it does:** Print-ready PDF (real page size, optional bleed and crop marks, spreads) and CBZ comic archives for comic readers.

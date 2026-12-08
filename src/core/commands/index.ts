@@ -14,6 +14,7 @@ import { balloonCommands } from './handlers/balloons';
 import { containmentCommands } from './handlers/containment';
 import { sfxCommands } from './handlers/sfx';
 import { letteringCommands } from './handlers/lettering';
+import { exportCommands } from './handlers/export';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -33,6 +34,7 @@ registerCommands([
   ...containmentCommands,
   ...sfxCommands,
   ...letteringCommands,
+  ...exportCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -54,3 +56,4 @@ export * from './handlers/lettering';
 export { getCommand, listCommandTypes } from './registry';
 export * from './store';
 export * from './types';
+export * from './handlers/export';

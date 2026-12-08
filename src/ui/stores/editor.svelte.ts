@@ -179,6 +179,8 @@ export class EditorState {
   findOpen = $state(false);
   /** The script import dialog. */
   scriptOpen = $state(false);
+  /** The Export dialog. */
+  exportOpen = $state(false);
   /** What the shape tool draws. */
   shapeKind = $state<ShapeKind>('rect');
   /** What the balloon tool adds. */
