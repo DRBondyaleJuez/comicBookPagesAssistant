@@ -41,6 +41,7 @@
   import Unlink from '@lucide/svelte/icons/unlink';
   import { nodeAt, nodesOfEdges, panelAt } from '@canvas/layoutHit';
   import { computePanels } from '@core/layout';
+  import { readingBadges } from '@core/lettering';
   import {
     addElements,
     addGuide,
@@ -333,6 +334,13 @@
   });
 
   const currentPage = $derived(editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined);
+
+  // Reading-order numbers follow the page while that overlay is on.
+  $effect(() => {
+    const page = currentPage;
+    const on = editor.overlays.readingOrder;
+    renderer?.setReadingBadges(on && page ? readingBadges(page, doc.project.settings) : null);
+  });
   /** Node handles shown: all of them with N or the line tool, else the selected dividers' nodes. */
   const visibleNodes = $derived.by((): 'all' | NodeId[] => {
     if (editor.showNodes || editor.tool === 'line') return 'all';

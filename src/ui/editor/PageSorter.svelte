@@ -30,6 +30,7 @@
   import { CHAPTER_COLORS, getChapterOfPage, orderedPageIds, type ChapterId, type PageId } from '@core/model';
   import { ContextMenu, IconButton, PageThumbnail, toasts, tooltip, type MenuItem } from '../components';
   import { formatBytes } from '../lib/format';
+  import { wordWarnings } from '@core/lettering';
   import {
     buildRows,
     chapterDropIndex,
@@ -523,6 +524,18 @@
     drop = null;
   }
 
+  /** Pages whose lettering goes over the word limits. */
+  const wordy = $derived(wordWarnings(project));
+  function wordTip(id: PageId): string {
+    const w = wordy.get(id);
+    if (!w) return '';
+    const parts = [];
+    if (w.overPage) parts.push(`${w.total} words on the page`);
+    if (w.overBalloons.length)
+      parts.push(`${w.overBalloons.length} balloon${w.overBalloons.length === 1 ? '' : 's'} over the limit`);
+    return parts.join(', ');
+  }
+
   /** Placeholder until real export sizes arrive in Phase 7: size of the page's JSON. */
   function pageWeight(id: PageId): string {
     const page = project.pages[id];
@@ -681,6 +694,15 @@
                       <span class="info">
                         <span class="badge">{page.status}</span>
                         <span class="weight" title="Approximate size">{pageWeight(pageId)}</span>
+                        {#if wordy.has(pageId)}
+                          <span
+                            class="words"
+                            title={wordTip(pageId)}
+                            aria-label={`Too many words: ${wordTip(pageId)}`}
+                          >
+                            {wordy.get(pageId)!.total}w
+                          </span>
+                        {/if}
                       </span>
                     </span>
                   {:else}
@@ -691,6 +713,15 @@
                       <strong>{n}</strong>
                       <span class="status-dot" title={page.status}></span>
                       <span class="title">{page.title || `${ci + 1}.${row.startIndex + j + 1}`}</span>
+                      {#if wordy.has(pageId)}
+                        <span
+                          class="words"
+                          title={wordTip(pageId)}
+                          aria-label={`Too many words: ${wordTip(pageId)}`}
+                        >
+                          !
+                        </span>
+                      {/if}
                     </span>
                   {/if}
                 </div>
@@ -935,6 +966,15 @@
     gap: var(--space-3);
     font-size: var(--text-xs);
     color: var(--color-text-subtle);
+  }
+  .words {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-warning);
+    color: var(--color-text-on-accent);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    line-height: 1.4;
   }
   .badge {
     display: inline-flex;

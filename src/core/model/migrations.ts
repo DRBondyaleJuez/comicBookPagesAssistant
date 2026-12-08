@@ -184,6 +184,24 @@ export const MIGRATIONS: Migration[] = [
     description: 'SFX lettering elements were added (nothing to change).',
     migrate: (doc) => ({ ...doc, schemaVersion: 9 }),
   },
+  {
+    from: 9,
+    description: 'Pages gained a hand-made reading order; projects gained word-count limits.',
+    migrate: (doc) => {
+      const pages = (doc.pages ?? {}) as Record<string, Record<string, unknown>>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [
+            id,
+            { readingOrder: { panels: [], lettering: [] }, ...page },
+          ]),
+        ),
+        wordLimits: doc.wordLimits ?? { balloon: 25, page: 210 },
+        schemaVersion: 10,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}

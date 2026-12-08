@@ -1,0 +1,243 @@
+<script lang="ts">
+  import { importScript } from '@core/commands';
+  import { parseScript, planScript, type PlannedPage } from '@core/lettering';
+  import { orderedPageIds, type ChapterId, type PageId } from '@core/model';
+  import { Button, Modal, Select, toasts } from '../components';
+  import { getDocumentContext } from '../stores/document.svelte';
+  import { getEditorContext } from '../stores/editor.svelte';
+
+  let { open = $bindable(false) }: { open: boolean } = $props();
+
+  const doc = getDocumentContext();
+  const editor = getEditorContext();
+  const uid = $props.id();
+
+  const EXAMPLE = `PAGE 1
+PANEL 1: A rooftop at night.
+CAPTION: Meanwhile, downtown…
+MAYA (WHISPER): Did you hear that?
+LEO: Hear what?
+PANEL 2
+SFX: KRAK
+LEO (SHOUT): Look out!`;
+
+  let script = $state('');
+  let chapterId = $state<string>('');
+  let startPageId = $state<string>('');
+
+  // Start where the user is: the current page's chapter and the current page.
+  $effect(() => {
+    if (!open) return;
+    const current = editor.currentPageId;
+    const chapter = doc.project.chapters.find((c) => current && c.pageIds.includes(current));
+    chapterId = (chapter ?? doc.project.chapters[0])?.id ?? '';
+    startPageId = chapter && current ? current : '';
+  });
+
+  const chapter = $derived(doc.project.chapters.find((c) => c.id === chapterId));
+  const pageNumber = $derived(new Map(orderedPageIds(doc.project).map((id, i) => [id, i + 1])));
+  const chapterOptions = $derived(
+    doc.project.chapters.map((c) => ({ value: c.id, label: c.title || 'Untitled' })),
+  );
+  const pageOptions = $derived(
+    (chapter?.pageIds ?? []).map((id) => {
+      const p = doc.project.pages[id];
+      return { value: id, label: `Page ${pageNumber.get(id)}${p?.title ? ` · ${p.title}` : ''}` };
+    }),
+  );
+  const start = $derived(
+    chapter?.pageIds.includes(startPageId as PageId) ? (startPageId as PageId) : chapter?.pageIds[0],
+  );
+
+  const parsed = $derived(parseScript(script));
+  const plan = $derived(
+    chapter
+      ? planScript(doc.project, parsed, { chapterId: chapter.id as ChapterId, startPageId: start })
+      : null,
+  );
+  const canImport = $derived(!!plan && parsed.pages.some((p) => p.panels.length > 0));
+
+  function describe(p: PlannedPage): string {
+    const parts: string[] = [];
+    if (p.balloons) parts.push(`${p.balloons} balloon${p.balloons === 1 ? '' : 's'}`);
+    if (p.captions) parts.push(`${p.captions} caption${p.captions === 1 ? '' : 's'}`);
+    if (p.sfx) parts.push(`${p.sfx} SFX`);
+    return parts.join(', ') || 'no lettering';
+  }
+
+  function run() {
+    if (!chapter) return;
+    const result = doc.run(importScript, { chapterId: chapter.id, startPageId: start, script });
+    if (!result) return;
+    toasts.show(
+      `Imported ${result.pageIds.length} page${result.pageIds.length === 1 ? '' : 's'} (${result.elements} items)`,
+    );
+    if (result.pageIds[0]) {
+      editor.view = 'canvas';
+      editor.openPage(result.pageIds[0]);
+    }
+    open = false;
+    script = '';
+  }
+</script>
+
+<Modal bind:open title="Import script" width="820px">
+  <div class="body">
+    <div class="left">
+      <label class="field" for="{uid}-script">
+        <span>Script</span>
+        <textarea id="{uid}-script" rows="16" bind:value={script} placeholder={EXAMPLE} spellcheck="true"
+        ></textarea>
+      </label>
+      <p class="note">
+        Start pages with <code>PAGE 1</code> and panels with <code>PANEL 1</code>. Lines are
+        <code>NAME: words</code>, <code>NAME (WHISPER): …</code> (also THOUGHT, SHOUT, RADIO),
+        <code>CAPTION: …</code> and <code>SFX: …</code>.
+      </p>
+    </div>
+    <div class="right">
+      <div class="target">
+        <Select
+          label="Chapter"
+          value={chapterId}
+          options={chapterOptions}
+          onchange={(v) => (chapterId = v)}
+        />
+        <Select
+          label="Script page 1 goes on"
+          value={start ?? ''}
+          options={pageOptions}
+          onchange={(v) => (startPageId = v)}
+        />
+      </div>
+      <h3>Preview</h3>
+      {#if plan && plan.pages.length}
+        <ul class="plan" aria-label="Import preview">
+          {#each plan.pages as p, i (i)}
+            <li>
+              <strong>
+                Script page {p.number} →
+                {p.pageId ? `page ${pageNumber.get(p.pageId)}` : 'new page'}
+              </strong>
+              <span>{describe(p)} in {p.needed} panel{p.needed === 1 ? '' : 's'}</span>
+              {#if p.template}
+                <span class={p.replacesContent ? 'warn' : ''}>
+                  Layout becomes "{p.template.name}" ({p.template.panels} panels){p.replacesContent
+                    ? ', replacing its dividers'
+                    : ''}
+                </span>
+              {/if}
+              {#if p.existingLettering}
+                <span>Keeps the {p.existingLettering} balloons and text already there</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        {#if plan.newPages}
+          <p class="note">
+            Adds {plan.newPages} page{plan.newPages === 1 ? '' : 's'} at the end of the chapter.
+          </p>
+        {/if}
+      {:else}
+        <p class="note">Paste or type a script to see what it will add.</p>
+      {/if}
+      {#if plan?.warnings.length}
+        <ul class="warnings" aria-label="Script warnings">
+          {#each plan.warnings as w, i (i)}
+            <li>{w.line ? `Line ${w.line}: ` : ''}{w.message}</li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </div>
+
+  {#snippet footer()}
+    <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
+    <Button variant="primary" disabled={!canImport} onclick={run}>Import</Button>
+  {/snippet}
+</Modal>
+
+<style>
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .left,
+  .right {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  textarea {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    resize: vertical;
+  }
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-accent);
+  }
+  .target {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  h3 {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+  .plan,
+  .warnings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-height: 260px;
+    overflow: auto;
+  }
+  .plan li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+  }
+  .plan span {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+  .plan .warn,
+  .warnings li {
+    color: var(--color-warning);
+  }
+  .warnings li {
+    font-size: var(--text-xs);
+  }
+  .note {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+  code {
+    font-size: var(--text-xs);
+  }
+</style>

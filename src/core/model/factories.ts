@@ -12,6 +12,7 @@ import {
   type Stroke,
   type TextStyle,
   type TextStyleDef,
+  type WordLimits,
 } from './schema';
 import { liveArea } from './selectors';
 
@@ -26,6 +27,9 @@ export const CHAPTER_COLORS = [
   '#4fd1c5',
   '#c9a27e',
 ] as const;
+
+/** Default word-count warnings: per balloon and per page. */
+export const DEFAULT_WORD_LIMITS: WordLimits = { balloon: 25, page: 210 };
 
 export const DEFAULT_PANEL_BORDER: Stroke = { color: '#17161c', width: 0.5, dash: [] };
 
@@ -138,6 +142,7 @@ export function createPage(settings: ProjectSettings, overrides: Partial<Page> =
     layout: createLayout(settings),
     elements: [],
     guides: { vertical: [], horizontal: [] },
+    readingOrder: { panels: [], lettering: [] },
     ...overrides,
   };
 }
@@ -182,6 +187,7 @@ export function createProject({
     textStyles: defaultTextStyles(),
     balloonStyles: {},
     containmentDefaults: {},
+    wordLimits: { ...DEFAULT_WORD_LIMITS },
     templates: [],
     guides: { vertical: [], horizontal: [] },
   };

@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is under way (6.1–6.4 done). Next up: 6.5. The document schema is at version 9.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is under way: next up is 7.1. The document schema is at version 10.
 
 ---
 
@@ -743,7 +743,7 @@ Add an SFX text type.
 - UI: the SFX tool (X) drops "BOOM!" with a box sized to the word, or draws a box; text boxes have "Convert to SFX lettering". The inspector has SFX (text, font, weight, italic, spacing), Shape (warp and amount, stretch, "Put on selected path" when a pen path is selected too, start along the path, jitter and shuffle), Fill and outlines, and Depth and shadow panels.
 
 ### 6.5 Lettering helpers and script import
-- [ ] **What it does:** Reading-order numbers, word counts with a density warning, find and replace across the project, and script import that turns a pasted script into balloons.
+- [x] **What it does:** Reading-order numbers, word counts with a density warning, find and replace across the project, and script import that turns a pasted script into balloons.
 
 **Prompt**
 ```
@@ -755,6 +755,15 @@ Add lettering productivity tools.
 - Script import: paste a script in a simple format ("PAGE 1 / PANEL 2 / CHARACTER: line / CAPTION: text / SFX: text") → creates pages/panels as needed (choosing a template by panel count) and places balloons in reading order inside the right panels with the character name stored on the balloon. Show a preview diff before applying.
 ```
 **Commit:** `feat(lettering): add reading order, word counts, find and replace and script-to-balloons import`
+
+**Notes:**
+- Schema 10: pages have a `readingOrder` (hand-made panel and lettering orders, empty means automatic) and the project has `wordLimits` (25 words per balloon and 210 per page by default). Older projects get both on load. Duplicated pages keep their order with the new ids.
+- Reading order (`src/core/lettering/order.ts`, pure): panels are read in rows in the reading direction; balloons and text belong to the panel they are attached to, or the one under their center, and are read in rows inside it. A hand-made order puts the items it lists first; new items follow in automatic order. SFX are not counted as lettering.
+- Word counts: runs of letters and digits, with apostrophes and hyphens kept inside words. Counted per balloon, per panel and per page; the sorter shows a word badge on pages over a limit, the status bar shows the current page's words, the placement panel warns about long balloons. Limits are in Project settings.
+- Find and replace (Lettering tools menu, Ctrl+F): match case, whole word and regular expressions (with $1 captures), across balloons, text and SFX in the whole comic. Results jump to the element; Replace replaces one match (refused if the text changed since), Replace all is one undo step.
+- Spellcheck uses the browser's own spellcheck in the text editor.
+- Script import (Lettering tools → Import script…): reads PAGE, PANEL (the description goes to the panel notes), NAME: words, NAME (WHISPER/THOUGHT/SHOUT/RADIO): words, CAPTION/NARRATION and SFX lines, with continued lines and balloon numbers. The preview lists, per script page, the target page, what it adds, the layout template it switches to when the page has too few panels (the smallest with enough panels) and the lettering it keeps; pages missing at the end of the chapter are added. Import is one undo step. Lettering is laid out inside the largest rectangle that fits each panel (`inscribedRect`), so diagonal panels keep their balloons: captions in the top corner on the reading side, dialogue stepping down and across, SFX low in the panel. Speaker names are stored on the balloons.
+- The Page tab has a Lettering panel: words on the page against the limit, an overlay toggle for reading-order numbers on the canvas (also in the View menu), and the panel and lettering orders, reordered by dragging a number or with the arrow buttons, with "Back to automatic".
 
 ---
 

@@ -10,6 +10,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Settings from '@lucide/svelte/icons/settings';
+  import BookText from '@lucide/svelte/icons/book-text';
   import Sun from '@lucide/svelte/icons/sun';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { clearGuides, renameProject } from '@core/commands';
@@ -21,6 +22,8 @@
   import { getSessionContext } from '../stores/session.svelte';
   import { theme } from '../theme/theme.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
+  import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
+  import ScriptImportDialog from '../lettering/ScriptImportDialog.svelte';
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Images from '@lucide/svelte/icons/images';
@@ -49,6 +52,7 @@
   }
 
   let viewMenu = $state({ open: false, x: 0, y: 0 });
+  let letteringMenu = $state({ open: false, x: 0, y: 0 });
   let shapeMenu = $state({ open: false, x: 0, y: 0 });
   const shapeItems = $derived<MenuItem[]>(
     SHAPE_KINDS.map((k) => ({
@@ -76,7 +80,7 @@
 
   function overlayItem(
     label: string,
-    key: 'trim' | 'bleed' | 'liveArea' | 'safeArea' | 'grid' | 'centerLines' | 'guides',
+    key: 'trim' | 'bleed' | 'liveArea' | 'safeArea' | 'grid' | 'centerLines' | 'guides' | 'readingOrder',
   ): MenuItem {
     return {
       label,
@@ -99,6 +103,13 @@
       },
     };
   }
+
+  const letteringItems = $derived.by((): MenuItem[] => [
+    { label: 'Find and replace…', shortcut: `${mod}F`, run: () => (editor.findOpen = true) },
+    { label: 'Import script…', run: () => (editor.scriptOpen = true) },
+    { kind: 'separator' },
+    overlayItem('Reading order numbers', 'readingOrder'),
+  ]);
 
   const viewItems = $derived.by((): MenuItem[] => {
     const pageId = editor.currentPageId;
@@ -138,6 +149,7 @@
       overlayItem('Live area (padding)', 'liveArea'),
       overlayItem('Safe area', 'safeArea'),
       overlayItem('Grid', 'grid'),
+      overlayItem('Reading order', 'readingOrder'),
       overlayItem('Center lines', 'centerLines'),
       overlayItem('Guides', 'guides'),
       {
@@ -314,6 +326,15 @@
 
   <div class="right">
     <IconButton
+      icon={BookText}
+      label="Lettering tools"
+      active={letteringMenu.open}
+      onclick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        letteringMenu = { open: true, x: r.left, y: r.bottom + 6 };
+      }}
+    />
+    <IconButton
       icon={Eye}
       label="View options"
       active={viewMenu.open}
@@ -367,6 +388,15 @@
 </header>
 
 <ProjectSettingsDialog bind:open={settingsOpen} />
+<FindReplaceDialog bind:open={editor.findOpen} />
+<ScriptImportDialog bind:open={editor.scriptOpen} />
+<ContextMenu
+  bind:open={letteringMenu.open}
+  x={letteringMenu.x}
+  y={letteringMenu.y}
+  items={letteringItems}
+  label="Lettering"
+/>
 <ContextMenu
   bind:open={shapeMenu.open}
   x={shapeMenu.x}

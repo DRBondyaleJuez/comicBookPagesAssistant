@@ -26,6 +26,7 @@
   import BalloonInspector from '../text/BalloonInspector.svelte';
   import PlacementPanel from '../text/PlacementPanel.svelte';
   import SfxInspector from '../text/SfxInspector.svelte';
+  import ReadingOrderPanel from '../lettering/ReadingOrderPanel.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -86,7 +87,7 @@
 
   <div class="scroll">
     {#if editor.inspectorTab === 'page' && pageId}
-      {#key pageId}<PageStoryPanel {pageId} />{/key}
+      {#key pageId}<PageStoryPanel {pageId} /><ReadingOrderPanel {pageId} />{/key}
     {:else if editor.inspectorTab === 'design'}
       {#if selectedElements.length}
         <TransformPanel elements={selectedElements} />

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -608,6 +608,17 @@ export const GuidesSchema = z.object({
 });
 export type Guides = z.infer<typeof GuidesSchema>;
 
+/**
+ * A hand-made reading order. Empty lists mean automatic (rows in the reading
+ * direction); panels and lettering missing from a list follow in automatic order.
+ */
+export const ReadingOrderSchema = z.object({
+  panels: z.array(PanelIdSchema),
+  /** Balloons and text, across the whole page. */
+  lettering: z.array(ElementIdSchema),
+});
+export type ReadingOrder = z.infer<typeof ReadingOrderSchema>;
+
 export const PageSchema = z.object({
   id: PageIdSchema,
   title: z.string(),
@@ -618,8 +629,16 @@ export const PageSchema = z.object({
   layout: LayoutGraphSchema,
   elements: z.array(ElementSchema),
   guides: GuidesSchema,
+  readingOrder: ReadingOrderSchema,
 });
 export type Page = z.infer<typeof PageSchema>;
+
+/** Word counts above these show a warning (lettering that crowds the art). */
+export const WordLimitsSchema = z.object({
+  balloon: z.number().int().min(1).max(10000),
+  page: z.number().int().min(1).max(100000),
+});
+export type WordLimits = z.infer<typeof WordLimitsSchema>;
 
 export const ChapterSchema = z.object({
   id: ChapterIdSchema,
@@ -692,6 +711,7 @@ export const ProjectSchema = z.object({
   balloonStyles: z.partialRecord(BalloonKindSchema, BalloonStyleSchema),
   /** How new balloons of each kind (and new text, as "text") are placed in panels. */
   containmentDefaults: z.partialRecord(ContainmentTargetSchema, ContainmentSchema),
+  wordLimits: WordLimitsSchema,
   templates: z.array(LayoutTemplateSchema),
   /** Guides shown on every page, in addition to each page's own guides. */
   guides: GuidesSchema,

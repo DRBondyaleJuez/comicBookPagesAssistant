@@ -4,6 +4,7 @@
   import Scissors from '@lucide/svelte/icons/scissors';
   import type { LucideIcon } from '@lucide/svelte';
   import { setContainment } from '@core/commands';
+  import { countWords } from '@core/lettering';
   import type { Containable } from '@core/balloons';
   import type { Containment } from '@core/model';
   import { IconButton, Panel } from '../components';
@@ -46,6 +47,9 @@
     const index = page.layout.panels.findIndex((p) => p.id === first.containerPanelId);
     return index >= 0 ? `In panel ${index + 1}` : 'Not over a panel';
   });
+  const words = $derived(elements.reduce((n, e) => n + countWords(e.text), 0));
+  const limit = $derived(doc.project.wordLimits.balloon);
+  const overLimit = $derived(elements.some((e) => countWords(e.text) > limit));
   const hint = $derived(MODES.find((m) => m.value === first.containment)?.hint ?? '');
 
   function set(containment: Containment) {
@@ -71,6 +75,9 @@
     <p class="note">
       {topLevel ? (mixed ? 'Mixed placements.' : hint) : 'Grouped balloons and text float.'}
     </p>
+    <p class="note words" class:over={overLimit}>
+      {words} word{words === 1 ? '' : 's'}{overLimit ? ` · over the limit of ${limit} per balloon` : ''}
+    </p>
   </div>
 </Panel>
 
@@ -89,6 +96,9 @@
     margin-left: auto;
     font-size: var(--text-sm);
     color: var(--color-text-muted);
+  }
+  .words.over {
+    color: var(--color-warning);
   }
   .note {
     margin: 0;

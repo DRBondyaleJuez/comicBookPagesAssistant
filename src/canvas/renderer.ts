@@ -53,6 +53,14 @@ export interface OverlayOptions {
   gridSpacing: number;
   centerLines: boolean;
   guides: boolean;
+  /** Reading-order numbers on panels and lettering. */
+  readingOrder: boolean;
+}
+
+/** Reading-order numbers to draw (page mm). */
+export interface ReadingBadges {
+  panels: { id: string; label: string; at: { x: number; y: number } }[];
+  lettering: { id: string; label: string; at: { x: number; y: number } }[];
 }
 
 export interface CanvasColors {
@@ -268,7 +276,9 @@ export class Renderer {
     gridSpacing: 10,
     centerLines: false,
     guides: true,
+    readingOrder: false,
   };
+  private readingBadges: ReadingBadges | null = null;
   private colors: CanvasColors = {
     bleedTint: 'rgba(255,92,108,0.5)',
     trim: 'rgba(255,92,108,0.8)',
@@ -424,6 +434,13 @@ export class Renderer {
 
   setOverlays(overlays: OverlayOptions) {
     this.overlays = { ...overlays };
+    this.drawOverlays(true);
+    this.layers.overlays.batchDraw();
+  }
+
+  /** The reading-order numbers shown when that overlay is on. */
+  setReadingBadges(badges: ReadingBadges | null) {
+    this.readingBadges = badges;
     this.drawOverlays(true);
     this.layers.overlays.batchDraw();
   }
@@ -1549,6 +1566,38 @@ export class Renderer {
     if (o.guides) {
       this.addGuides(project.guides, 'project', this.colors.projectGuide);
       this.addGuides(page.guides, 'page', this.colors.guide);
+    }
+
+    if (o.readingOrder && this.readingBadges) {
+      const badge = (at: { x: number; y: number }, label: string, big: boolean) => {
+        const r = px(big ? 11 : 8);
+        const g = new Konva.Group({ x: at.x, y: at.y, listening: false, name: 'reading-badge' });
+        g.add(
+          new Konva.Circle({
+            radius: r,
+            fill: big ? this.colors.selection : '#ffffff',
+            stroke: this.colors.selection,
+            strokeWidth: 1.5,
+            strokeScaleEnabled: false,
+          }),
+          new Konva.Text({
+            text: label,
+            x: -r,
+            y: -r,
+            width: r * 2,
+            height: r * 2,
+            align: 'center',
+            verticalAlign: 'middle',
+            fontSize: px(big ? 12 : 10),
+            fontStyle: 'bold',
+            fontFamily: 'Inter Variable, sans-serif',
+            fill: big ? '#ffffff' : this.colors.selection,
+          }),
+        );
+        group.add(g);
+      };
+      for (const b of this.readingBadges.panels) badge(b.at, b.label, true);
+      for (const b of this.readingBadges.lettering) badge(b.at, b.label, false);
     }
   }
 

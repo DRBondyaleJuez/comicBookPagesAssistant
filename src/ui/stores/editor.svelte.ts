@@ -56,6 +56,7 @@ const DEFAULT_OVERLAYS: Overlays = {
   gridSpacing: 10,
   centerLines: false,
   guides: true,
+  readingOrder: false,
 };
 
 /** Screen px kept around the page when fitting. */
@@ -174,6 +175,10 @@ export class EditorState {
   templatesOpen = $state(false);
   /** The asset library drawer beside the canvas (shares the spot with the templates). */
   assetsOpen = $state(false);
+  /** The find and replace dialog (Ctrl+F). */
+  findOpen = $state(false);
+  /** The script import dialog. */
+  scriptOpen = $state(false);
   /** What the shape tool draws. */
   shapeKind = $state<ShapeKind>('rect');
   /** What the balloon tool adds. */

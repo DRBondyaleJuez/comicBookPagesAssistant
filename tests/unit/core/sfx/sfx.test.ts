@@ -360,6 +360,5 @@ describe('SFX elements and commands', () => {
     const project = createProject({ name: 'Old' });
     const loaded = loadProject(JSON.parse(JSON.stringify({ ...project, schemaVersion: 8 })));
     expect(loaded.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(CURRENT_SCHEMA_VERSION).toBe(9);
   });
 });

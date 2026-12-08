@@ -5,6 +5,7 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Scale from '@lucide/svelte/icons/scale';
   import { fromMm, pageCount } from '@core/model';
+  import { pageWords } from '@core/lettering';
   import { tooltip } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
@@ -33,6 +34,11 @@
         : `${(jsonBytes / 1024 ** 2).toFixed(1)} MB`,
   );
 
+  const words = $derived.by(() => {
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    return page ? pageWords(page, settings, doc.project.wordLimits) : null;
+  });
+
   const saveText = {
     saved: 'Saved',
     saving: 'Saving…',
@@ -49,6 +55,18 @@
   <span class="mono" aria-label="Cursor position">{cursorText}</span>
   <span class="sep"></span>
   <span class="mono">{Math.round((editor.zoom / PX_PER_MM_AT_100) * 100)}%</span>
+  {#if words}
+    <span class="sep"></span>
+    <span
+      class:warn={words.overPage || words.overBalloons.length > 0}
+      use:tooltip={{
+        text: `Limit ${doc.project.wordLimits.page} per page, ${doc.project.wordLimits.balloon} per balloon`,
+        placement: 'top',
+      }}
+    >
+      {words.total} words
+    </span>
+  {/if}
   <span class="spacer"></span>
   <span class="chip" use:tooltip={{ text: 'Project data size (images not included yet)', placement: 'top' }}>
     <Scale size={12} aria-hidden="true" />
