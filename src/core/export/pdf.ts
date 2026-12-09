@@ -4,6 +4,7 @@
  * can be tested without a PDF library. Coordinates have their origin at the
  * bottom left, as in PDF.
  */
+import { spreadGroups } from '../layout/spreads';
 import { mmToPt, type ProjectSettings } from '../model';
 
 export interface PdfBox {
@@ -43,7 +44,7 @@ export interface PdfLayout {
 }
 
 export interface PdfLayoutInput {
-  settings: Pick<ProjectSettings, 'width' | 'height' | 'bleed'>;
+  settings: Pick<ProjectSettings, 'width' | 'height' | 'bleed'> & { firstPageAlone?: boolean };
   includeBleed: boolean;
   cropMarks: boolean;
   spreads: boolean;
@@ -70,14 +71,11 @@ export function pdfLayout(input: PdfLayoutInput): PdfLayout {
   const h = settings.height;
   const pt = mmToPt;
 
-  // Which pages share a sheet: the cover alone, then pairs (the last may be alone).
-  const groups: number[][] = [];
-  if (spreads && pageCount > 1) {
-    groups.push([0]);
-    for (let i = 1; i < pageCount; i += 2) groups.push(i + 1 < pageCount ? [i, i + 1] : [i]);
-  } else {
-    for (let i = 0; i < pageCount; i++) groups.push([i]);
-  }
+  // Which pages share a sheet: facing pages as the project pairs them (the first may be alone).
+  const groups: number[][] =
+    spreads && pageCount > 1
+      ? spreadGroups(pageCount, settings.firstPageAlone ?? true)
+      : Array.from({ length: pageCount }, (_, i) => [i]);
 
   const sheets = groups.map((group): PdfSheet => {
     const count = group.length;

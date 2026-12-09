@@ -1,5 +1,7 @@
 import type { LucideIcon } from '@lucide/svelte';
+import BookOpen from '@lucide/svelte/icons/book-open';
 import BookText from '@lucide/svelte/icons/book-text';
+import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import Copy from '@lucide/svelte/icons/copy';
 import Download from '@lucide/svelte/icons/download';
 import FileDown from '@lucide/svelte/icons/file-down';
@@ -235,6 +237,52 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     group: 'View',
     enabled: canvas,
     run: () => editor.toggleNodes(),
+  });
+  add({
+    id: 'view.spread',
+    label: editor.spread ? 'Single page view' : 'Spread view (facing pages)',
+    group: 'View',
+    keywords: 'two pages double',
+    enabled: canvas,
+    run: () => {
+      editor.spread = !editor.spread;
+      editor.persistLayout();
+    },
+  });
+  for (const [value, label] of [
+    ['previous', 'Onion skin: previous page'],
+    ['next', 'Onion skin: next page'],
+    ['off', 'Onion skin off'],
+  ] as const) {
+    if (value === editor.onionSkin) continue;
+    add({
+      id: value === 'previous' ? 'view.onion' : `view.onion.${value}`,
+      label,
+      group: 'View',
+      keywords: 'overlay continuity ghost',
+      enabled: canvas,
+      run: () => {
+        editor.onionSkin = value;
+        editor.persistLayout();
+      },
+    });
+  }
+  add({
+    id: 'view.overview',
+    label: 'Chapter overview',
+    group: 'View',
+    icon: LayoutGrid,
+    keywords: 'all pages grid',
+    enabled: canvas,
+    run: () => (editor.overviewOpen = true),
+  });
+  add({
+    id: 'view.reader',
+    label: 'Reader mode (full screen)',
+    group: 'View',
+    icon: BookOpen,
+    keywords: 'preview read guided panels',
+    run: () => (editor.readerOpen = true),
   });
   add({
     id: 'view.rulers',

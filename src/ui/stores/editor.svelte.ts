@@ -76,7 +76,12 @@ interface PersistedLayout {
   snap: SnapSettings;
   lockRatio: boolean;
   showNodes: boolean;
+  spread: boolean;
+  onionSkin: OnionSkin;
 }
+
+/** Which neighbouring page shows faintly over the current one. */
+export type OnionSkin = 'off' | 'previous' | 'next';
 
 /** Elements copied with Ctrl+C / Ctrl+X. */
 export interface ElementClipboard {
@@ -104,6 +109,8 @@ function loadLayout(): PersistedLayout {
     snap: DEFAULT_SNAP,
     lockRatio: false,
     showNodes: false,
+    spread: false,
+    onionSkin: 'off',
   };
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
@@ -172,6 +179,13 @@ export class EditorState {
   splitVertical = $state(false);
   /** Show every layout node's handle (N); otherwise only the selected dividers' nodes. */
   showNodes = $state(false);
+  /** Show the facing page beside the current one. */
+  spread = $state(false);
+  onionSkin = $state<OnionSkin>('off');
+  /** The chapter overview over the canvas. */
+  overviewOpen = $state(false);
+  /** The full-screen reader (F5). */
+  readerOpen = $state(false);
   /** The layout template drawer beside the canvas. */
   templatesOpen = $state(false);
   /** The asset library drawer beside the canvas (shares the spot with the templates). */
@@ -232,6 +246,8 @@ export class EditorState {
     this.snap = layout.snap;
     this.lockRatio = layout.lockRatio;
     this.showNodes = layout.showNodes;
+    this.spread = layout.spread;
+    this.onionSkin = layout.onionSkin;
   }
 
   toggleNodes() {
@@ -373,6 +389,8 @@ export class EditorState {
       snap: $state.snapshot(this.snap),
       lockRatio: this.lockRatio,
       showNodes: this.showNodes,
+      spread: this.spread,
+      onionSkin: this.onionSkin,
     };
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
   }

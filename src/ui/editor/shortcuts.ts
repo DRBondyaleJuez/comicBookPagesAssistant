@@ -195,6 +195,17 @@ export function handleShortcut(
   if (actions && elementShortcut(e, id, editor, actions)) return true;
   if (!id) return false;
 
+  if (id === 'view.reader') {
+    editor.readerOpen = true;
+    return true;
+  }
+  if (editor.view === 'canvas' && (id === 'view.spread' || id === 'view.onion' || id === 'view.overview')) {
+    if (id === 'view.spread') editor.spread = !editor.spread;
+    else if (id === 'view.onion') editor.onionSkin = editor.onionSkin === 'off' ? 'previous' : 'off';
+    else editor.overviewOpen = !editor.overviewOpen;
+    editor.persistLayout();
+    return true;
+  }
   if (id === 'view.nodes' && editor.view === 'canvas') {
     editor.toggleNodes();
     return true;

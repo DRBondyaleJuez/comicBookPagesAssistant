@@ -11,3 +11,5 @@ export * from './adapt';
 export * from './graph';
 export * from './style';
 export * from './templates';
+export * from './reader';
+export * from './spreads';

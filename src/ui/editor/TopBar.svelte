@@ -235,6 +235,40 @@
       },
       { label: '200%', run: () => editor.zoomToPercent(2) },
       { kind: 'separator' },
+      { kind: 'label', label: 'Pages' },
+      {
+        label: 'Spread view (facing pages)',
+        shortcut: keymap.label('view.spread'),
+        checked: editor.spread,
+        run: () => {
+          editor.spread = !editor.spread;
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Onion skin: previous page',
+        shortcut: keymap.label('view.onion'),
+        checked: editor.onionSkin === 'previous',
+        run: () => {
+          editor.onionSkin = editor.onionSkin === 'previous' ? 'off' : 'previous';
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Onion skin: next page',
+        checked: editor.onionSkin === 'next',
+        run: () => {
+          editor.onionSkin = editor.onionSkin === 'next' ? 'off' : 'next';
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Chapter overview',
+        shortcut: keymap.label('view.overview'),
+        run: () => (editor.overviewOpen = true),
+      },
+      { label: 'Reader mode', shortcut: keymap.label('view.reader'), run: () => (editor.readerOpen = true) },
+      { kind: 'separator' },
       { kind: 'label', label: 'Show' },
       {
         label: 'Rulers',

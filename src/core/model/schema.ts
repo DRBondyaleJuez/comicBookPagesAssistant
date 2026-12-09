@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -56,6 +56,12 @@ export const ProjectSettingsSchema = z.object({
   padding: PaddingSchema,
   defaultGutter: nonNegLength,
   readingDirection: ReadingDirectionSchema,
+  /**
+   * The first page sits alone (a cover, or a right-hand first page in
+   * left-to-right books); the next pages pair up as spreads 2–3, 4–5…
+   * When false, pages pair up from the start: 1–2, 3–4…
+   */
+  firstPageAlone: z.boolean(),
   /** Id of the size preset the settings came from, if unchanged. */
   presetId: z.string().optional(),
 });

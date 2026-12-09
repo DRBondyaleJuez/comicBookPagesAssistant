@@ -226,6 +226,15 @@ export const MIGRATIONS: Migration[] = [
       schemaVersion: 12,
     }),
   },
+  {
+    from: 12,
+    description: 'Settings gained where spreads start (the first page alone by default).',
+    migrate: (doc) => ({
+      ...doc,
+      settings: { firstPageAlone: true, ...(doc.settings as Record<string, unknown>) },
+      schemaVersion: 13,
+    }),
+  },
 ];
 
 export class MigrationError extends Error {}

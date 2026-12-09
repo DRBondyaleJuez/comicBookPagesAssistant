@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding) is done; 8.2 (spread view, reader mode and onion skin) is in progress. The document schema is at version 12.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding) and 8.2 (spread view, reader mode and onion skin) are done; 8.3 (comic FX) is next. The document schema is at version 13.
 
 ---
 
@@ -923,7 +923,7 @@ Add discoverability features.
 **Commit:** `feat(ux): add command palette, rebindable shortcuts with cheat sheet, tool hints and onboarding tour`
 
 ### 8.2 Views: spreads, reader and onion skin
-- [ ] **What it does:** Facing-page spread view, a full-screen reader mode to preview the comic as a reader would, and an onion skin of the previous page.
+- [x] **What it does:** Facing-page spread view, a full-screen reader mode to preview the comic as a reader would, and an onion skin of the previous page.
 
 **Prompt**
 ```
@@ -934,6 +934,8 @@ Add viewing modes.
 - Chapter overview zoom in the canvas: see all pages of a chapter side by side.
 ```
 **Commit:** `feat(views): add spread view, reader mode with guided panel view and onion skin`
+
+**Notes:** Done except the optional two-page spread panels (one layout spanning both pages across the gutter, exported split). That needs a layout model that spans pages and is deferred; it is not scheduled yet. Spreads start where the new project setting says (page 1 alone, or pairs from page 1), which the print PDF spreads now follow too (schema 13).
 
 ### 8.3 Comic FX
 - [ ] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, panel drop shadows and paper textures. Gradient fills are in 8.7.

@@ -8,6 +8,8 @@
 
   /* Surfaces, from the canvas backdrop up to floating menus */
   --color-backdrop: #111016;
+  /* Behind pages in the full-screen reader: dark in both themes so art reads well. */
+  --color-reader-backdrop: #0b0a0f;
   --color-bg: #16151c;
   --color-surface: #1d1c25;
   --color-surface-2: #25242f;
@@ -87,6 +89,7 @@
   color-scheme: light;
 
   --color-backdrop: #e7e0d4;
+  --color-reader-backdrop: #1a1814;
   --color-bg: #f3eee5;
   --color-surface: #fbf8f2;
   --color-surface-2: #f1ebe1;

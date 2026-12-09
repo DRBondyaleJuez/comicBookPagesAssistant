@@ -40,7 +40,8 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Unlink from '@lucide/svelte/icons/unlink';
   import { nodeAt, nodesOfEdges, panelAt } from '@canvas/layoutHit';
-  import { computePanels } from '@core/layout';
+  import { computePanels, facingPage } from '@core/layout';
+  import { getPageImageContext } from '../stores/pageImages.svelte';
   import { readingBadges } from '@core/lettering';
   import {
     addElements,
@@ -63,6 +64,7 @@
     findElement,
     formatLength,
     liveArea,
+    orderedPageIds,
     type AssetId,
     type BalloonElement,
     type ElementId,
@@ -670,9 +672,58 @@
     editor.crop = { ...crop, fill };
   }
 
-  // Fitting frames the page with its bleed; refit when the page size changes.
+  // ---------- spread view and onion skin ----------
+
+  const pageImages = getPageImageContext();
+  const readingOrder = $derived(orderedPageIds(doc.project));
+  /** The page facing the current one in spread view, and the side it is on. */
+  const facing = $derived.by(() => {
+    const id = editor.currentPageId;
+    if (!editor.spread || !id) return null;
+    return facingPage(readingOrder, id, settings.readingDirection, settings.firstPageAlone);
+  });
+  const onionPage = $derived.by(() => {
+    const id = editor.currentPageId;
+    if (editor.onionSkin === 'off' || !id) return null;
+    const i = readingOrder.indexOf(id);
+    return readingOrder[editor.onionSkin === 'previous' ? i - 1 : i + 1] ?? null;
+  });
+  /** A page's trim rectangle on screen, `slot` pages to the right of the current one. */
+  function pageScreenRect(slot: number) {
+    const v = editor.viewTransform;
+    return {
+      left: slot * settings.width * v.zoom + v.x,
+      top: v.y,
+      width: settings.width * v.zoom,
+      height: settings.height * v.zoom,
+    };
+  }
+  const facingRect = $derived(facing ? pageScreenRect(facing.side === 'right' ? 1 : -1) : null);
+  const facingUrl = $derived(facing && facingRect ? pageImages.url(facing.page, facingRect.width) : null);
+  const facingNumber = $derived(facing ? readingOrder.indexOf(facing.page) + 1 : 0);
+  const onionUrl = $derived(onionPage ? pageImages.url(onionPage, settings.width * editor.zoom) : null);
+
+  /** Makes the facing page the current one without moving the spread on screen. */
+  function openFacing() {
+    const f = facing;
+    if (!f) return;
+    const dx = (f.side === 'right' ? 1 : -1) * settings.width * editor.zoom;
+    const manual = editor.zoomMode === 'manual';
+    const view = editor.viewTransform;
+    editor.openPage(f.page);
+    if (manual) editor.setView({ ...view, x: view.x + dx });
+  }
+
+  // Fitting frames the page with its bleed (and the facing page in spread view); refit when either changes.
   $effect(() => {
-    editor.contentRect = bleedRect(settings);
+    const own = bleedRect(settings);
+    const side = facing?.side;
+    editor.contentRect =
+      side === 'right'
+        ? { ...own, width: own.width + settings.width }
+        : side === 'left'
+          ? { ...own, x: own.x - settings.width, width: own.width + settings.width }
+          : own;
     untrack(() => editor.applyFit());
   });
 
@@ -1001,6 +1052,43 @@
       />
     </div>
   {/if}
+  <div class="page-overlays">
+    {#if onionUrl}
+      {@const r = pageScreenRect(0)}
+      <img
+        class="onion"
+        src={onionUrl}
+        alt=""
+        data-testid="onion-skin"
+        style:left="{r.left}px"
+        style:top="{r.top}px"
+        style:width="{r.width}px"
+        style:height="{r.height}px"
+      />
+    {/if}
+    {#if facing && facingRect}
+      <button
+        type="button"
+        class="facing"
+        data-testid="facing-page"
+        aria-label="Edit page {facingNumber} (facing page)"
+        style:left="{facingRect.left}px"
+        style:top="{facingRect.top}px"
+        style:width="{facingRect.width}px"
+        style:height="{facingRect.height}px"
+        onpointerdown={(e) => e.stopPropagation()}
+        onwheel={(e) => {
+          // Zoom and pan as over the rest of the canvas.
+          e.preventDefault();
+          stageEl?.dispatchEvent(new WheelEvent('wheel', e));
+        }}
+        onclick={openFacing}
+      >
+        {#if facingUrl}<img src={facingUrl} alt="" />{/if}
+        <span class="facing-label">Page {facingNumber}</span>
+      </button>
+    {/if}
+  </div>
   <!-- The canvas takes keyboard focus for its shortcuts (arrows nudge, Delete, Ctrl+C...). -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
@@ -1146,7 +1234,58 @@
   .left {
     overflow: hidden;
   }
+  .page-overlays {
+    grid-column: -2 / -1;
+    grid-row: -2 / -1;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .onion {
+    position: absolute;
+    opacity: 0.28;
+    mix-blend-mode: multiply;
+  }
+  .facing {
+    position: absolute;
+    padding: 0;
+    border: none;
+    background: var(--color-paper);
+    box-shadow: var(--shadow-md);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .facing img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .facing::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--color-overlay);
+    opacity: 0.25;
+    transition: opacity 0.15s;
+  }
+  .facing:hover::after,
+  .facing:focus-visible::after {
+    opacity: 0;
+  }
+  .facing-label {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + var(--space-3));
+    transform: translateX(-50%);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
   .stage {
+    /* Shares its cell with the page overlays (facing page, onion skin). */
+    grid-column: -2 / -1;
+    grid-row: -2 / -1;
     position: relative;
     min-width: 0;
     min-height: 0;

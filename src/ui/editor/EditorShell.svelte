@@ -23,6 +23,9 @@
   import { PageRenderer, type EncodeOptions } from '@services/export';
   import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
   import { WeightState, setWeightContext } from '../stores/weight.svelte';
+  import { PageImageState, setPageImageContext } from '../stores/pageImages.svelte';
+  import ChapterOverview from '../views/ChapterOverview.svelte';
+  import Reader from '../views/Reader.svelte';
   import WeightDashboard from '../metrics/WeightDashboard.svelte';
   import CommandPalette from '../palette/CommandPalette.svelte';
   import ShortcutSheet from '../palette/ShortcutSheet.svelte';
@@ -44,6 +47,9 @@
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());
+  // Whole pages at screen size: spread view, onion skin, chapter overview and reader.
+  const pageImages = setPageImageContext(new PageImageState(doc, (hash) => getAssetManager().imageUrl(hash)));
+  $effect(() => () => pageImages.dispose());
   // Tests and agents render pages through this hook (returns the size and a hash of the file).
   if (import.meta.env.DEV) {
     (window as unknown as { cbpmRender?: unknown }).cbpmRender = async (
@@ -225,6 +231,7 @@
         {#if editor.templatesOpen}<TemplateGallery />{/if}
         {#if editor.assetsOpen}<AssetLibrary />{/if}
         {#if editor.weightOpen}<WeightDashboard />{/if}
+        {#if editor.overviewOpen}<ChapterOverview />{/if}
       </div>
     {/if}
     <Resizer
@@ -240,6 +247,7 @@
     </div>
   </div>
   <StatusBar />
+  {#if editor.readerOpen}<Reader />{/if}
   <CommandPalette />
   <ShortcutSheet />
   <Tour />

@@ -20,7 +20,7 @@
     type PersistenceStatus,
     type StorageEstimate,
   } from '@services/storage';
-  import { Button, Modal, NumberField, PageThumbnail, Select, toasts } from '../components';
+  import { Button, Modal, NumberField, PageThumbnail, Select, Toggle, toasts } from '../components';
   import { formatBytes } from '../lib/format';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -166,6 +166,12 @@
         <input id="{uid}-name" bind:value={name} maxlength="200" autocomplete="off" />
       </label>
       <Select label="Reading direction" bind:value={settings.readingDirection} options={directions} />
+      <Toggle
+        bind:checked={settings.firstPageAlone}
+        label={settings.readingDirection === 'rtl'
+          ? 'Page 1 sits alone (on the left); spreads start at page 2'
+          : 'Page 1 is a right-hand page; spreads start at page 2'}
+      />
     </section>
 
     <PageFormatForm bind:settings />
@@ -280,6 +286,9 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: var(--space-6);
     align-items: end;
+  }
+  .general :global(.toggle) {
+    grid-column: 1 / -1;
   }
   .field {
     display: flex;

@@ -73,6 +73,10 @@ export const DEFAULT_SHORTCUTS: readonly ShortcutDef[] = [
   def('view.fitWidth', 'Fit width', 'View', 'Shift+2'),
   def('view.actualSize', '100% (actual size)', 'View', 'Shift+0'),
   def('view.nodes', 'Show layout nodes', 'View', 'n'),
+  def('view.spread', 'Spread view (facing pages)', 'View', 'Shift+s'),
+  def('view.onion', 'Onion skin (previous page)', 'View', 'Shift+o'),
+  def('view.overview', 'Chapter overview', 'View', 'Shift+c'),
+  def('view.reader', 'Reader mode', 'View', 'F5'),
 ];
 
 /** Keys that are not rebindable: they depend on what is selected or on the active tool. */

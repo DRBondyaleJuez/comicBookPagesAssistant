@@ -25,6 +25,7 @@ const base: ProjectSettings = {
   padding: { top: 15, bottom: 15, left: 10, right: 10 },
   defaultGutter: 4,
   readingDirection: 'ltr',
+  firstPageAlone: true,
 };
 
 function shape(x: number, y: number, width: number, height: number): ShapeElement {
