@@ -18,6 +18,11 @@ import comicNeue700i from '@fontsource/comic-neue/files/comic-neue-latin-700-ita
 import bangers from '@fontsource/bangers/files/bangers-latin-400-normal.woff?url';
 import patrickHand from '@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff?url';
 import luckiestGuy from '@fontsource/luckiest-guy/files/luckiest-guy-latin-400-normal.woff?url';
+import creepster from '@fontsource/creepster/files/creepster-latin-400-normal.woff?url';
+import nosifer from '@fontsource/nosifer/files/nosifer-latin-400-normal.woff?url';
+import eater from '@fontsource/eater/files/eater-latin-400-normal.woff?url';
+import butcherman from '@fontsource/butcherman/files/butcherman-latin-400-normal.woff?url';
+import rubikGlitch from '@fontsource/rubik-glitch/files/rubik-glitch-latin-400-normal.woff?url';
 import kalam300 from '@fontsource/kalam/files/kalam-latin-300-normal.woff?url';
 import kalam400 from '@fontsource/kalam/files/kalam-latin-400-normal.woff?url';
 import kalam700 from '@fontsource/kalam/files/kalam-latin-700-normal.woff?url';
@@ -38,6 +43,11 @@ const BUNDLED: Record<string, Record<number, [string, string?]>> = {
   Bangers: { 400: [bangers] },
   'Patrick Hand': { 400: [patrickHand] },
   'Luckiest Guy': { 400: [luckiestGuy] },
+  Creepster: { 400: [creepster] },
+  Nosifer: { 400: [nosifer] },
+  Eater: { 400: [eater] },
+  Butcherman: { 400: [butcherman] },
+  'Rubik Glitch': { 400: [rubikGlitch] },
   Kalam: { 300: [kalam300], 400: [kalam400], 700: [kalam700] },
 };
 

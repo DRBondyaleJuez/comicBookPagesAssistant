@@ -5,6 +5,7 @@ import { elements, settle, toScreen, type Layer } from './canvas-helpers';
 type SfxLayer = Layer & {
   type: string;
   text: string;
+  fontFamily: string;
   warp: { kind: string; amount: number };
   outlines: { color: string; width: number }[];
   extrude: { depth: number } | null;
@@ -39,4 +40,24 @@ test('drop SFX lettering, change its words, warp it and stack outlines', async (
   // Undo steps back through the edits.
   await page.getByRole('button', { name: 'Undo edit sfx' }).click();
   await expect.poll(async () => (await sfx(page))!.extrude).toBeNull();
+});
+
+test('SFX lettering can use the horror fonts', async ({ page }) => {
+  await createComic(page);
+  await settle(page);
+  await page.keyboard.press('x');
+  const at = await toScreen(page, 80, 100);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(async () => (await sfx(page))?.text).toBe('BOOM!');
+
+  // Pick Creepster in the SFX font picker, then Butcherman.
+  await page.getByRole('button', { name: /^Font / }).click();
+  await page.getByRole('textbox', { name: 'Search fonts' }).fill('creepster');
+  await page.getByRole('option', { name: /Creepster/ }).click();
+  await expect.poll(async () => (await sfx(page))!.fontFamily).toBe('Creepster');
+
+  await page.getByRole('button', { name: /^Font / }).click();
+  await page.getByRole('textbox', { name: 'Search fonts' }).fill('butcher');
+  await page.getByRole('option', { name: /Butcherman/ }).click();
+  await expect.poll(async () => (await sfx(page))!.fontFamily).toBe('Butcherman');
 });
