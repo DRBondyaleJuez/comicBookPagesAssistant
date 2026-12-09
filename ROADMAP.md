@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin) and 8.3 (comic FX) are done; 8.4 (history panel and snapshots) is next. The document schema is at version 14.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX) and 8.4 (history panel and snapshots) are done; 8.5 (PWA, file handling and performance) is next. The document schema is at version 14.
 
 ---
 
@@ -953,7 +953,7 @@ Add comic effect generators (as elements or panel fills, all vector or procedura
 **Notes:** Focus/speed lines and paper textures are a new `fx` element (clipped to a panel, following it when the layout changes); screentones are a `tone` fill for panels and shapes; halftone is an image adjustment (CPU and WebGL); panels gained drop shadows (schema 14). The effects gallery is in the toolbar (Shift+F). Agents use `fx.add`, `fx.update`, and `layout.updatePanels` / `shape.update` for tones and shadows.
 
 ### 8.4 History panel and snapshots
-- [ ] **What it does:** A visual undo history, named snapshots (versions) you can preview and restore, and crash recovery.
+- [x] **What it does:** A visual undo history, named snapshots (versions) you can preview and restore, and crash recovery.
 
 **Prompt**
 ```
@@ -963,6 +963,8 @@ Add history and versioning.
 - Crash recovery prompt on startup if the pending slot is newer than the saved project.
 ```
 **Commit:** `feat(history): add history panel, named and automatic snapshots and crash recovery`
+
+**Notes:** The History tab in the inspector lists undo steps (newest first, undone ones in italics) with an icon for who made them; clicking one undoes or redoes to it (`DocumentStore.jumpTo`). Versions live in their own IndexedDB table (database version 3) with a cover thumbnail; they are kept with the project's images, deleted and restored with it. Automatic versions are taken after 30 minutes of active editing (idle pauses over 2 minutes don't count), before `layout.applyTemplate`, `settings.update`, `script.import`, `project.importFile` and `project.restore`, and when an agent starts working after 10 quiet minutes; the retention setting prunes only automatic ones. Restoring is the `project.restore` command (one undo step). After a crash (no normal page exit recorded) the editor asks whether to recover the unsaved copy or open the saved one, and keeps the other as a version; a plain reload or tab close mid-save keeps the unsaved copy without asking. "Save version…" is in the File menu and palette (Ctrl+Alt+S).
 
 ### 8.5 PWA, file handling and performance
 - [ ] **What it does:** Installable offline app that opens `.cbpm` files by double-click, with performance work for large projects.

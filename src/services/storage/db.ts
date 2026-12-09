@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Page, Project, ProjectSettings } from '@core/model';
+import type { SnapshotRecord } from './snapshots';
 
 /** Lightweight row for the home screen, so listing never loads whole projects. */
 export interface ProjectSummary {
@@ -60,6 +61,7 @@ export class CbpmDatabase extends Dexie {
   assets!: Table<AssetRecord, string>;
   settings!: Table<SettingRecord, string>;
   thumbnails!: Table<ThumbnailRecord, string>;
+  snapshots!: Table<SnapshotRecord, string>;
 
   constructor(name = 'comic-book-panel-manager') {
     super(name);
@@ -71,6 +73,7 @@ export class CbpmDatabase extends Dexie {
       settings: 'key',
     });
     this.version(2).stores({ thumbnails: 'hash' });
+    this.version(3).stores({ snapshots: 'id, projectId, createdAt' });
   }
 }
 

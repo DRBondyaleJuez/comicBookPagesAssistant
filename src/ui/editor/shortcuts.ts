@@ -199,6 +199,11 @@ export function handleShortcut(
     editor.readerOpen = true;
     return true;
   }
+  if (id === 'file.saveVersion') {
+    editor.inspectorTab = 'history';
+    editor.saveVersionRequest++;
+    return true;
+  }
   if (id === 'fx.gallery' && editor.view === 'canvas') {
     editor.fxOpen = !editor.fxOpen;
     if (editor.fxOpen) editor.templatesOpen = editor.assetsOpen = false;

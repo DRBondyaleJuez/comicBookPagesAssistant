@@ -16,6 +16,7 @@ export const ID_PREFIX = {
   preset: 'pst',
   exportPreset: 'exp',
   textStyle: 'tst',
+  snapshot: 'snp',
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIX;

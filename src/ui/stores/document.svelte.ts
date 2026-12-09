@@ -5,6 +5,7 @@ import {
   type ChangeEvent,
   type CommandDefinition,
   type DispatchOptions,
+  type HistoryEntry,
   type Transaction,
 } from '@core/commands';
 import type { Project } from '@core/model';
@@ -21,6 +22,8 @@ export class DocumentState {
   undoLabel = $state<string | undefined>();
   redoLabel = $state<string | undefined>();
   lastChange = $state.raw<ChangeEvent | null>(null);
+  /** Undo steps (oldest first, then redo steps) and how many are applied. */
+  history = $state.raw<{ entries: readonly HistoryEntry[]; index: number }>({ entries: [], index: 0 });
 
   readonly store: DocumentStore;
 
@@ -40,6 +43,12 @@ export class DocumentState {
     this.canRedo = this.store.canRedo;
     this.undoLabel = entries[index - 1]?.label;
     this.redoLabel = entries[index]?.label;
+    this.history = { entries, index };
+  }
+
+  /** Undoes or redoes until `index` steps are applied. */
+  jumpTo(index: number) {
+    this.store.jumpTo(index);
   }
 
   /** Runs a command; shows a toast and returns undefined if it is rejected. */

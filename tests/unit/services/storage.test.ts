@@ -39,19 +39,32 @@ describe('ProjectRepository', () => {
     expect(await repo.load('prj_missing')).toBeUndefined();
   });
 
-  it('recovers a newer pending copy and clears it on the next save', async () => {
+  it('offers a newer pending copy and clears it on the next save', async () => {
     const project = createProject({ name: 'Crashy' });
     await repo.save(project);
     const edited = later({ ...project, name: 'Crashy (edited)' });
     await repo.savePending(edited);
 
     const loaded = await repo.load(project.id);
-    expect(loaded?.recovered).toBe(true);
-    expect(loaded?.project.name).toBe('Crashy (edited)');
+    expect(loaded?.recovered).toBe(false);
+    expect(loaded?.project.name).toBe('Crashy');
+    expect(loaded?.pending?.project.name).toBe('Crashy (edited)');
 
     await repo.save(edited);
-    expect((await repo.load(project.id))?.recovered).toBe(false);
+    expect((await repo.load(project.id))?.pending).toBeUndefined();
     expect(await db.pending.count()).toBe(0);
+  });
+
+  it('opens a pending copy directly when there is no full save, and can discard one', async () => {
+    const project = createProject({ name: 'Unsaved' });
+    await repo.savePending(project);
+    expect((await repo.load(project.id))?.recovered).toBe(true);
+
+    const saved = createProject({ name: 'Saved' });
+    await repo.save(saved);
+    await repo.savePending(later({ ...saved, name: 'Edited' }));
+    await repo.discardPending(saved.id);
+    expect((await repo.load(saved.id))?.pending).toBeUndefined();
   });
 
   it('ignores a stale pending copy', async () => {

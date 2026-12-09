@@ -36,6 +36,7 @@
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Images from '@lucide/svelte/icons/images';
   import Sparkles from '@lucide/svelte/icons/sparkles';
+  import History from '@lucide/svelte/icons/history';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
   import Command from '@lucide/svelte/icons/command';
   import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -80,6 +81,15 @@
         run: () => {
           editor.exportNative = true;
           editor.exportOpen = true;
+        },
+      },
+      {
+        label: 'Save version…',
+        icon: History,
+        shortcut: keymap.label('file.saveVersion'),
+        run: () => {
+          editor.inspectorTab = 'history';
+          editor.saveVersionRequest++;
         },
       },
       { kind: 'separator' },

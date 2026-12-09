@@ -1,17 +1,25 @@
 <script lang="ts">
-  import type { ProjectRepository } from '@services/storage';
+  import {
+    SnapshotRepository,
+    getDatabase,
+    type LoadedProject,
+    type ProjectRepository,
+  } from '@services/storage';
   import { computePanels } from '@core/layout';
-  import type { PageId } from '@core/model';
+  import type { PageId, Project } from '@core/model';
   import { onDestroy } from 'svelte';
-  import { toasts } from '../components';
+  import { Button, Modal, toasts } from '../components';
   import { router } from '../router.svelte';
-  import { ProjectSession } from '../stores/session.svelte';
+  import { ProjectSession, takeCleanExit } from '../stores/session.svelte';
   import EditorShell from './EditorShell.svelte';
 
   let { id, repo }: { id: string; repo: ProjectRepository } = $props();
 
   let session = $state<ProjectSession | null>(null);
   let failed = $state<string | null>(null);
+  /** Unsaved changes from a session that ended without saving, waiting for an answer. */
+  let recovery = $state.raw<{ saved: Project; pending: NonNullable<LoadedProject['pending']> } | null>(null);
+  let recoveryOpen = $state(false);
 
   // svelte-ignore state_referenced_locally
   void open(id);
@@ -25,7 +33,54 @@
         return;
       }
       if (loaded.recovered) toasts.show('Recovered unsaved changes from your last session.');
-      session = new ProjectSession(loaded.project, repo);
+      const leftNormally = takeCleanExit(projectId);
+      if (loaded.pending && leftNormally) {
+        // The tab was closed or reloaded before the last save finished: nothing crashed.
+        await repo.save(loaded.pending.project);
+        start(loaded.pending.project);
+        return;
+      }
+      if (loaded.pending) {
+        recovery = { saved: loaded.project, pending: loaded.pending };
+        recoveryOpen = true;
+        return;
+      }
+      start(loaded.project);
+    } catch (err) {
+      failed = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  /**
+   * Answers the recovery prompt. Whichever copy is not opened is kept as a
+   * version, so nothing is lost either way.
+   */
+  async function recover(useUnsaved: boolean) {
+    const r = recovery;
+    if (!r) return;
+    recovery = null;
+    recoveryOpen = false;
+    const snapshots = new SnapshotRepository(getDatabase());
+    try {
+      if (useUnsaved) {
+        await snapshots.add(r.saved, { name: 'Before recovering unsaved changes', kind: 'auto' });
+        await repo.save(r.pending.project);
+        start(r.pending.project);
+        toasts.show('Recovered your unsaved changes.', { kind: 'success' });
+      } else {
+        await snapshots.add(r.pending.project, { name: 'Discarded unsaved changes', kind: 'auto' });
+        await repo.discardPending(r.saved.id);
+        start(r.saved);
+        toasts.show('Opened the last saved copy. The unsaved changes are kept in History → Versions.');
+      }
+    } catch (err) {
+      failed = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function start(project: Project) {
+    try {
+      session = new ProjectSession(project, repo);
       if (import.meta.env.DEV) {
         const store = session.store;
         const w = window as unknown as { cbpmStore?: unknown; cbpmPanels?: unknown };
@@ -45,7 +100,25 @@
   onDestroy(() => void session?.close());
 </script>
 
-{#if session}
+{#if recovery}
+  <Modal
+    bind:open={recoveryOpen}
+    title="Recover unsaved changes?"
+    dismissible={false}
+    onclose={() => void recover(false)}
+  >
+    <p class="text">
+      “{recovery.pending.project.name}” has changes from
+      {new Date(recovery.pending.savedAt).toLocaleString()} that were never fully saved, probably because the app
+      or the browser closed unexpectedly.
+    </p>
+    <p class="text muted">The copy you don't open is kept as a version in History, so nothing is lost.</p>
+    {#snippet footer()}
+      <Button variant="ghost" onclick={() => void recover(false)}>Open the saved copy</Button>
+      <Button variant="primary" onclick={() => void recover(true)}>Recover changes</Button>
+    {/snippet}
+  </Modal>
+{:else if session}
   <EditorShell {session} />
 {:else if failed}
   <div class="state" role="alert">Could not open this project: {failed}</div>
@@ -54,6 +127,14 @@
 {/if}
 
 <style>
+  .text {
+    margin: 0 0 var(--space-4);
+    line-height: 1.5;
+  }
+  .muted {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
   .state {
     display: grid;
     place-items: center;

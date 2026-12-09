@@ -42,7 +42,7 @@ export interface TextEditSession {
 }
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon' | 'sfx';
-export type InspectorTab = 'design' | 'page' | 'layers';
+export type InspectorTab = 'design' | 'page' | 'layers' | 'history';
 
 export type Overlays = OverlayOptions;
 export type GuideScope = 'page' | 'project';
@@ -190,6 +190,8 @@ export class EditorState {
   templatesOpen = $state(false);
   /** The asset library drawer beside the canvas (shares the spot with the templates). */
   assetsOpen = $state(false);
+  /** Bumped to open the "Save version" form in the history tab. */
+  saveVersionRequest = $state(0);
   /** The comic effects gallery drawer (shares the spot with the templates and assets). */
   fxOpen = $state(false);
   /** The find and replace dialog (Ctrl+F). */

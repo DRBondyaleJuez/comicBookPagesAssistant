@@ -3,6 +3,7 @@ import BookOpen from '@lucide/svelte/icons/book-open';
 import BookText from '@lucide/svelte/icons/book-text';
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import Sparkles from '@lucide/svelte/icons/sparkles';
+import History from '@lucide/svelte/icons/history';
 import Copy from '@lucide/svelte/icons/copy';
 import Download from '@lucide/svelte/icons/download';
 import FileDown from '@lucide/svelte/icons/file-down';
@@ -350,6 +351,25 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
       editor.templatesOpen = true;
       editor.assetsOpen = editor.fxOpen = false;
     },
+  });
+  add({
+    id: 'file.saveVersion',
+    label: 'Save version…',
+    group: 'File',
+    icon: History,
+    keywords: 'snapshot checkpoint backup history',
+    run: () => {
+      editor.inspectorTab = 'history';
+      editor.saveVersionRequest++;
+    },
+  });
+  add({
+    id: 'history.open',
+    label: 'History and versions',
+    group: 'View',
+    icon: History,
+    keywords: 'undo snapshots restore',
+    run: () => (editor.inspectorTab = 'history'),
   });
   add({
     id: 'fx.gallery',

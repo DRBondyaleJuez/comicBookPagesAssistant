@@ -23,6 +23,8 @@
   import BackgroundInspector from '../assets/BackgroundInspector.svelte';
   import FloatingImageInspector from '../assets/FloatingImageInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
+  import HistoryPanel from '../history/HistoryPanel.svelte';
+  import VersionsPanel from '../history/VersionsPanel.svelte';
   import TextInspector from '../text/TextInspector.svelte';
   import BalloonInspector from '../text/BalloonInspector.svelte';
   import PlacementPanel from '../text/PlacementPanel.svelte';
@@ -38,6 +40,7 @@
     { id: 'design', label: 'Design' },
     { id: 'page', label: 'Page' },
     { id: 'layers', label: 'Layers' },
+    { id: 'history', label: 'History' },
   ];
 
   const settings = $derived(doc.project.settings);
@@ -180,6 +183,9 @@
       </Panel>
     {:else if editor.inspectorTab === 'layers'}
       <LayersPanel />
+    {:else if editor.inspectorTab === 'history'}
+      <HistoryPanel />
+      <VersionsPanel />
     {/if}
   </div>
 </aside>
