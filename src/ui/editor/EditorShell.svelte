@@ -24,6 +24,10 @@
   import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
   import { WeightState, setWeightContext } from '../stores/weight.svelte';
   import WeightDashboard from '../metrics/WeightDashboard.svelte';
+  import CommandPalette from '../palette/CommandPalette.svelte';
+  import ShortcutSheet from '../palette/ShortcutSheet.svelte';
+  import Tour from '../tour/Tour.svelte';
+  import { tour } from '../tour/tourState.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -176,8 +180,14 @@
     void importFiles(files);
   }
 
+  // The first-run tour starts once the sample comic is open and laid out.
+  if (tour.pending) requestAnimationFrame(() => tour.start());
+  $effect(() => () => {
+    if (tour.active) tour.step = null;
+  });
+
   function onkeydown(e: KeyboardEvent) {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || tour.active) return;
     if (handleShortcut(e, doc, editor, actions)) e.preventDefault();
   }
 </script>
@@ -199,7 +209,7 @@
     {#if editor.view === 'storyboard'}
       <Storyboard />
     {:else}
-      <div class="side" style:width="{editor.leftWidth}px">
+      <div class="side" style:width="{editor.leftWidth}px" data-tour="pages">
         <PageSorter />
       </div>
       <Resizer
@@ -210,7 +220,7 @@
         label="Resize pages panel"
         onresize={() => editor.persistLayout()}
       />
-      <div class="canvas-wrap">
+      <div class="canvas-wrap" data-tour="canvas">
         <CanvasArea />
         {#if editor.templatesOpen}<TemplateGallery />{/if}
         {#if editor.assetsOpen}<AssetLibrary />{/if}
@@ -225,11 +235,14 @@
       label="Resize inspector"
       onresize={() => editor.persistLayout()}
     />
-    <div class="side" style:width="{editor.rightWidth}px">
+    <div class="side" style:width="{editor.rightWidth}px" data-tour="inspector">
       <Inspector />
     </div>
   </div>
   <StatusBar />
+  <CommandPalette />
+  <ShortcutSheet />
+  <Tour />
   {#key editor.imageEdit}
     {#if editor.imageEdit}<ImageEditor />{/if}
   {/key}

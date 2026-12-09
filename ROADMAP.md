@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Next up is Phase 8, starting with 8.1 (command palette, shortcuts and onboarding). The document schema is at version 12.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding) is done; 8.2 (spread view, reader mode and onion skin) is in progress. The document schema is at version 12.
 
 ---
 
@@ -910,7 +910,7 @@ The full human workflow works, from idea, story organization, layout, art and le
 ## Phase 8: Bells and whistles
 
 ### 8.1 Command palette, shortcuts and onboarding
-- [ ] **What it does:** Ctrl+K command palette, a full shortcut set with a cheat sheet, contextual tips and a short first-run tour.
+- [x] **What it does:** Ctrl+K command palette, a full shortcut set with a cheat sheet, contextual tips and a short first-run tour.
 
 **Prompt**
 ```

@@ -11,7 +11,9 @@
   import { getWeightContext } from '../stores/weight.svelte';
   import { fromMm, pageCount } from '@core/model';
   import { pageWords } from '@core/lettering';
-  import { tooltip } from '../components';
+  import { Kbd, tooltip } from '../components';
+  import { isMac } from '../stores/keymap.svelte';
+  import { TOOL_HINTS } from './tools';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { getSessionContext } from '../stores/session.svelte';
@@ -38,6 +40,11 @@
     const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
     return page ? pageWords(page, settings, doc.project.wordLimits) : null;
   });
+
+  const MODIFIER_LABELS: Record<string, string> = isMac
+    ? { Mod: '⌘', Shift: '⇧', Alt: '⌥' }
+    : { Mod: 'Ctrl' };
+  const hints = $derived(editor.view === 'canvas' ? TOOL_HINTS[editor.tool] : []);
 
   const saveText = {
     saved: 'Saved',
@@ -89,6 +96,14 @@
       }}
     >
       {words.total} words
+    </span>
+  {/if}
+  {#if hints.length}
+    <span class="sep"></span>
+    <span class="hints" data-testid="tool-hints">
+      {#each hints as h (h.keys + h.text)}
+        <span><Kbd>{MODIFIER_LABELS[h.keys] ?? h.keys}</Kbd> {h.text}</span>
+      {/each}
     </span>
   {/if}
   <span class="spacer"></span>
@@ -163,6 +178,17 @@
   }
   .spacer {
     flex: 1;
+  }
+  .hints {
+    display: flex;
+    gap: var(--space-5);
+    min-width: 0;
+    overflow: hidden;
+  }
+  .hints span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   .chip,
   .save,

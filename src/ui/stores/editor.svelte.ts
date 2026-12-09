@@ -186,6 +186,12 @@ export class EditorState {
   exportNative = $state(false);
   /** The weight dashboard drawer (status bar size chip). */
   weightOpen = $state(false);
+  /** The command palette (Ctrl+K). */
+  paletteOpen = $state(false);
+  /** The keyboard shortcut cheat sheet (?). */
+  shortcutsOpen = $state(false);
+  /** The project settings dialog. */
+  settingsOpen = $state(false);
   /** A .cbpm file opened for "Import pages from a file", waiting in the import dialog. */
   importFile = $state.raw<CbpmContents | null>(null);
   /** What the shape tool draws. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keymap } from '../stores/keymap.svelte';
   import AlignCenterHorizontal from '@lucide/svelte/icons/align-center-horizontal';
   import AlignCenterVertical from '@lucide/svelte/icons/align-center-vertical';
   import AlignEndHorizontal from '@lucide/svelte/icons/align-end-horizontal';
@@ -23,7 +24,6 @@
 
   const editor = getEditorContext();
   const actions = getElementActionsContext();
-  const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+';
 
   const editable = $derived(elements.filter((e) => !e.locked));
   const key = $derived(elements.find((e) => e.id === editor.selectedElementIds[0]));
@@ -108,11 +108,17 @@
         />
       {/each}
       <span class="spacer"></span>
-      <IconButton icon={Group} label="Group" shortcut="{mod}G" size="sm" onclick={() => actions.group()} />
+      <IconButton
+        icon={Group}
+        label="Group"
+        shortcut={keymap.label('arrange.group')}
+        size="sm"
+        onclick={() => actions.group()}
+      />
       <IconButton
         icon={Ungroup}
         label="Ungroup"
-        shortcut="{mod}Shift+G"
+        shortcut={keymap.label('arrange.ungroup')}
         size="sm"
         disabled={!hasGroup}
         onclick={() => actions.ungroup()}

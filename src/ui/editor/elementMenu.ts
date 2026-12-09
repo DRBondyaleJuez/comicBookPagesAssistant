@@ -12,16 +12,19 @@ import Ungroup from '@lucide/svelte/icons/ungroup';
 import Wand from '@lucide/svelte/icons/wand-sparkles';
 import type { MenuItem } from '../components';
 import type { ElementActions } from './elementActions';
-
-const isMac = typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac');
-const mod = isMac ? '⌘' : 'Ctrl+';
+import { keymap } from '../stores/keymap.svelte';
 
 /** Image editing entries when the selection shows images. */
 function imageMenuItems(actions: ElementActions): MenuItem[] {
   const targets = actions.selectedImageTargets;
   if (!targets.length) return [];
   return [
-    { label: 'Edit image…', icon: Wand, shortcut: 'I', run: () => actions.editImage() },
+    {
+      label: 'Edit image…',
+      icon: Wand,
+      shortcut: keymap.label('image.edit'),
+      run: () => actions.editImage(),
+    },
     { label: 'Copy adjustments', run: () => actions.copyAdjustments() },
     {
       label: targets.length > 1 ? `Paste adjustments to ${targets.length} images` : 'Paste adjustments',
@@ -40,11 +43,11 @@ export function elementMenuItems(actions: ElementActions): MenuItem[] {
       {
         label: 'Paste',
         icon: ClipboardPaste,
-        shortcut: `${mod}V`,
+        shortcut: keymap.label('edit.paste'),
         disabled: !actions.canPaste,
         run: () => actions.paste(),
       },
-      { label: 'Select all', shortcut: `${mod}A`, run: () => actions.selectAll() },
+      { label: 'Select all', shortcut: keymap.label('edit.selectAll'), run: () => actions.selectAll() },
     ];
   }
   const page = actions.page;
@@ -55,20 +58,32 @@ export function elementMenuItems(actions: ElementActions): MenuItem[] {
   const allBelow = elements.every((e) => e.zLayer === 'below');
   return [
     ...imageMenuItems(actions),
-    { label: 'Cut', icon: Scissors, shortcut: `${mod}X`, run: () => actions.cut() },
-    { label: 'Copy', icon: Copy, shortcut: `${mod}C`, run: () => actions.copy() },
+    { label: 'Cut', icon: Scissors, shortcut: keymap.label('edit.cut'), run: () => actions.cut() },
+    { label: 'Copy', icon: Copy, shortcut: keymap.label('edit.copy'), run: () => actions.copy() },
     {
       label: 'Paste',
       icon: ClipboardPaste,
-      shortcut: `${mod}V`,
+      shortcut: keymap.label('edit.paste'),
       disabled: !actions.canPaste,
       run: () => actions.paste(),
     },
-    { label: 'Duplicate', icon: CopyPlus, shortcut: `${mod}D`, run: () => actions.duplicate() },
+    {
+      label: 'Duplicate',
+      icon: CopyPlus,
+      shortcut: keymap.label('edit.duplicate'),
+      run: () => actions.duplicate(),
+    },
     { kind: 'separator' },
-    { label: 'Group', icon: Group, shortcut: `${mod}G`, run: () => actions.group() },
+    { label: 'Group', icon: Group, shortcut: keymap.label('arrange.group'), run: () => actions.group() },
     ...(actions.canUngroup
-      ? [{ label: 'Ungroup', icon: Ungroup, shortcut: `${mod}Shift+G`, run: () => actions.ungroup() }]
+      ? [
+          {
+            label: 'Ungroup',
+            icon: Ungroup,
+            shortcut: keymap.label('arrange.ungroup'),
+            run: () => actions.ungroup(),
+          },
+        ]
       : []),
     ...(elements.length === 1 && elements[0]!.type === 'group'
       ? [{ label: 'Edit group', run: () => actions.enterGroup(elements[0]!.id) }]
@@ -77,15 +92,23 @@ export function elementMenuItems(actions: ElementActions): MenuItem[] {
     {
       label: 'Bring to front',
       icon: ArrowUpToLine,
-      shortcut: `${mod}Shift+]`,
+      shortcut: keymap.label('arrange.front'),
       run: () => actions.reorder('front'),
     },
-    { label: 'Bring forward', shortcut: `${mod}]`, run: () => actions.reorder('forward') },
-    { label: 'Send backward', shortcut: `${mod}[`, run: () => actions.reorder('backward') },
+    {
+      label: 'Bring forward',
+      shortcut: keymap.label('arrange.forward'),
+      run: () => actions.reorder('forward'),
+    },
+    {
+      label: 'Send backward',
+      shortcut: keymap.label('arrange.backward'),
+      run: () => actions.reorder('backward'),
+    },
     {
       label: 'Send to back',
       icon: ArrowDownToLine,
-      shortcut: `${mod}Shift+[`,
+      shortcut: keymap.label('arrange.back'),
       run: () => actions.reorder('back'),
     },
     { label: 'Move above panels', checked: allAbove, run: () => actions.setLayer('above') },
@@ -94,10 +117,10 @@ export function elementMenuItems(actions: ElementActions): MenuItem[] {
     {
       label: allLocked ? 'Unlock' : 'Lock',
       icon: Lock,
-      shortcut: `${mod}Shift+L`,
+      shortcut: keymap.label('arrange.lock'),
       run: () => actions.toggleLock(),
     },
-    { label: 'Hide', icon: EyeOff, shortcut: `${mod}Shift+H`, run: () => actions.hide() },
+    { label: 'Hide', icon: EyeOff, shortcut: keymap.label('arrange.hide'), run: () => actions.hide() },
     {
       label: 'Delete',
       icon: Trash2,

@@ -1,5 +1,6 @@
 import { removeDividers } from '@core/commands';
 import type { DocumentState } from '../stores/document.svelte';
+import { keymap } from '../stores/keymap.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ElementActions } from './elementActions';
 import { SHAPE_KINDS, TOOLS } from './tools';
@@ -18,49 +19,64 @@ function ownsKeys(target: EventTarget | null): boolean {
 }
 
 /** Shortcuts that act on the selected elements of the current page. */
-function elementShortcut(e: KeyboardEvent, editor: EditorState, actions: ElementActions): boolean {
-  if (editor.view !== 'canvas' || isTyping(e.target) || ownsKeys(e.target) || e.altKey) return false;
-  const mod = e.ctrlKey || e.metaKey;
-  const key = e.key.toLowerCase();
-  if (mod) {
-    if (e.code === 'BracketRight' || e.code === 'BracketLeft') {
-      const up = e.code === 'BracketRight';
-      actions.reorder(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward');
+function elementShortcut(
+  e: KeyboardEvent,
+  id: string | null,
+  editor: EditorState,
+  actions: ElementActions,
+): boolean {
+  if (editor.view !== 'canvas' || isTyping(e.target) || ownsKeys(e.target)) return false;
+  switch (id) {
+    case 'arrange.forward':
+    case 'arrange.backward':
+    case 'arrange.front':
+    case 'arrange.back':
+      actions.reorder(
+        id === 'arrange.forward'
+          ? 'forward'
+          : id === 'arrange.backward'
+            ? 'backward'
+            : id === 'arrange.front'
+              ? 'front'
+              : 'back',
+      );
       return actions.hasSelection;
-    }
-    if (key === 'g') {
-      if (e.shiftKey ? !actions.canUngroup : !actions.hasSelection) return false;
-      if (e.shiftKey) actions.ungroup();
-      else actions.group();
+    case 'arrange.group':
+      if (!actions.hasSelection) return false;
+      actions.group();
       return true;
-    }
-    if (e.shiftKey) {
-      if (key === 'l' && actions.hasSelection) actions.toggleLock();
-      else if (key === 'h' && actions.hasSelection) actions.hide();
-      else return false;
+    case 'arrange.ungroup':
+      if (!actions.canUngroup) return false;
+      actions.ungroup();
       return true;
-    }
-    switch (key) {
-      case 'a':
-        actions.selectAll();
-        return true;
-      case 'c':
-        return actions.copy();
-      case 'x':
-        if (!actions.hasSelection) return false;
-        actions.cut();
-        return true;
-      case 'v':
-        if (!actions.canPaste) return false;
-        actions.paste();
-        return true;
-      case 'd':
-        if (!actions.hasSelection) return false;
-        actions.duplicate();
-        return true;
-    }
-    return false;
+    case 'arrange.lock':
+      if (!actions.hasSelection) return false;
+      actions.toggleLock();
+      return true;
+    case 'arrange.hide':
+      if (!actions.hasSelection) return false;
+      actions.hide();
+      return true;
+    case 'edit.selectAll':
+      actions.selectAll();
+      return true;
+    case 'edit.copy':
+      return actions.copy();
+    case 'edit.cut':
+      if (!actions.hasSelection) return false;
+      actions.cut();
+      return true;
+    case 'edit.paste':
+      if (!actions.canPaste) return false;
+      actions.paste();
+      return true;
+    case 'edit.duplicate':
+      if (!actions.hasSelection) return false;
+      actions.duplicate();
+      return true;
   }
+  // Fixed keys below: no modifiers other than Shift.
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
   if (e.key === 'Escape' && !actions.hasSelection && editor.isolatedGroupId) {
     actions.exitGroup();
     return true;
@@ -122,84 +138,74 @@ export function handleShortcut(
   // A modal dialog (image editor, settings) keeps its keys to itself: Escape
   // closes it without clearing the selection, Ctrl+Z doesn't undo behind it.
   if ((e.target as HTMLElement | null)?.closest?.('dialog[open]')) return false;
-  const mod = e.ctrlKey || e.metaKey;
-  const key = e.key.toLowerCase();
+  const typing = isTyping(e.target);
+  const hit = keymap.match(e);
+  // Single keys (V, ?, Shift+1) never fire while typing in a field.
+  const id = hit && !(hit.plain && typing) ? hit.id : null;
 
-  if (mod && key === 'z') {
-    // Let text fields keep their own undo while typing.
-    if (isTyping(e.target)) return false;
-    // Undo in crop mode drops the unsaved framing instead.
-    if (!e.shiftKey && actions?.cancelCrop()) return true;
-    if (e.shiftKey) doc.redo();
-    else doc.undo();
-    return true;
+  switch (id) {
+    case 'edit.undo':
+      // Let text fields keep their own undo while typing.
+      if (typing) return false;
+      // Undo in crop mode drops the unsaved framing instead.
+      if (!actions?.cancelCrop()) doc.undo();
+      return true;
+    case 'edit.redo':
+      if (typing) return false;
+      doc.redo();
+      return true;
+    case 'palette.open':
+      editor.paletteOpen = true;
+      return true;
+    case 'help.shortcuts':
+      editor.shortcutsOpen = true;
+      return true;
+    case 'find.open':
+      editor.findOpen = true;
+      return true;
+    case 'export.open':
+      editor.exportOpen = true;
+      return true;
+    case 'view.zoomIn':
+      editor.zoomBy(1.25);
+      return true;
+    case 'view.zoomOut':
+      editor.zoomBy(1 / 1.25);
+      return true;
+    case 'view.fit':
+      editor.fit();
+      return true;
+    case 'view.fitWidth':
+      editor.fitToWidth();
+      return true;
+    case 'view.actualSize':
+      editor.zoomToPercent(1);
+      return true;
   }
-  if (mod && key === 'f' && !e.shiftKey && !e.altKey) {
-    editor.findOpen = true;
-    return true;
-  }
-  if (mod && key === 'e' && !e.shiftKey && !e.altKey) {
-    editor.exportOpen = true;
-    return true;
-  }
-  if (mod && key === 'y') {
-    if (isTyping(e.target)) return false;
-    doc.redo();
-    return true;
-  }
-  if (mod && (key === '=' || key === '+')) {
-    editor.zoomBy(1.25);
-    return true;
-  }
-  if (mod && key === '-') {
-    editor.zoomBy(1 / 1.25);
-    return true;
-  }
-  if (mod && key === '0') {
-    editor.fit();
-    return true;
-  }
+  const mod = e.ctrlKey || e.metaKey;
   // Enter types into the selected text or balloon, or reframes the selected panel's or frame's image.
-  if (key === 'enter' && !mod && !e.altKey && !isTyping(e.target) && editor.view === 'canvas' && actions) {
+  if (e.key === 'Enter' && !mod && !e.altKey && !typing && editor.view === 'canvas' && actions) {
     if (!editor.crop && actions.editText()) return true;
     const target = editor.crop ? null : actions.selectedImageTarget;
     if (editor.crop) return actions.finishCrop();
     if (target) return actions.startCrop(target);
   }
-  // I opens the image editor on the selected image.
-  if (
-    key === 'i' &&
-    !mod &&
-    !e.altKey &&
-    !e.shiftKey &&
-    !isTyping(e.target) &&
-    editor.view === 'canvas' &&
-    actions
-  ) {
-    if (actions.editImage()) return true;
-  }
+  if (id === 'image.edit' && editor.view === 'canvas' && actions?.editImage()) return true;
   if (layoutShortcut(e, doc, editor)) return true;
-  if (actions && elementShortcut(e, editor, actions)) return true;
-  if (mod || e.altKey || isTyping(e.target)) return false;
+  if (actions && elementShortcut(e, id, editor, actions)) return true;
+  if (!id) return false;
 
-  if (e.shiftKey && (e.code === 'Digit0' || e.code === 'Digit1' || e.code === 'Digit2')) {
-    if (e.code === 'Digit0') editor.zoomToPercent(1);
-    else if (e.code === 'Digit1') editor.fit();
-    else editor.fitToWidth();
-    return true;
-  }
-
-  if (key === 'n' && editor.view === 'canvas') {
+  if (id === 'view.nodes' && editor.view === 'canvas') {
     editor.toggleNodes();
     return true;
   }
-  const shape = SHAPE_KINDS.find((k) => k.key.toLowerCase() === key);
+  const shape = SHAPE_KINDS.find((k) => `shape.${k.kind}` === id);
   if (shape && editor.view === 'canvas') {
     editor.shapeKind = shape.kind;
     editor.tool = 'shape';
     return true;
   }
-  const tool = TOOLS.find((t) => t.key.toLowerCase() === key && !t.comingIn);
+  const tool = TOOLS.find((t) => `tool.${t.id}` === id && !t.comingIn);
   if (tool) {
     editor.tool = tool.id;
     return true;

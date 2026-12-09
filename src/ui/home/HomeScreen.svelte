@@ -3,6 +3,9 @@
   import Moon from '@lucide/svelte/icons/moon';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import { createSampleComic } from '@core/sample';
+  import { tour } from '../tour/tourState.svelte';
   import Sun from '@lucide/svelte/icons/sun';
   import type { Project } from '@core/model';
   import { requestPersistence, type ProjectRepository, type ProjectSummary } from '@services/storage';
@@ -43,6 +46,12 @@
     await repo.save(project);
     void requestPersistence();
     router.go({ name: 'project', id: project.id });
+  }
+
+  /** Creates a fresh copy of the sample comic and opens it, with the tour when asked. */
+  async function openSample(withTour: boolean) {
+    tour.pending = withTour;
+    await create(createSampleComic());
   }
 
   let opening = $state(false);
@@ -162,6 +171,9 @@
         >
           Open file…
         </Button>
+        <Button variant="secondary" size="lg" icon={Sparkles} onclick={() => void openSample(!tour.done)}>
+          Sample comic
+        </Button>
         <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
       </div>
     </div>
@@ -244,6 +256,12 @@
         <h2>Start your first comic</h2>
         <p>Set the page size once, then lay out panels, art and lettering page by page.</p>
         <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+        <p class="tour-offer">
+          New here?
+          <button type="button" class="link" onclick={() => void openSample(true)}>
+            Explore the sample comic with a one-minute tour
+          </button>
+        </p>
       </section>
     {/if}
   </main>
@@ -374,5 +392,18 @@
   .empty p {
     max-width: 420px;
     color: var(--color-text-muted);
+  }
+  .tour-offer {
+    font-size: var(--text-sm);
+  }
+  .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
   }
 </style>
