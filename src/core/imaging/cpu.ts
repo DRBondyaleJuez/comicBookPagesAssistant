@@ -22,6 +22,7 @@ import {
   srgb2lin,
   type RGB,
 } from './color';
+import { toneDot } from '../fx/geometry';
 
 /** Straight-alpha RGBA pixels, row by row from the top (like ImageData). */
 export interface PixelImage {
@@ -498,6 +499,57 @@ export function selectiveColor(img: PixelImage, adj: Adjustment): PixelImage {
 }
 
 /**
+ * Ink at a point of a halftone cell for a coverage `ink` (0..1). `u`, `v` are
+ * the point's offset from the cell center in cell units (-0.5..0.5); `aa` is
+ * the antialiasing width in cell units. The WebGL shader mirrors this.
+ */
+export function halftoneInk(ink: number, u: number, v: number, lines: boolean, aa: number): number {
+  if (ink <= 0) return 0;
+  if (ink >= 1) return 1;
+  const edge = (r: number, d: number) => {
+    const w = Math.min(aa, r);
+    return w > 0 ? smoothstep(r - w, r + w, d) : d < r ? 0 : 1;
+  };
+  if (lines) return 1 - edge(ink / 2, Math.abs(v));
+  const { radius, inverted } = toneDot(ink);
+  // Past the point where dots touch, paper dots shrink at the cell corners.
+  if (inverted) return edge(radius, Math.hypot(0.5 - Math.abs(u), 0.5 - Math.abs(v)));
+  return 1 - edge(radius, Math.hypot(u, v));
+}
+
+/** Halftone screen: dots or lines sized by darkness, in black ink or one screen per channel. */
+export function halftone(img: PixelImage, adj: Adjustment, scale = 1): PixelImage {
+  const size = Math.max(1, numParam(adj, 'size') * scale);
+  const a = (numParam(adj, 'angle') * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const lines = strParam(adj, 'pattern') === 'lines';
+  const color = strParam(adj, 'mode') === 'color';
+  const aa = 0.75 / size;
+  const out = new Uint8ClampedArray(img.data);
+  for (let y = 0; y < img.height; y++) {
+    for (let x = 0; x < img.width; x++) {
+      const px = x + 0.5;
+      const py = y + 0.5;
+      const cu = (px * cos + py * sin) / size;
+      const cv = (-px * sin + py * cos) / size;
+      const u = cu - Math.floor(cu) - 0.5;
+      const v = cv - Math.floor(cv) - 0.5;
+      const i = (y * img.width + x) * 4;
+      if (color) {
+        for (let k = 0; k < 3; k++)
+          out[i + k] = Math.round(255 * (1 - halftoneInk(1 - img.data[i + k]! / 255, u, v, lines, aa)));
+      } else {
+        const l = luma([img.data[i]! / 255, img.data[i + 1]! / 255, img.data[i + 2]! / 255]);
+        const g = Math.round(255 * (1 - halftoneInk(1 - l, u, v, lines, aa)));
+        out[i] = out[i + 1] = out[i + 2] = g;
+      }
+    }
+  }
+  return { width: img.width, height: img.height, data: out };
+}
+
+/**
  * Applies an adjustment stack to pixels. `scale` is the image's size relative
  * to the original asset, so radii (given in asset pixels) look the same in a
  * small preview and a full-size export.
@@ -508,6 +560,7 @@ export function applyAdjustments(img: PixelImage, adjustments: readonly Adjustme
     if (adj.type === 'blur') out = gaussianBlur(out, numParam(adj, 'radius') * scale);
     else if (adj.type === 'colorToTransparent') out = colorToTransparent(out, adj, scale);
     else if (adj.type === 'selectiveColor') out = selectiveColor(out, adj);
+    else if (adj.type === 'halftone') out = halftone(out, adj, scale);
     else if (adj.type === 'sharpen') {
       out = unsharpMask(
         out,

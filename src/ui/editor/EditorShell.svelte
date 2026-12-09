@@ -15,6 +15,7 @@
   import TopBar from './TopBar.svelte';
   import TemplateGallery from '../templates/TemplateGallery.svelte';
   import AssetLibrary from '../assets/AssetLibrary.svelte';
+  import FxGallery from '../fx/FxGallery.svelte';
   import ImageEditor from '../imaging/ImageEditor.svelte';
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
@@ -155,7 +156,7 @@
   async function importFiles(files: File[]) {
     if (!files.length) return;
     if (!editor.assetsOpen && editor.view !== 'storyboard') {
-      editor.templatesOpen = false;
+      editor.templatesOpen = editor.fxOpen = false;
       editor.assetsOpen = true;
     }
     await assets.importFiles(doc, files);
@@ -230,6 +231,7 @@
         <CanvasArea />
         {#if editor.templatesOpen}<TemplateGallery />{/if}
         {#if editor.assetsOpen}<AssetLibrary />{/if}
+        {#if editor.fxOpen}<FxGallery />{/if}
         {#if editor.weightOpen}<WeightDashboard />{/if}
         {#if editor.overviewOpen}<ChapterOverview />{/if}
       </div>

@@ -225,6 +225,7 @@ export class Renderer {
   private shapePreview: ShapePreview | null = null;
   private shapeHandles: ShapePreview | null = null;
   private balloonHandles: BalloonHandles | null = null;
+  private focusHandle: Point | null = null;
   /** Elements changed since the hit canvas was last drawn. */
   private hitStale = false;
   private imageLoader: ImageLoader | null = null;
@@ -659,6 +660,43 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** Shows the center handle of the selected focus lines (page mm); null hides it. */
+  setFocusHandle(point: Point | null) {
+    this.focusHandle = point;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  private drawFocusHandle(c: Point) {
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    const arm = 9 / z;
+    this.layoutGroup.add(
+      new Konva.Line({
+        name: 'focus-center',
+        points: [c.x - arm, c.y, c.x + arm, c.y],
+        stroke: color,
+        strokeWidth: 1.25,
+        strokeScaleEnabled: false,
+      }),
+      new Konva.Line({
+        points: [c.x, c.y - arm, c.x, c.y + arm],
+        stroke: color,
+        strokeWidth: 1.25,
+        strokeScaleEnabled: false,
+      }),
+      new Konva.Circle({
+        x: c.x,
+        y: c.y,
+        radius: 5 / z,
+        fill: '#ffffff',
+        stroke: color,
+        strokeWidth: 1.5,
+        strokeScaleEnabled: false,
+      }),
+    );
+  }
+
   private drawBalloonHandles(h: BalloonHandles) {
     const z = this.view.zoom;
     const color = this.colors.selection;
@@ -775,6 +813,7 @@ export class Renderer {
     this.drawLinePreview();
     if (this.shapeHandles) this.drawShapePreview(this.shapeHandles);
     if (this.balloonHandles) this.drawBalloonHandles(this.balloonHandles);
+    if (this.focusHandle) this.drawFocusHandle(this.focusHandle);
     if (this.shapePreview) this.drawShapePreview(this.shapePreview);
 
     const cut = this.splitPreview;

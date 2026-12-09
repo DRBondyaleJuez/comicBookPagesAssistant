@@ -6,6 +6,8 @@
   import { Button, ColorPicker, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import ToneControls from '../fx/ToneControls.svelte';
+  import ShadowControls from '../fx/ShadowControls.svelte';
 
   let { shapes }: { shapes: ShapeElement[] } = $props();
 
@@ -28,14 +30,16 @@
   }
 
   // Fill
-  type FillKind = 'none' | 'color' | 'gradient' | 'image';
+  type FillKind = 'none' | 'color' | 'gradient' | 'image' | 'tone';
   const fillKind = $derived<FillKind>(first.fill.type);
   const baseColor = $derived(
     first.fill.type === 'color'
       ? first.fill.color
       : first.fill.type === 'gradient'
         ? first.fill.from
-        : '#ffffff',
+        : first.fill.type === 'tone'
+          ? (first.fill.tone.background ?? '#ffffff')
+          : '#ffffff',
   );
   function setFillKind(kind: FillKind) {
     if (kind === 'image') return;
@@ -44,7 +48,19 @@
         ? { type: 'none' }
         : kind === 'color'
           ? { type: 'color', color: baseColor }
-          : { type: 'gradient', from: baseColor, to: '#17161c', angle: 90 };
+          : kind === 'tone'
+            ? {
+                type: 'tone',
+                tone: {
+                  pattern: 'dots',
+                  lpi: 50,
+                  angle: 45,
+                  value: 0.2,
+                  color: '#17161c',
+                  background: baseColor,
+                },
+              }
+            : { type: 'gradient', from: baseColor, to: '#17161c', angle: 90 };
     patch({ fill });
   }
   function setGradient(change: Partial<{ from: string; to: string; angle: number }>, merge?: string) {
@@ -83,10 +99,6 @@
   }
 
   const DEFAULT_SHADOW = { color: '#000000', opacity: 0.35, blur: 2, offsetX: 1, offsetY: 1.5 };
-  const shadow = $derived(first.shadow);
-  function setShadow(change: Partial<typeof DEFAULT_SHADOW>, merge?: string) {
-    patch({ shadow: { ...(first.shadow ?? DEFAULT_SHADOW), ...change } }, merge);
-  }
 
   const allTop = $derived(
     !!pageId && shapes.every((s) => doc.project.pages[pageId]?.elements.some((e) => e.id === s.id)),
@@ -109,6 +121,7 @@
         { value: 'none', label: 'None' },
         { value: 'color', label: 'Color' },
         { value: 'gradient', label: 'Gradient' },
+        { value: 'tone', label: 'Screentone' },
         // Images are placed by dropping one on the shape.
         ...(first.fill.type === 'image' ? [{ value: 'image' as const, label: 'Image' }] : []),
       ]}
@@ -136,6 +149,11 @@
         precision={0}
         value={first.fill.angle}
         onchange={(angle) => setGradient({ angle })}
+      />
+    {:else if first.fill.type === 'tone'}
+      <ToneControls
+        tone={first.fill.tone}
+        onchange={(tone, merge) => patch({ fill: { type: 'tone', tone } }, merge)}
       />
     {/if}
 
@@ -232,52 +250,11 @@
 
 <Panel title="Effects">
   <div class="stack">
-    <Toggle
-      label="Drop shadow"
-      checked={shadow !== null}
-      onchange={(on) => patch({ shadow: on ? { ...DEFAULT_SHADOW } : null })}
+    <ShadowControls
+      shadow={first.shadow}
+      defaults={DEFAULT_SHADOW}
+      onchange={(shadow, merge) => patch({ shadow }, merge)}
     />
-    {#if shadow}
-      <ColorPicker
-        label="Shadow color"
-        value={shadow.color}
-        onchange={(color) => setShadow({ color }, 'shadow-color')}
-      />
-      <Slider
-        label="Shadow opacity"
-        min={0}
-        max={1}
-        step={0.01}
-        precision={2}
-        value={shadow.opacity}
-        oninput={(opacity) => setShadow({ opacity }, 'shadow-opacity')}
-        onchange={(opacity) => setShadow({ opacity }, 'shadow-opacity')}
-      />
-      <div class="grid three">
-        <NumberField
-          label="Blur"
-          {unit}
-          {precision}
-          min={0}
-          value={show(shadow.blur)}
-          onchange={(v) => setShadow({ blur: Math.max(0, mm(v)) })}
-        />
-        <NumberField
-          label="Offset X"
-          {unit}
-          {precision}
-          value={show(shadow.offsetX)}
-          onchange={(v) => setShadow({ offsetX: mm(v) })}
-        />
-        <NumberField
-          label="Offset Y"
-          {unit}
-          {precision}
-          value={show(shadow.offsetY)}
-          onchange={(v) => setShadow({ offsetY: mm(v) })}
-        />
-      </div>
-    {/if}
   </div>
 </Panel>
 
@@ -317,9 +294,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-4);
-  }
-  .grid.three {
-    grid-template-columns: 1fr 1fr 1fr;
   }
   .grid :global(.field),
   .grid :global(.box) {

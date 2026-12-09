@@ -20,6 +20,7 @@ import {
   BorderEffectSchema,
   EdgeIdSchema,
   FillSchema,
+  ShadowSchema,
   NodeIdSchema,
   PageIdSchema,
   PanelIdSchema,
@@ -204,6 +205,7 @@ export const updatePanels = defineCommand({
         .optional(),
       cornerRadius: z.number().finite().nonnegative().optional(),
       fill: FillSchema.optional(),
+      shadow: ShadowSchema.nullable().optional(),
       notes: z.string().optional(),
     }),
     merge: z.string().optional(),
@@ -220,6 +222,7 @@ export const updatePanels = defineCommand({
       if (patch.extent) Object.assign(panel.extent, patch.extent);
       if (patch.cornerRadius !== undefined) panel.cornerRadius = patch.cornerRadius;
       if (patch.fill) panel.fill = patch.fill;
+      if (patch.shadow !== undefined) panel.shadow = patch.shadow;
       if (patch.notes !== undefined) panel.notes = patch.notes;
     }
   },

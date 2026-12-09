@@ -11,6 +11,8 @@
     ToolController,
     pageNodes,
     selectedBalloon,
+    selectedFocus,
+    focusCenter,
     snapMovingBox,
     snapTargets,
     type CanvasToolId,
@@ -420,6 +422,19 @@
   );
   $effect(() => {
     renderer?.setBalloonHandles(tailBalloon ? { tails: tailHandles(tailBalloon) } : null);
+  });
+  /** The selected focus lines whose center can be dragged. */
+  const focusFx = $derived(
+    editor.textEdit || editor.crop || pointerTool !== 'select'
+      ? null
+      : selectedFocus({
+          project: doc.project,
+          pageId: editor.currentPageId,
+          selection: editor.selectedElementIds,
+        }),
+  );
+  $effect(() => {
+    renderer?.setFocusHandle(focusFx ? focusCenter(focusFx) : null);
   });
   let lastPointer: ToolPointer | null = null;
 

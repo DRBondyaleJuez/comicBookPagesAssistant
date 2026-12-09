@@ -7,6 +7,8 @@ import type {
   BalloonLook,
   Element,
   AssetRef,
+  FxEffect,
+  FxElement,
   GroupElement,
   ImageElement,
   ShapeElement,
@@ -245,4 +247,23 @@ export function findElement(
 /** Every element id at any depth. */
 export function allElementIds(elements: readonly Element[]): string[] {
   return elements.flatMap((e) => [e.id, ...(e.type === 'group' ? allElementIds(e.children) : [])]);
+}
+
+const FX_NAMES: Record<FxEffect['kind'], string> = {
+  focus: 'Focus lines',
+  speed: 'Speed lines',
+  texture: 'Paper texture',
+};
+
+/** A comic effect (focus or speed lines, or a paper texture) filling `box`. */
+export function createFxElement(box: Rect, effect: FxEffect, overrides: Partial<FxElement> = {}): FxElement {
+  return {
+    ...base(box, FX_NAMES[effect.kind]),
+    type: 'fx',
+    effect,
+    color: '#17161c',
+    blendMode: effect.kind === 'texture' ? 'multiply' : 'normal',
+    clipPanelId: null,
+    ...overrides,
+  };
 }

@@ -20,16 +20,19 @@ import { IMAGE_PLACEHOLDER, nativeContext, paintImageFill, type ImageResolver } 
 import { drawTextLayout } from './text';
 import { balloonPaths, drawBalloonShape } from './balloons';
 import { drawSfx } from './sfx';
+import { fxNode, toneFillProps } from './fx';
 
 export function fillColor(fill: Fill): string | undefined {
   if (fill.type === 'color') return fill.color;
   if (fill.type === 'gradient') return fill.from;
   if (fill.type === 'image') return IMAGE_PLACEHOLDER;
+  if (fill.type === 'tone') return fill.tone.color;
   return undefined;
 }
 
 /** Konva fill settings for a fill inside a box (gradients run across the box at their angle). */
 export function fillProps(fill: Fill, box: { x: number; y: number; width: number; height: number }) {
+  if (fill.type === 'tone') return toneFillProps(fill.tone);
   if (fill.type !== 'gradient') return { fill: fillColor(fill) };
   const a = (fill.angle * Math.PI) / 180;
   const dx = Math.cos(a);
@@ -100,6 +103,9 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       break;
     case 'sfx':
       group.add(sfxNode(e, look));
+      break;
+    case 'fx':
+      group.add(fxNode(e));
       break;
     case 'group':
       for (const child of e.children) group.add(buildElement(child, look));
@@ -381,10 +387,12 @@ export function tracePolygon(
   ctx: Konva.Context,
   points: readonly { x: number; y: number }[],
   radius: number,
+  /** Start a new path (false adds the outline to the current one). */
+  begin = true,
 ) {
   const n = points.length;
   if (n < 3) return;
-  ctx.beginPath();
+  if (begin) ctx.beginPath();
   if (radius <= 0) {
     ctx.moveTo(points[0]!.x, points[0]!.y);
     for (let i = 1; i < n; i++) ctx.lineTo(points[i]!.x, points[i]!.y);

@@ -18,7 +18,8 @@ import {
   type ProjectSettings,
 } from '@core/model';
 import { drawBalloonBridge } from './balloons';
-import { buildElement, fillColor, tracePolygon, type ElementLook } from './elements';
+import { buildElement, fillProps, tracePolygon, type ElementLook } from './elements';
+import { panelShadowNode } from './fx';
 import { nativeContext, paintImageFill, type ImageResolver } from './images';
 
 export interface SheetOptions {
@@ -86,6 +87,8 @@ export function panelNodes(
   images: ImageResolver | undefined,
 ): Konva.Shape[] {
   const nodes: Konva.Shape[] = [];
+  // Shadows go under every panel, so none falls on a neighbour's border.
+  const shadows: Konva.Shape[] = [];
   for (const shape of computePanels(layout, settings)) {
     const panel = layout.panels.find((p) => p.id === shape.id);
     if (!panel) continue;
@@ -93,12 +96,19 @@ export function panelNodes(
     const { width, color, dash } = panel.border;
     const image = panel.fill.type === 'image' ? panel.fill.image : null;
     const frame = boundingBox(shape.polygon);
+    if (panel.shadow) {
+      shadows.push(
+        panelShadowNode((ctx) => {
+          tracePolygon(ctx as unknown as Konva.Context, outer, radius, false);
+        }, panel.shadow),
+      );
+    }
     nodes.push(
       new Konva.Shape({
         id: panel.id,
         name: 'panel',
         listening: false,
-        fill: image ? undefined : fillColor(panel.fill),
+        ...(image ? {} : fillProps(panel.fill, frame)),
         stroke: width > 0 ? color : undefined,
         strokeWidth: width,
         strokeEnabled: width > 0,
@@ -136,7 +146,7 @@ export function panelNodes(
       );
     }
   }
-  return nodes;
+  return [...shadows, ...nodes];
 }
 
 /** The look elements are built with: gutter and paper for knockouts, images for fills. */
@@ -154,13 +164,17 @@ export function panelPolygons(layout: LayoutGraph, settings: ProjectSettings): M
 }
 
 /**
- * Cuts a balloon or text in "clip" mode by the outline of its panel (or
- * removes the cut). The node draws in the element's unrotated frame.
+ * Cuts a balloon or text in "clip" mode, or an effect clipped to a panel, by
+ * the outline of its panel (or removes the cut). The node draws in the element's unrotated frame.
  */
 export function applyPanelClip(node: Konva.Group, e: Element, panels: () => Map<string, Point[]>) {
-  const clipped =
-    (e.type === 'balloon' || e.type === 'text') && e.containment === 'clip' && e.containerPanelId;
-  const polygon = clipped ? panels().get(e.containerPanelId!) : undefined;
+  const panelId =
+    (e.type === 'balloon' || e.type === 'text') && e.containment === 'clip'
+      ? e.containerPanelId
+      : e.type === 'fx'
+        ? e.clipPanelId
+        : null;
+  const polygon = panelId ? panels().get(panelId) : undefined;
   if (!polygon) {
     if (node.clipFunc()) node.clipFunc(undefined as never);
     return;

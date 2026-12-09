@@ -2,6 +2,7 @@ import type { LucideIcon } from '@lucide/svelte';
 import BookOpen from '@lucide/svelte/icons/book-open';
 import BookText from '@lucide/svelte/icons/book-text';
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+import Sparkles from '@lucide/svelte/icons/sparkles';
 import Copy from '@lucide/svelte/icons/copy';
 import Download from '@lucide/svelte/icons/download';
 import FileDown from '@lucide/svelte/icons/file-down';
@@ -347,7 +348,19 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     enabled: canvas,
     run: () => {
       editor.templatesOpen = true;
-      editor.assetsOpen = false;
+      editor.assetsOpen = editor.fxOpen = false;
+    },
+  });
+  add({
+    id: 'fx.gallery',
+    label: 'Comic effects (focus and speed lines, tones, textures, shadows)',
+    group: 'View',
+    icon: Sparkles,
+    keywords: 'fx effects screentone halftone speed lines focus paper texture shadow',
+    enabled: canvas,
+    run: () => {
+      editor.fxOpen = true;
+      editor.assetsOpen = editor.templatesOpen = false;
     },
   });
   add({
@@ -359,7 +372,7 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     enabled: canvas,
     run: () => {
       editor.assetsOpen = true;
-      editor.templatesOpen = false;
+      editor.templatesOpen = editor.fxOpen = false;
     },
   });
   add({

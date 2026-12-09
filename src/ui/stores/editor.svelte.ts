@@ -190,6 +190,8 @@ export class EditorState {
   templatesOpen = $state(false);
   /** The asset library drawer beside the canvas (shares the spot with the templates). */
   assetsOpen = $state(false);
+  /** The comic effects gallery drawer (shares the spot with the templates and assets). */
+  fxOpen = $state(false);
   /** The find and replace dialog (Ctrl+F). */
   findOpen = $state(false);
   /** The script import dialog. */

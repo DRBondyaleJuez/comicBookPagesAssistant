@@ -1,5 +1,5 @@
 import type { Adjustment, AdjustmentType } from '@core/model';
-import { hsl2rgb, luma, numParam } from '@core/imaging';
+import { hsl2rgb, luma, numParam, strParam } from '@core/imaging';
 
 /**
  * GLSL versions of the CPU reference formulas in `@core/imaging/cpu`. Pixel
@@ -300,3 +300,47 @@ void main() {
   }
   outColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }`;
+
+/**
+ * Halftone (mirrors `halftone` in @core/imaging/cpu).
+ * uP0 = (cell size px, cos, sin, lines), uP1.x = color (one screen per channel).
+ */
+export const HALFTONE = `${HEADER}
+const float PI = 3.14159265;
+float edge(float r, float d, float aa) {
+  float w = min(aa, r);
+  return w > 0.0 ? smoothstep(r - w, r + w, d) : step(r, d);
+}
+float ink(float k, vec2 f, float aa) {
+  if (k <= 0.0) return 0.0;
+  if (k >= 1.0) return 1.0;
+  if (uP0.w > 0.5) return 1.0 - edge(k * 0.5, abs(f.y), aa);
+  if (k <= PI / 4.0) return 1.0 - edge(sqrt(k / PI), length(f), aa);
+  return edge(sqrt((1.0 - k) / PI), length(0.5 - abs(f)), aa);
+}
+void main() {
+  vec4 src = texelFetch(uTex, ivec2(gl_FragCoord.xy), 0);
+  vec2 p = gl_FragCoord.xy;
+  vec2 cell = vec2(p.x * uP0.y + p.y * uP0.z, -p.x * uP0.z + p.y * uP0.y) / uP0.x;
+  vec2 f = fract(cell) - 0.5;
+  float aa = 0.75 / uP0.x;
+  vec3 c;
+  if (uP1.x > 0.5) {
+    c = vec3(1.0 - ink(1.0 - src.r, f, aa), 1.0 - ink(1.0 - src.g, f, aa), 1.0 - ink(1.0 - src.b, f, aa));
+  } else {
+    c = vec3(1.0 - ink(1.0 - luma(src.rgb), f, aa));
+  }
+  outColor = vec4(c, src.a);
+}`;
+
+/** Uniforms for HALFTONE at a preview `scale`. */
+export function halftoneUniforms(adj: Adjustment, scale: number): number[] {
+  const a = (numParam(adj, 'angle') * Math.PI) / 180;
+  return [
+    Math.max(1, numParam(adj, 'size') * scale),
+    Math.cos(a),
+    Math.sin(a),
+    strParam(adj, 'pattern') === 'lines' ? 1 : 0,
+    strParam(adj, 'mode') === 'color' ? 1 : 0,
+  ];
+}

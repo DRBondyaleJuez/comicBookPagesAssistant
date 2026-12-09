@@ -45,6 +45,7 @@ export const DEFAULT_SHORTCUTS: readonly ShortcutDef[] = [
   def('tool.balloon', 'Balloons', 'Tools', 'b'),
   def('tool.sfx', 'SFX lettering', 'Tools', 'x'),
   def('image.edit', 'Edit the selected image', 'Tools', 'i'),
+  def('fx.gallery', 'Comic effects', 'Tools', 'Shift+f'),
 
   def('shape.rect', 'Rectangle', 'Shapes', 'r'),
   def('shape.ellipse', 'Ellipse', 'Shapes', 'e'),

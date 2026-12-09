@@ -3,6 +3,7 @@
     formatLength,
     liveArea,
     type BalloonElement,
+    type FxElement,
     type ShapeElement,
     type SfxElement,
     type TextElement,
@@ -26,6 +27,7 @@
   import BalloonInspector from '../text/BalloonInspector.svelte';
   import PlacementPanel from '../text/PlacementPanel.svelte';
   import SfxInspector from '../text/SfxInspector.svelte';
+  import FxInspector from '../fx/FxInspector.svelte';
   import ReadingOrderPanel from '../lettering/ReadingOrderPanel.svelte';
 
   const doc = getDocumentContext();
@@ -59,6 +61,7 @@
     selectedElements.filter((e): e is BalloonElement => e.type === 'balloon'),
   );
   const selectedSfx = $derived(selectedElements.filter((e): e is SfxElement => e.type === 'sfx'));
+  const selectedFx = $derived(selectedElements.filter((e): e is FxElement => e.type === 'fx'));
   /** A pen path selected together with one SFX, to set the letters on. */
   const sfxPath = $derived.by(() => {
     if (selectedSfx.length !== 1 || selectedElements.length !== 2) return null;
@@ -95,6 +98,9 @@
       {/if}
       {#if selectedSfx.length && (selectedSfx.length === selectedElements.length || sfxPath)}
         <SfxInspector elements={selectedSfx} pathShape={sfxPath} />
+      {/if}
+      {#if selectedFx.length && selectedFx.length === selectedElements.length}
+        <FxInspector elements={selectedFx} />
       {/if}
       {#if selectedShapes.length && selectedShapes.length === selectedElements.length}
         <ShapeInspector shapes={selectedShapes} />

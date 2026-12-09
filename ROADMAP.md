@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding) and 8.2 (spread view, reader mode and onion skin) are done; 8.3 (comic FX) is next. The document schema is at version 13.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin) and 8.3 (comic FX) are done; 8.4 (history panel and snapshots) is next. The document schema is at version 14.
 
 ---
 
@@ -938,7 +938,7 @@ Add viewing modes.
 **Notes:** Done except the optional two-page spread panels (one layout spanning both pages across the gutter, exported split). That needs a layout model that spans pages and is deferred; it is not scheduled yet. Spreads start where the new project setting says (page 1 alone, or pairs from page 1), which the print PDF spreads now follow too (schema 13).
 
 ### 8.3 Comic FX
-- [ ] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, panel drop shadows and paper textures. Gradient fills are in 8.7.
+- [x] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, panel drop shadows and paper textures. Gradient fills are in 8.7.
 
 **Prompt**
 ```
@@ -949,6 +949,8 @@ Add comic effect generators (as elements or panel fills, all vector or procedura
 - Effects presets gallery.
 ```
 **Commit:** `feat(fx): add focus and speed lines, halftone screentones, shadows and paper textures`
+
+**Notes:** Focus/speed lines and paper textures are a new `fx` element (clipped to a panel, following it when the layout changes); screentones are a `tone` fill for panels and shapes; halftone is an image adjustment (CPU and WebGL); panels gained drop shadows (schema 14). The effects gallery is in the toolbar (Shift+F). Agents use `fx.add`, `fx.update`, and `layout.updatePanels` / `shape.update` for tones and shadows.
 
 ### 8.4 History panel and snapshots
 - [ ] **What it does:** A visual undo history, named snapshots (versions) you can preview and restore, and crash recovery.

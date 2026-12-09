@@ -82,6 +82,9 @@ export function cloneElementsWithNewIds(
         break;
       case 'sfx':
         break;
+      case 'fx':
+        if (copy.clipPanelId) copy.clipPanelId = panelIds.get(copy.clipPanelId) ?? copy.clipPanelId;
+        break;
     }
     return copy;
   });

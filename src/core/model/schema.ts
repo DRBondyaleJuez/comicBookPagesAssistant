@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -111,6 +111,7 @@ export const AdjustmentTypeSchema = z.enum([
   'levels',
   'colorToTransparent',
   'selectiveColor',
+  'halftone',
 ]);
 export type AdjustmentType = z.infer<typeof AdjustmentTypeSchema>;
 
@@ -156,12 +157,31 @@ export const ImageTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type ImageTarget = z.infer<typeof ImageTargetSchema>;
 
+export const TonePatternSchema = z.enum(['dots', 'lines', 'noise']);
+export type TonePattern = z.infer<typeof TonePatternSchema>;
+
+/** A screentone: a halftone screen of dots, lines or noise at a given ruling and ink coverage. */
+export const ToneSchema = z.object({
+  pattern: TonePatternSchema,
+  /** Screen ruling in lines per inch. */
+  lpi: z.number().min(5).max(150),
+  /** Screen angle in degrees. */
+  angle: z.number().finite(),
+  /** Ink coverage, 0..1. */
+  value: unitInterval,
+  color: ColorSchema,
+  /** Paper color behind the screen, or null to let what is below show through. */
+  background: ColorSchema.nullable(),
+});
+export type Tone = z.infer<typeof ToneSchema>;
+
 export const FillSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('color'), color: ColorSchema }),
   /** Two-color linear gradient across the box; angle in degrees (0 = left to right, clockwise). */
   z.object({ type: z.literal('gradient'), from: ColorSchema, to: ColorSchema, angle: z.number().finite() }),
   z.object({ type: z.literal('image'), image: ImageFillSchema }),
+  z.object({ type: z.literal('tone'), tone: ToneSchema }),
 ]);
 export type Fill = z.infer<typeof FillSchema>;
 
@@ -212,6 +232,16 @@ export const BorderEffectSchema = z.object({
 });
 export type BorderEffect = z.infer<typeof BorderEffectSchema>;
 
+export const ShadowSchema = z.object({
+  color: ColorSchema,
+  opacity: unitInterval,
+  /** Blur radius in mm. */
+  blur: nonNegLength,
+  offsetX: length,
+  offsetY: length,
+});
+export type Shadow = z.infer<typeof ShadowSchema>;
+
 export const PanelSchema = z.object({
   id: PanelIdSchema,
   /** A point inside the panel, used to keep its identity when the layout changes. */
@@ -220,6 +250,8 @@ export const PanelSchema = z.object({
   border: StrokeSchema,
   borderEffect: BorderEffectSchema,
   cornerRadius: nonNegLength,
+  /** A drop shadow cast outside the panel, or null. */
+  shadow: ShadowSchema.nullable(),
   /** How far each outer side extends: to the live area, the trim or the bleed. */
   extent: z.object({
     top: PanelSideExtentSchema,
@@ -281,16 +313,6 @@ export const BurstSchema = z.object({
   jitter: z.number().min(0).max(1),
 });
 export type Burst = z.infer<typeof BurstSchema>;
-
-export const ShadowSchema = z.object({
-  color: ColorSchema,
-  opacity: unitInterval,
-  /** Blur radius in mm. */
-  blur: nonNegLength,
-  offsetX: length,
-  offsetY: length,
-});
-export type Shadow = z.infer<typeof ShadowSchema>;
 
 export const ShapeElementSchema = z.object({
   ...elementBase,
@@ -567,6 +589,65 @@ export const SfxElementSchema = z.object({
 });
 export type SfxElement = z.infer<typeof SfxElementSchema>;
 
+export const TextureKindSchema = z.enum(['paper', 'grain', 'canvas', 'newsprint']);
+export type TextureKind = z.infer<typeof TextureKindSchema>;
+
+const fxCount = z.number().int().min(1).max(600);
+const fxSeed = z.number().int().nonnegative();
+
+/** Procedural comic effects drawn inside the element box. */
+export const FxEffectSchema = z.discriminatedUnion('kind', [
+  /** Radial lines pointing at a center, with a clear area around it. */
+  z.object({
+    kind: z.literal('focus'),
+    /** Center, normalized to the box. */
+    center: PointSchema,
+    count: fxCount,
+    /** Line width at the outer end, mm. */
+    thickness: z.number().positive().max(50),
+    variation: unitInterval,
+    /** Clear area around the center, as a share of the box half-size. */
+    innerRadius: z.number().min(0).max(2),
+    seed: fxSeed,
+  }),
+  /** Parallel lines along a direction of motion. */
+  z.object({
+    kind: z.literal('speed'),
+    /** Direction of motion in degrees (0 = right, clockwise). */
+    angle: z.number().finite(),
+    count: fxCount,
+    thickness: z.number().positive().max(50),
+    variation: unitInterval,
+    /** 0: even strips; 1: lines narrow to a point at their start. */
+    taper: unitInterval,
+    /** Share of the box each line spans, 0..1. */
+    length: z.number().min(0.05).max(1),
+    seed: fxSeed,
+  }),
+  /** A seamless procedural texture, usually multiplied over the page. */
+  z.object({
+    kind: z.literal('texture'),
+    texture: TextureKindSchema,
+    /** Size of one texture tile, mm. */
+    scale: z.number().min(5).max(500),
+    seed: fxSeed,
+  }),
+]);
+export type FxEffect = z.infer<typeof FxEffectSchema>;
+export type FxKind = FxEffect['kind'];
+
+export const FxElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('fx'),
+  effect: FxEffectSchema,
+  /** Line color (textures are gray and ignore it). */
+  color: ColorSchema,
+  blendMode: BlendModeSchema,
+  /** The panel the effect is clipped to, or null to draw over its whole box. */
+  clipPanelId: PanelIdSchema.nullable(),
+});
+export type FxElement = z.infer<typeof FxElementSchema>;
+
 type ElementBase = z.infer<z.ZodObject<typeof elementBase>>;
 
 export interface GroupElement extends ElementBase {
@@ -574,7 +655,8 @@ export interface GroupElement extends ElementBase {
   children: Element[];
 }
 
-export type Element = ShapeElement | ImageElement | TextElement | BalloonElement | SfxElement | GroupElement;
+export type Element =
+  ShapeElement | ImageElement | TextElement | BalloonElement | SfxElement | FxElement | GroupElement;
 export type ElementType = Element['type'];
 
 export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
@@ -584,6 +666,7 @@ export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
     TextElementSchema,
     BalloonElementSchema,
     SfxElementSchema,
+    FxElementSchema,
     GroupElementSchema,
   ]),
 );

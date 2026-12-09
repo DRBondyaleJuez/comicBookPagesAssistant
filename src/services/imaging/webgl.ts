@@ -11,6 +11,7 @@ import {
 import {
   BLUR_H,
   BLUR_V,
+  HALFTONE,
   KEY_OUT,
   MORPH,
   OUTPUT,
@@ -18,6 +19,7 @@ import {
   SELECTIVE,
   SHARPEN,
   VERTEX,
+  halftoneUniforms,
   hasPixelShader,
   pixelShader,
   pixelUniforms,
@@ -228,6 +230,10 @@ export class WebGLAdjuster {
           this.draw(MORPH, next, [cur.tex], [n, erode, 0, 1]);
           cur = next;
         }
+      } else if (adj.type === 'halftone') {
+        const next = free()[0]!;
+        this.draw(HALFTONE, next, [cur.tex], halftoneUniforms(adj, scale));
+        cur = next;
       } else if (adj.type === 'selectiveColor') {
         const sel = prepareSelective(adj);
         const next = free()[0]!;

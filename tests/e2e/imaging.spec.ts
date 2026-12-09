@@ -74,6 +74,9 @@ test('WebGL adjustments match the CPU reference', async ({ page }) => {
         'selectiveColor',
         { color: '#000000', mode: 'isolate', isolate: 'transparent', hueRange: 180, lightness: 40 },
       ],
+      ['halftone', { size: 6, angle: 45 }],
+      ['halftone', { pattern: 'lines', size: 5, angle: 0, mode: 'color' }],
+      ['halftone', { size: 3, angle: 15, mode: 'color' }],
     ];
     const diffs: Record<string, number> = {};
     for (const [type, params] of cases) {

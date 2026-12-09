@@ -3,6 +3,7 @@
   import Circle from '@lucide/svelte/icons/circle';
   import Eye from '@lucide/svelte/icons/eye';
   import Zap from '@lucide/svelte/icons/zap';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Group from '@lucide/svelte/icons/group';
   import Image from '@lucide/svelte/icons/image';
@@ -92,6 +93,8 @@
         return MessageCircle;
       case 'sfx':
         return Zap;
+      case 'fx':
+        return Sparkles;
       case 'group':
         return Group;
     }

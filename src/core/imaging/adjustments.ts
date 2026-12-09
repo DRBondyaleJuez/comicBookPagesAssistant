@@ -246,6 +246,35 @@ export const ADJUSTMENT_DEFS: Partial<Record<AdjustmentType, AdjustmentDef>> = {
       num('choke', 'Choke / expand', -10, 10, 0, 0.5, 'px'),
     ],
   },
+  halftone: {
+    type: 'halftone',
+    label: 'Halftone',
+    category: 'tone',
+    params: [
+      {
+        kind: 'choice',
+        key: 'pattern',
+        label: 'Pattern',
+        default: 'dots',
+        options: [
+          { value: 'dots', label: 'Dots' },
+          { value: 'lines', label: 'Lines' },
+        ],
+      },
+      num('size', 'Cell size', 2, 64, 6, 0.5, 'px'),
+      num('angle', 'Angle', -90, 90, 45, 1, '°'),
+      {
+        kind: 'choice',
+        key: 'mode',
+        label: 'Ink',
+        default: 'mono',
+        options: [
+          { value: 'mono', label: 'Black ink' },
+          { value: 'color', label: 'Color (one screen per channel)' },
+        ],
+      },
+    ],
+  },
   selectiveColor: {
     type: 'selectiveColor',
     label: 'Selective color',

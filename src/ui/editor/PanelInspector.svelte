@@ -17,8 +17,12 @@
     toMm,
     type Panel as LayoutPanel,
     type PanelSideExtent,
+    type Shadow,
     type Stroke,
+    type Tone,
   } from '@core/model';
+  import ToneControls from '../fx/ToneControls.svelte';
+  import ShadowControls from '../fx/ShadowControls.svelte';
   import { Button, ColorPicker, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -101,7 +105,31 @@
   }
 
   const filled = $derived(first.fill.type === 'color');
-  const fillColor = $derived(first.fill.type === 'color' ? first.fill.color : '#ffffff');
+  const fillColor = $derived(
+    first.fill.type === 'color'
+      ? first.fill.color
+      : first.fill.type === 'tone'
+        ? (first.fill.tone.background ?? '#ffffff')
+        : '#ffffff',
+  );
+  const DEFAULT_TONE: Tone = {
+    pattern: 'dots',
+    lpi: 50,
+    angle: 45,
+    value: 0.2,
+    color: '#17161c',
+    background: null,
+  };
+  const DEFAULT_SHADOW: Shadow = { color: '#000000', opacity: 0.35, blur: 2.5, offsetX: 1.2, offsetY: 1.6 };
+  function setTone(on: boolean) {
+    patch({
+      fill: on
+        ? { type: 'tone', tone: { ...DEFAULT_TONE, background: filled ? fillColor : null } }
+        : filled || first.fill.type !== 'tone' || first.fill.tone.background === null
+          ? { type: 'none' }
+          : { type: 'color', color: first.fill.tone.background },
+    });
+  }
 
   // Numeric split.
   let axis = $state<'rows' | 'columns'>('rows');
@@ -191,6 +219,19 @@
         onchange={(color) => patch({ fill: { type: 'color', color } }, `panel-fill-${ids.join()}`)}
       />
     {/if}
+    <Toggle label="Screentone" checked={first.fill.type === 'tone'} onchange={setTone} />
+    {#if first.fill.type === 'tone'}
+      <ToneControls
+        tone={first.fill.tone}
+        onchange={(tone, merge) =>
+          patch({ fill: { type: 'tone', tone } }, merge && `panel-${merge}-${ids.join()}`)}
+      />
+    {/if}
+    <ShadowControls
+      shadow={first.shadow}
+      defaults={DEFAULT_SHADOW}
+      onchange={(shadow, merge) => patch({ shadow }, merge && `panel-${merge}-${ids.join()}`)}
+    />
   </div>
 </Panel>
 

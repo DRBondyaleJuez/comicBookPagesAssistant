@@ -199,6 +199,11 @@ export function handleShortcut(
     editor.readerOpen = true;
     return true;
   }
+  if (id === 'fx.gallery' && editor.view === 'canvas') {
+    editor.fxOpen = !editor.fxOpen;
+    if (editor.fxOpen) editor.templatesOpen = editor.assetsOpen = false;
+    return true;
+  }
   if (editor.view === 'canvas' && (id === 'view.spread' || id === 'view.onion' || id === 'view.overview')) {
     if (id === 'view.spread') editor.spread = !editor.spread;
     else if (id === 'view.onion') editor.onionSkin = editor.onionSkin === 'off' ? 'previous' : 'off';

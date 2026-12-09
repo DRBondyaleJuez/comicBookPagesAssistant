@@ -44,6 +44,12 @@ export function elementLabel(e: Element): string {
       return 'Image';
     case 'group':
       return 'Group';
+    case 'fx':
+      return e.effect.kind === 'focus'
+        ? 'Focus lines'
+        : e.effect.kind === 'speed'
+          ? 'Speed lines'
+          : 'Paper texture';
     case 'text':
     case 'balloon':
     case 'sfx': {

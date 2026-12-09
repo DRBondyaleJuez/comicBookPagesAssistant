@@ -235,6 +235,27 @@ export const MIGRATIONS: Migration[] = [
       schemaVersion: 13,
     }),
   },
+  {
+    from: 13,
+    description: 'Panels gained drop shadows.',
+    migrate: (doc) => {
+      type Layout = { panels?: Record<string, unknown>[] };
+      const upgrade = (layout: Layout | undefined) => ({
+        ...layout,
+        panels: (layout?.panels ?? []).map((p) => ({ shadow: null, ...p })),
+      });
+      const pages = (doc.pages ?? {}) as Record<string, { layout?: Layout }>;
+      const templates = (doc.templates ?? []) as { layout?: Layout }[];
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, layout: upgrade(page.layout) }]),
+        ),
+        templates: templates.map((t) => ({ ...t, layout: upgrade(t.layout) })),
+        schemaVersion: 14,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}

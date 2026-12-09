@@ -35,6 +35,7 @@
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Images from '@lucide/svelte/icons/images';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
   import Command from '@lucide/svelte/icons/command';
   import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -452,7 +453,7 @@
       disabled={editor.view === 'storyboard'}
       onclick={() => {
         editor.templatesOpen = !editor.templatesOpen;
-        if (editor.templatesOpen) editor.assetsOpen = false;
+        if (editor.templatesOpen) editor.assetsOpen = editor.fxOpen = false;
       }}
     />
     <IconButton
@@ -462,7 +463,18 @@
       disabled={editor.view === 'storyboard'}
       onclick={() => {
         editor.assetsOpen = !editor.assetsOpen;
-        if (editor.assetsOpen) editor.templatesOpen = false;
+        if (editor.assetsOpen) editor.templatesOpen = editor.fxOpen = false;
+      }}
+    />
+    <IconButton
+      icon={Sparkles}
+      label="Comic effects"
+      shortcut={keymap.label('fx.gallery')}
+      active={editor.fxOpen}
+      disabled={editor.view === 'storyboard'}
+      onclick={() => {
+        editor.fxOpen = !editor.fxOpen;
+        if (editor.fxOpen) editor.templatesOpen = editor.assetsOpen = false;
       }}
     />
   </div>
@@ -582,7 +594,8 @@
     position: relative;
     z-index: var(--z-topbar);
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    /* The right group never shrinks under the tools; the project name gives way first. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
     align-items: center;
     gap: var(--space-6);
     height: var(--topbar-h);
@@ -672,5 +685,18 @@
   .zoom-value:hover {
     background: var(--color-surface-2);
     color: var(--color-text);
+  }
+  /* Narrow windows: tighter spacing, and zoom by keys, wheel or the percentage. */
+  @media (max-width: 1180px) {
+    .topbar {
+      gap: var(--space-3);
+      padding: 0 var(--space-3);
+    }
+    .right {
+      gap: var(--space-2);
+    }
+    .zoom :global(.icon-btn) {
+      display: none;
+    }
   }
 </style>
