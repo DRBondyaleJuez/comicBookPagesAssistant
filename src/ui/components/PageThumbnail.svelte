@@ -15,6 +15,7 @@
   import { sfxFace, sfxGeometry } from '@core/sfx';
   import { getFontOutlines } from '@services/fonts';
   import { getThumbnailContext } from '../stores/thumbnails.svelte';
+  import { nearView } from '../lib/inView';
 
   interface Props {
     page: Page;
@@ -69,9 +70,11 @@
   // In the editor, a raster thumbnail from the export renderer covers this
   // SVG sketch once it is ready (it shows real images and effects).
   const thumbnails = getThumbnailContext();
-  const raster = $derived(showBleed ? null : (thumbnails?.url(page, settings) ?? null));
+  /** Off-screen thumbnails draw nothing (and render no raster) until scrolled near. */
+  let near = $state(false);
+  const raster = $derived(showBleed || !near ? null : (thumbnails?.url(page, settings) ?? null));
   $effect(() => {
-    if (!showBleed) thumbnails?.request(page, settings);
+    if (!showBleed && near) thumbnails?.request(page, settings);
   });
   /** Balloons and text in "clip" mode are cut by their panel's outline. */
   function clipOf(e: Element): string | undefined {
@@ -193,7 +196,7 @@
   {/if}
 {/snippet}
 
-<div class="thumb">
+<div class="thumb" use:nearView={() => (near = true)}>
   <svg
     class="sketch"
     viewBox="{box.x} {box.y} {box.width} {box.height}"
@@ -202,23 +205,25 @@
     aria-label={label}
     aria-hidden={label ? undefined : 'true'}
   >
-    <defs>
+    {#if near}
+      <defs>
+        {#each panels as shape (shape.id)}
+          <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+        {/each}
+      </defs>
+      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
+      {#each below as e (e.id)}{@render element(e)}{/each}
       {#each panels as shape (shape.id)}
-        <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+        {@const panel = panelData.get(shape.id)}
+        <path
+          d={polygonPath(shape.polygon)}
+          fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
+          stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
+          stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
+        />
       {/each}
-    </defs>
-    <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
-    {#each below as e (e.id)}{@render element(e)}{/each}
-    {#each panels as shape (shape.id)}
-      {@const panel = panelData.get(shape.id)}
-      <path
-        d={polygonPath(shape.polygon)}
-        fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
-        stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
-        stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
-      />
-    {/each}
-    {#each above as e (e.id)}{@render element(e)}{/each}
+      {#each above as e (e.id)}{@render element(e)}{/each}
+    {/if}
   </svg>
   {#if raster}<img class="raster" src={raster} alt="" draggable="false" />{/if}
 </div>

@@ -5,10 +5,16 @@
   import EditorRoute from '@ui/editor/EditorRoute.svelte';
   import HomeScreen from '@ui/home/HomeScreen.svelte';
   import { router } from '@ui/router.svelte';
+  import { handleLaunchFiles, registerServiceWorker } from '@ui/pwa';
 
   const showGallery = new URLSearchParams(location.search).has('gallery');
   const repo = new ProjectRepository(getDatabase());
   const route = $derived(router.route);
+
+  if (!showGallery) {
+    registerServiceWorker();
+    handleLaunchFiles(repo);
+  }
 </script>
 
 {#if showGallery}

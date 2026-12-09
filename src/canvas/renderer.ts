@@ -1,4 +1,5 @@
 import Konva from 'konva';
+import { FrameStats } from '@core/perf';
 import type { DocumentStore } from '@core/commands';
 import { fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
 import { computeLayout, computePanels } from '@core/layout';
@@ -236,12 +237,13 @@ export class Renderer {
   private readonly imageGroup = new Konva.Group({ listening: false });
   private readonly images: ImageResolver = {
     asset: (id) => this.store.project.assets[id] ?? null,
-    source: (id, adjustments) => {
+    source: (id, adjustments, shownPx) => {
       const asset = this.store.project.assets[id];
       if (!asset || !this.imageLoader) return null;
+      const need = { width: asset.width, height: asset.height, shownPx };
       return adjustments?.length
-        ? this.imageLoader.getAdjusted(asset.hash, adjustments, asset.width)
-        : this.imageLoader.get(asset.hash);
+        ? this.imageLoader.getAdjusted(asset.hash, adjustments, asset.width, need)
+        : this.imageLoader.get(asset.hash, need);
     },
     fill: (targetId, fill) => (this.crop && this.crop.targetId === targetId ? this.crop.fill : fill),
   };
@@ -341,6 +343,7 @@ export class Renderer {
     this.interaction.add(this.transformer);
     this.stage.add(this.interaction);
     this.applyColors();
+    this.measureDraws();
     this.unsubscribe = store.subscribe(() => this.update());
     installTextMeasurer();
     // New font metrics: rebuild every text node.
@@ -366,7 +369,7 @@ export class Renderer {
   /** Where image bytes come from; image fills show placeholders until this is set. */
   setImageSource(resolve: ImageUrlResolver) {
     this.imageLoader?.dispose();
-    this.imageLoader = new ImageLoader(resolve, () => this.stage.batchDraw());
+    this.imageLoader = new ImageLoader(resolve, () => this.stage.batchDraw(), { levels: true });
     this.stage.batchDraw();
   }
 
@@ -413,9 +416,36 @@ export class Renderer {
     this.stage.batchDraw();
   }
 
+  /** Draw times per layer (ms), for the ?perf overlay. */
+  readonly drawStats = {
+    content: new FrameStats(),
+    overlays: new FrameStats(),
+    interaction: new FrameStats(),
+  };
+
+  private measureDraws() {
+    const layers = { content: this.content, overlays: this.layers.overlays, interaction: this.interaction };
+    for (const [name, layer] of Object.entries(layers) as [keyof typeof layers, Konva.Layer][]) {
+      let start = 0;
+      layer.on('beforeDraw', () => (start = performance.now()));
+      layer.on('draw', () => this.drawStats[name].add(performance.now() - start));
+    }
+  }
+
+  /** Numbers for the ?perf overlay. */
+  perfInfo() {
+    return {
+      images: this.imageLoader?.stats() ?? null,
+      nodes: this.content.find('Shape').length,
+      elements: this.elementNodes.size,
+    };
+  }
+
   setPage(pageId: PageId | null) {
     if (pageId === this.pageId) return;
     this.pageId = pageId;
+    // Images of the page shown from now on are the ones kept when memory runs short.
+    this.imageLoader?.newGeneration();
     this.layoutPreview = null;
     this.splitPreview = null;
     this.linePreview = null;

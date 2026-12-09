@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX) and 8.4 (history panel and snapshots) are done; 8.5 (PWA, file handling and performance) is next. The document schema is at version 14.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX), 8.4 (history panel and snapshots) and 8.5 (PWA and performance) are done; 8.6 (i18n and accessibility) is next. The document schema is at version 14.
 
 ---
 
@@ -967,7 +967,7 @@ Add history and versioning.
 **Notes:** The History tab in the inspector lists undo steps (newest first, undone ones in italics) with an icon for who made them; clicking one undoes or redoes to it (`DocumentStore.jumpTo`). Versions live in their own IndexedDB table (database version 3) with a cover thumbnail; they are kept with the project's images, deleted and restored with it. Automatic versions are taken after 30 minutes of active editing (idle pauses over 2 minutes don't count), before `layout.applyTemplate`, `settings.update`, `script.import`, `project.importFile` and `project.restore`, and when an agent starts working after 10 quiet minutes; the retention setting prunes only automatic ones. Restoring is the `project.restore` command (one undo step). After a crash (no normal page exit recorded) the editor asks whether to recover the unsaved copy or open the saved one, and keeps the other as a version; a plain reload or tab close mid-save keeps the unsaved copy without asking. "Save version…" is in the File menu and palette (Ctrl+Alt+S).
 
 ### 8.5 PWA, file handling and performance
-- [ ] **What it does:** Installable offline app that opens `.cbpm` files by double-click, with performance work for large projects.
+- [x] **What it does:** Installable offline app that opens `.cbpm` files by double-click, with performance work for large projects.
 
 **Prompt**
 ```
@@ -977,6 +977,8 @@ Make the app installable and fast.
 - Add a hidden ?perf overlay with FPS, cache sizes and render times.
 ```
 **Commit:** `feat(app): add PWA install with .cbpm file handling and performance work for large projects`
+
+**Notes:** vite-plugin-pwa precaches the app shell, workers and bundled fonts (about 5 MB); production builds register the service worker and show a "new version" toast with Reload. The manifest's `file_handlers` open `.cbpm` files through `launchQueue` (Chrome and Edge, installed app). Icons are rendered from the favicon by `tools/icons/render-icons.mjs`. Performance: the canvas already draws only the current page; it now decodes images at the detail level the screen needs (2560 px halving down to 256 px), and decoded images live in a memory-capped LRU (`@core/perf`, 384 MB on the canvas, 96 MB for thumbnails) that never evicts images of the page being drawn. Page thumbnails draw nothing until scrolled near. `?perf` shows an overlay with FPS, draw times and cache sizes. `npm run perf` generates a 300-page, 2,000-image project and measures it: divider drag and panning keep frame p95 at one 60 Hz vsync (16.7 ms), canvas draw p95 under 1 ms, opening takes about 0.6 s. Thumbnails still render on the main thread in idle time (Konva needs the DOM); imaging, PDF, ZIP and image import already run in workers.
 
 ### 8.6 Internationalization and accessibility
 - [ ] **What it does:** English and Spanish interface, keyboard-complete workflows and screen-reader labels.

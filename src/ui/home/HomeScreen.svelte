@@ -19,6 +19,16 @@
 
   let { repo }: { repo: ProjectRepository } = $props();
 
+  // Performance testing: window.cbpmPerf.generate({ pages, images }) builds a big project.
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf')) {
+    (window as unknown as { cbpmPerf?: unknown }).cbpmPerf = {
+      generate: async (options?: import('../perf/generate').PerfProjectOptions) => {
+        const { generatePerfProject } = await import('../perf/generate');
+        return generatePerfProject(repo, options);
+      },
+    };
+  }
+
   type Sort = 'recent' | 'name' | 'size';
 
   let projects = $state<ProjectSummary[] | null>(null);

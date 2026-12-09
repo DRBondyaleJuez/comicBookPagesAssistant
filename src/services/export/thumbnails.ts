@@ -51,6 +51,11 @@ export class ThumbnailService {
     };
   }
 
+  /** How many pages have a thumbnail and how many wait, for the ?perf overlay. */
+  stats(): { pages: number; queued: number } {
+    return { pages: this.entries.size, queued: this.queue.size };
+  }
+
   /** The page's latest thumbnail URL (possibly of an earlier version), or null. */
   url(pageId: PageId): string | null {
     return this.entries.get(pageId)?.url ?? null;

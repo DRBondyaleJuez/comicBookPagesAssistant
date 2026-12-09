@@ -86,6 +86,7 @@
   import { elementMenuItems } from './elementMenu';
   import Ruler from './Ruler.svelte';
   import TextEditor from '../text/TextEditor.svelte';
+  import PerfOverlay from '../perf/PerfOverlay.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -94,6 +95,8 @@
 
   let stageEl: HTMLDivElement | undefined = $state();
   let renderer = $state.raw<Renderer | null>(null);
+  /** ?perf in the address shows frame times and cache sizes. */
+  const showPerf = new URLSearchParams(location.search).has('perf');
   let size = $state({ width: 0, height: 0 });
   let spaceHeld = $state(false);
   let panning = $state(false);
@@ -1040,6 +1043,7 @@
 <svelte:window onblur={() => (spaceHeld = false)} />
 
 <div class="canvas-area" class:no-rulers={!editor.rulers}>
+  {#if showPerf && renderer}<PerfOverlay {renderer} />{/if}
   {#if editor.rulers}
     <div class="corner" aria-hidden="true"></div>
     <div class="top">
