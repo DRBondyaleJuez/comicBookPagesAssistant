@@ -192,7 +192,7 @@ Shared rule for every prompt: *keep `src/core` free of DOM and Svelte imports; e
 | 6 | Lettering | Text, balloons, thought clouds, captions, contain or float |
 | 7 | Export and weight | PNG/JPG/PDF/CBZ/.cbpm export to a folder, size dashboard |
 | ★ | **v1.0 milestone** | Full human workflow from idea to print-ready file |
-| 8 | Polish | Command palette, spread view, comic FX, snapshots, PWA |
+| 8 | Polish | Command palette, spread view, comic FX, gradient and transparency fills, snapshots, PWA |
 | 9 | AI agent interface | Automation API, CLI, MCP server, page DSL, optional assistant |
 | 10 | Quality and release | E2E and visual tests, performance, docs, deployment |
 
@@ -936,17 +936,17 @@ Add viewing modes.
 **Commit:** `feat(views): add spread view, reader mode with guided panel view and onion skin`
 
 ### 8.3 Comic FX
-- [ ] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, gradients, panel drop shadows and paper textures.
+- [ ] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, panel drop shadows and paper textures. Gradient fills are in 8.7.
 
 **Prompt**
 ```
 Add comic effect generators (as elements or panel fills, all vector or procedural so they scale):
 - Focus lines (radial, with center point handle, density, thickness variation, inner clear radius) and speed lines (parallel, angle, taper), clipped to a panel or free.
 - Halftone/screentone: dot, line and noise patterns with LPI, angle and value; as a fill for panels/shapes or as an adjustment ("halftone this image").
-- Gradient fills (linear/radial) for panels and backgrounds; panel drop shadow; paper texture overlay (procedural noise) with blend mode.
+- Panel drop shadow; paper texture overlay (procedural noise) with blend mode. (Gradient fills moved to 8.7.)
 - Effects presets gallery.
 ```
-**Commit:** `feat(fx): add focus and speed lines, halftone screentones, gradients, shadows and paper textures`
+**Commit:** `feat(fx): add focus and speed lines, halftone screentones, shadows and paper textures`
 
 ### 8.4 History panel and snapshots
 - [ ] **What it does:** A visual undo history, named snapshots (versions) you can preview and restore, and crash recovery.
@@ -983,6 +983,41 @@ Add i18n and accessibility.
 - High-contrast theme variant.
 ```
 **Commit:** `feat(i18n): add English/Spanish localization, keyboard-complete workflows and a11y audit`
+
+### 8.7 Gradient fills everywhere
+- [ ] **What it does:** Like PowerPoint's shape fill: any background (page, panel, free shape, frame shape, text box, balloon, SFX) can be a solid color or a gradient, from one shared fill picker. Gradients can be linear or radial, with any number of color stops, each with its own position and transparency.
+
+**Prompt**
+```
+Generalize gradient fills and give every fill the same picker.
+- Model: replace the two-color gradient in Fill with { type: 'gradient', kind: 'linear' | 'radial', stops: [{ offset, color }] (2–8 stops, offsets sorted 0–1, colors with alpha), angle (linear, degrees), center and radius (radial, normalized to the box, default centered) }. Migrate existing two-color gradients (from, to, angle) in a schema migration, and keep SFX gradient stops working.
+- Where it applies: page background, layout panels, free shapes (including frame shapes), text boxes, balloons and SFX fills. Gradients are relative to the element's box, so they follow resizing and reshaping.
+- Shared FillPicker component in the inspector with tabs None / Solid / Gradient / Image. The gradient editor is a bar with draggable stops, click to add a stop, Delete to remove one, a color picker per stop, angle dial, reverse and swap buttons, and a canvas handle for radial center and radius.
+- Presets: a built-in set of gradients plus project-level saved gradients (same idea as text styles).
+- Rendering: canvas, thumbnails and the export renderer draw the same gradient (Konva linear and radial gradients).
+- Commands: one generic `fill.set` command with a Zod payload for every target kind; a drag on a stop is one undo step.
+- Tests: unit tests for stop validation, migration of the old two-color gradient and offset ordering; a pixel test that a page background gradient renders the same in the export; e2e: set a panel and a page background to gradients and check them in the export.
+```
+**Commit:** `feat(fill): add linear and radial gradient fills with color stops and transparency for every background`
+
+**Notes:** Shapes already have a two-color linear gradient in the shape inspector (schema 12); this task generalizes it, so the old form is migrated rather than kept.
+
+### 8.8 Transparency gradients on image fills
+- [ ] **What it does:** Fade an image that is the background of a shape, a panel or the page from opaque to transparent along a gradient, the way PowerPoint fades a picture's transparency, plus a flat transparency slider.
+
+**Prompt**
+```
+Add a transparency mask to image fills.
+- ImageFill gains an optional `transparency`: { opacity: 0–1 } for a flat value, and/or `fade`: { kind: 'linear' | 'radial', stops: [{ offset, alpha: 0–1 }], angle, center, radius }. Only alpha changes; the asset is never altered.
+- Editor: under Image in the fill picker, a Transparency section with the same stop bar as 8.7 (alpha instead of color), a slider, and presets: fade from bottom, fade from top, fade from edges (radial vignette), fade from left and right. Reverse button.
+- Drawing: the image is drawn to an offscreen canvas with the mask applied (destination-in), after the Phase 5 adjustments and the crop framing, and the result is cached per asset, adjustments, framing and mask. Export and thumbnails use the same path.
+- Works on frame shapes, free shapes with image fills, layout panels and the page background.
+- Undo, autosave and .cbpm round trips keep the mask; the mask is part of the document, not of the asset.
+- Tests: unit tests for stop interpolation and clamping, and for the flat opacity combined with the fade; a pixel test that the top and bottom of a faded image have the expected alpha in the export; e2e: fade an image in a frame shape and check the result in the preview.
+```
+**Commit:** `feat(fill): add transparency gradients and opacity for image fills on shapes, panels and backgrounds`
+
+**Notes:** Depends on 8.7 for the stop editor and the fill model. Elements already have an opacity; this adds a per-image gradient that the element opacity cannot express.
 
 ---
 
@@ -1141,7 +1176,8 @@ Set up releases.
 | Export project or page as native format (reopenable), JPG, PNG, PDF | 7.2, 7.3, 7.4 |
 | Store exports in a selectable folder | 7.2 (File System Access API) |
 | Show how heavy the comic is and the exported weight | 7.5 |
-| Easy, intuitive, good-looking, with extras | 0.2, 8.1–8.6, 6.4, 6.5, 3.5 |
+| Gradient colors for any background, like PowerPoint; transparency gradients on images in shape backgrounds | 8.7, 8.8 |
+| Easy, intuitive, good-looking, with extras | 0.2, 8.1–8.8, 6.4, 6.5, 3.5 |
 
 ---
 
