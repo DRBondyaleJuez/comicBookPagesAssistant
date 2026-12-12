@@ -79,6 +79,8 @@ export interface PageRendererOptions {
   resolveUrl: ImageUrlResolver;
   /** Longest image side kept (px). Exports keep full images; thumbnails can use less. */
   maxImageSize?: number;
+  /** Memory decoded images may use between pages (bytes, default 256 MB). */
+  maxImageBytes?: number;
   fonts?: FontRegistry;
   outlines?: FontOutlines;
 }
@@ -93,9 +95,10 @@ export class PageRenderer {
     source: (id, adjustments) => {
       const asset = this.project?.assets[id];
       if (!asset) return null;
+      const need = { width: asset.width, height: asset.height };
       return adjustments?.length
-        ? this.loader.getAdjusted(asset.hash, adjustments, asset.width)
-        : this.loader.get(asset.hash);
+        ? this.loader.getAdjusted(asset.hash, adjustments, asset.width, need)
+        : this.loader.get(asset.hash, need);
     },
     fill: (_target, fill) => fill,
   };
@@ -103,6 +106,8 @@ export class PageRenderer {
   constructor(options: PageRendererOptions) {
     this.loader = new ImageLoader(options.resolveUrl, () => {}, {
       maxSize: options.maxImageSize ?? Infinity,
+      // Images of the page being rendered always stay; others go when over budget.
+      maxBytes: options.maxImageBytes ?? 256 * 1024 * 1024,
     });
     this.fonts = options.fonts ?? getFontRegistry();
     this.outlines = options.outlines ?? getFontOutlines();
@@ -122,6 +127,7 @@ export class PageRenderer {
   /** Loads what the page needs to draw: uploaded and web fonts, SFX outlines, images. */
   private async prepare(project: Project, page: Page): Promise<void> {
     this.project = project;
+    this.loader.newGeneration();
     await this.fonts.sync(project);
     this.outlines.sync(project);
     const sfx = flattenElements(page.elements).filter((e) => e.type === 'sfx');

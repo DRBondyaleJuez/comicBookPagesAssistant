@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string">
+  import { tx } from '@ui/i18n';
   interface Tab {
     id: T;
     label: string;
@@ -9,7 +10,8 @@
     label: string;
     onchange?: (id: T) => void;
   }
-  let { tabs, value = $bindable(), label, onchange }: Props = $props();
+  let { tabs, value = $bindable(), label: labelText, onchange }: Props = $props();
+  const label = $derived(tx(labelText));
   const baseId = $props.id();
 
   let buttons: HTMLButtonElement[] = $state([]);
@@ -48,7 +50,7 @@
       onclick={() => select(tab.id)}
       onkeydown={(e) => onkeydown(e, i)}
     >
-      {tab.label}
+      {tx(tab.label)}
     </button>
   {/each}
 </div>

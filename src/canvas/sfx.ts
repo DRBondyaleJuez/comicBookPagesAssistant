@@ -2,6 +2,7 @@ import { sfxFace, sfxGeometry, textOnlyFont, type SfxFont, type SfxGeometry } fr
 import { cssFont } from '@core/text';
 import type { Shadow, SfxElement, SfxFill } from '@core/model';
 import { getFontOutlines, type FontFaceSpec } from '@services/fonts';
+import { canvasGradient } from './gradient';
 import { IMAGE_PLACEHOLDER, type ImageResolver } from './images';
 import { canvasMeasurer } from './text';
 
@@ -58,25 +59,8 @@ function fillStyle(
   switch (fill.type) {
     case 'color':
       return fill.color;
-    case 'linear': {
-      const a = (fill.angle * Math.PI) / 180;
-      const dx = Math.cos(a);
-      const dy = Math.sin(a);
-      const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
-      const g = ctx.createLinearGradient(
-        w / 2 - dx * half,
-        h / 2 - dy * half,
-        w / 2 + dx * half,
-        h / 2 + dy * half,
-      );
-      for (const s of fill.stops) g.addColorStop(s.offset, s.color);
-      return g;
-    }
-    case 'radial': {
-      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
-      for (const s of fill.stops) g.addColorStop(s.offset, s.color);
-      return g;
-    }
+    case 'gradient':
+      return canvasGradient(ctx, fill, { x: 0, y: 0, width: w, height: h });
     case 'pattern': {
       const source = images?.source(fill.assetId);
       const asset = images?.asset(fill.assetId);

@@ -88,7 +88,7 @@ test('duplicate, copy and paste onto another page', async ({ page }) => {
   await expect.poll(() => selection(page)).toEqual([copy.id]);
 
   await page.keyboard.press('Control+c');
-  await page.getByRole('option', { name: 'Page 2' }).click();
+  await page.getByRole('treeitem', { name: 'Page 2' }).click();
   await settle(page);
   await stage(page).focus();
   await page.keyboard.press('Control+v');

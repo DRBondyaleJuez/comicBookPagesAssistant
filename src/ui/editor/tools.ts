@@ -44,3 +44,48 @@ export const TOOLS: readonly ToolInfo[] = [
   { id: 'balloon', label: 'Balloons', key: 'B', icon: MessageCircle },
   { id: 'sfx', label: 'SFX lettering', key: 'X', icon: Zap },
 ];
+
+/** A modifier or key and what it does with the active tool, for the status bar. */
+export interface ToolHint {
+  keys: string;
+  text: string;
+}
+
+/** Keys that change what the active tool does. "Mod" reads as Ctrl or ⌘. */
+export const TOOL_HINTS: Record<ToolId, readonly ToolHint[]> = {
+  select: [
+    { keys: 'Shift', text: 'add to selection, keep the axis' },
+    { keys: 'Alt', text: 'drag a panel image to swap it' },
+    { keys: 'Mod', text: 'no snapping' },
+  ],
+  hand: [
+    { keys: 'Space', text: 'pan from any tool' },
+    { keys: 'Mod', text: '+ wheel to zoom' },
+  ],
+  split: [
+    { keys: 'Tab', text: 'switch split direction' },
+    { keys: 'Shift', text: 'keep angle' },
+  ],
+  line: [
+    { keys: 'Shift', text: 'keep angle' },
+    { keys: 'Enter', text: 'finish' },
+    { keys: 'Esc', text: 'cancel' },
+  ],
+  shape: [
+    { keys: 'Shift', text: 'square, keep angle' },
+    { keys: 'Alt', text: 'draw from the center' },
+    { keys: 'Enter', text: 'finish a path' },
+  ],
+  text: [
+    { keys: 'Enter', text: 'edit the selected text' },
+    { keys: 'Esc', text: 'finish typing' },
+  ],
+  balloon: [
+    { keys: 'Enter', text: 'edit the selected balloon' },
+    { keys: 'Alt', text: 'click a tail dot to remove it' },
+  ],
+  sfx: [
+    { keys: 'Enter', text: 'edit the selected word' },
+    { keys: 'Esc', text: 'finish typing' },
+  ],
+};

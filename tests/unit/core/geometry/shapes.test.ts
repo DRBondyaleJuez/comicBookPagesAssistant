@@ -1,3 +1,4 @@
+import { createGradient } from '@core/fill';
 import { describe, expect, it } from 'vitest';
 import { DocumentStore, CommandError, addElements, setShapeGeometry, updateShapes } from '@core/commands';
 import {
@@ -111,7 +112,7 @@ describe('shape commands', () => {
       pageId,
       ids: [star.id],
       patch: {
-        fill: { type: 'gradient', from: '#ff0000', to: '#0000ff', angle: 45 },
+        fill: { type: 'gradient', ...createGradient('#ff0000', '#0000ff', { angle: 45 }) },
         shadow: { color: '#000000', opacity: 0.5, blur: 2, offsetX: 1, offsetY: 1 },
         knockout: true,
         blendMode: 'multiply',

@@ -1,4 +1,5 @@
 import Konva from 'konva';
+import { FrameStats } from '@core/perf';
 import type { DocumentStore } from '@core/commands';
 import { fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
 import { computeLayout, computePanels } from '@core/layout';
@@ -21,6 +22,7 @@ import {
   type Project,
   type Rect,
 } from '@core/model';
+import { FadeCache } from './fade';
 import { cropHandles, type CropView } from './cropHandles';
 import { buildElement, traceShape } from './elements';
 import { addBridges, applyPanelClip, pageLook, panelNodes, panelPolygons, sheetNodes } from './page';
@@ -225,6 +227,8 @@ export class Renderer {
   private shapePreview: ShapePreview | null = null;
   private shapeHandles: ShapePreview | null = null;
   private balloonHandles: BalloonHandles | null = null;
+  private focusHandle: Point | null = null;
+  private radialHandle: { center: Point; edge: Point; radius: number } | null = null;
   /** Elements changed since the hit canvas was last drawn. */
   private hitStale = false;
   private imageLoader: ImageLoader | null = null;
@@ -235,13 +239,15 @@ export class Renderer {
   private readonly imageGroup = new Konva.Group({ listening: false });
   private readonly images: ImageResolver = {
     asset: (id) => this.store.project.assets[id] ?? null,
-    source: (id, adjustments) => {
+    source: (id, adjustments, shownPx) => {
       const asset = this.store.project.assets[id];
       if (!asset || !this.imageLoader) return null;
+      const need = { width: asset.width, height: asset.height, shownPx };
       return adjustments?.length
-        ? this.imageLoader.getAdjusted(asset.hash, adjustments, asset.width)
-        : this.imageLoader.get(asset.hash);
+        ? this.imageLoader.getAdjusted(asset.hash, adjustments, asset.width, need)
+        : this.imageLoader.get(asset.hash, need);
     },
+    fades: new FadeCache(),
     fill: (targetId, fill) => (this.crop && this.crop.targetId === targetId ? this.crop.fill : fill),
   };
   /** A layout shown instead of the page's while a divider is dragged. */
@@ -340,6 +346,7 @@ export class Renderer {
     this.interaction.add(this.transformer);
     this.stage.add(this.interaction);
     this.applyColors();
+    this.measureDraws();
     this.unsubscribe = store.subscribe(() => this.update());
     installTextMeasurer();
     // New font metrics: rebuild every text node.
@@ -358,6 +365,7 @@ export class Renderer {
     this.unsubscribe();
     this.unsubscribeFonts();
     this.imageLoader?.dispose();
+    this.images.fades?.clear();
     this.stage.destroy();
     this.elementNodes.clear();
   }
@@ -365,7 +373,7 @@ export class Renderer {
   /** Where image bytes come from; image fills show placeholders until this is set. */
   setImageSource(resolve: ImageUrlResolver) {
     this.imageLoader?.dispose();
-    this.imageLoader = new ImageLoader(resolve, () => this.stage.batchDraw());
+    this.imageLoader = new ImageLoader(resolve, () => this.stage.batchDraw(), { levels: true });
     this.stage.batchDraw();
   }
 
@@ -412,9 +420,36 @@ export class Renderer {
     this.stage.batchDraw();
   }
 
+  /** Draw times per layer (ms), for the ?perf overlay. */
+  readonly drawStats = {
+    content: new FrameStats(),
+    overlays: new FrameStats(),
+    interaction: new FrameStats(),
+  };
+
+  private measureDraws() {
+    const layers = { content: this.content, overlays: this.layers.overlays, interaction: this.interaction };
+    for (const [name, layer] of Object.entries(layers) as [keyof typeof layers, Konva.Layer][]) {
+      let start = 0;
+      layer.on('beforeDraw', () => (start = performance.now()));
+      layer.on('draw', () => this.drawStats[name].add(performance.now() - start));
+    }
+  }
+
+  /** Numbers for the ?perf overlay. */
+  perfInfo() {
+    return {
+      images: this.imageLoader?.stats() ?? null,
+      nodes: this.content.find('Shape').length,
+      elements: this.elementNodes.size,
+    };
+  }
+
   setPage(pageId: PageId | null) {
     if (pageId === this.pageId) return;
     this.pageId = pageId;
+    // Images of the page shown from now on are the ones kept when memory runs short.
+    this.imageLoader?.newGeneration();
     this.layoutPreview = null;
     this.splitPreview = null;
     this.linePreview = null;
@@ -659,6 +694,70 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** Shows the center handle of the selected focus lines (page mm); null hides it. */
+  setFocusHandle(point: Point | null) {
+    this.focusHandle = point;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  /** Shows the center and radius handles of a radial gradient (page mm); null hides them. */
+  setRadialHandle(handle: { center: Point; edge: Point; radius: number } | null) {
+    this.radialHandle = handle;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  private drawRadialHandle(h: { center: Point; edge: Point; radius: number }) {
+    const z = this.view.zoom;
+    const common = { stroke: this.colors.selection, strokeWidth: 1.25, strokeScaleEnabled: false };
+    this.layoutGroup.add(
+      new Konva.Circle({ ...common, ...h.center, radius: h.radius, dash: [4, 4] }),
+      new Konva.Line({ ...common, points: [h.center.x, h.center.y, h.edge.x, h.edge.y], dash: [4, 4] }),
+    );
+    this.drawFocusHandle(h.center);
+    this.layoutGroup.add(
+      new Konva.Circle({
+        ...common,
+        ...h.edge,
+        name: 'gradient-radius',
+        radius: 5 / z,
+        fill: '#ffffff',
+        strokeWidth: 1.5,
+      }),
+    );
+  }
+
+  private drawFocusHandle(c: Point) {
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    const arm = 9 / z;
+    this.layoutGroup.add(
+      new Konva.Line({
+        name: 'focus-center',
+        points: [c.x - arm, c.y, c.x + arm, c.y],
+        stroke: color,
+        strokeWidth: 1.25,
+        strokeScaleEnabled: false,
+      }),
+      new Konva.Line({
+        points: [c.x, c.y - arm, c.x, c.y + arm],
+        stroke: color,
+        strokeWidth: 1.25,
+        strokeScaleEnabled: false,
+      }),
+      new Konva.Circle({
+        x: c.x,
+        y: c.y,
+        radius: 5 / z,
+        fill: '#ffffff',
+        stroke: color,
+        strokeWidth: 1.5,
+        strokeScaleEnabled: false,
+      }),
+    );
+  }
+
   private drawBalloonHandles(h: BalloonHandles) {
     const z = this.view.zoom;
     const color = this.colors.selection;
@@ -775,6 +874,8 @@ export class Renderer {
     this.drawLinePreview();
     if (this.shapeHandles) this.drawShapePreview(this.shapeHandles);
     if (this.balloonHandles) this.drawBalloonHandles(this.balloonHandles);
+    if (this.focusHandle) this.drawFocusHandle(this.focusHandle);
+    if (this.radialHandle) this.drawRadialHandle(this.radialHandle);
     if (this.shapePreview) this.drawShapePreview(this.shapePreview);
 
     const cut = this.splitPreview;
@@ -885,7 +986,7 @@ export class Renderer {
             n.translate(pivot.x, pivot.y);
             n.rotate((crop.rotation * Math.PI) / 180);
             n.translate(-pivot.x, -pivot.y);
-            paintImageFill(n, images, crop.targetId, crop.fill, crop.frame, 0.38);
+            paintImageFill(n, images, crop.targetId, crop.fill, crop.frame, true);
             n.restore();
           },
         }),

@@ -85,6 +85,12 @@ export class ImagingPipeline {
     return this.process(r);
   }
 
+  /** Cache use, for the ?perf overlay. */
+  stats(): { images: number; bytes: number; maxBytes: number; engine: string } {
+    const engine = this.gpu ? 'webgl' : this.worker ? 'worker' : this.gpu === null ? 'cpu' : 'idle';
+    return { images: this.cache.size, bytes: this.bytes, maxBytes: this.maxBytes, engine };
+  }
+
   dispose() {
     for (const bitmap of this.cache.values()) bitmap.close();
     this.cache.clear();

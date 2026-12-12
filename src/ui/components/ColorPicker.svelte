@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Pipette from '@lucide/svelte/icons/pipette';
+  import { colorAlpha, opaqueColor, withAlpha } from '@core/fill';
   import IconButton from './IconButton.svelte';
+  import Slider from './Slider.svelte';
 
   interface Props {
     value: string;
@@ -12,6 +15,8 @@
     /** Whether that picking is armed (shows the pipette pressed). */
     picking?: boolean;
     pickLabel?: string;
+    /** Offers an opacity slider; the value is then #rrggbbaa when translucent. */
+    alpha?: boolean;
   }
 
   const DEFAULT_SWATCHES = [
@@ -29,15 +34,21 @@
 
   let {
     value = $bindable(),
-    label,
+    label: labelText,
     swatches = DEFAULT_SWATCHES,
     onchange,
     onpick,
     picking = false,
     pickLabel = 'Pick color from the image',
+    alpha = false,
   }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const id = $props.id();
+  const solid = $derived(opaqueColor(value));
+  const opacity = $derived(colorAlpha(value));
+  /** Picks a color, keeping the opacity when there is one to keep. */
+  const setColor = (v: string) => set(alpha ? withAlpha(v, opacity) : v);
   let hexDraft = $state<string | null>(null);
 
   interface EyeDropperResult {
@@ -59,9 +70,8 @@
   function commitHex() {
     if (hexDraft !== null) {
       const t = hexDraft.trim().replace(/^#?/, '#');
-      if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t)) {
-        set(t.length === 4 ? `#${t[1]}${t[1]}${t[2]}${t[2]}${t[3]}${t[3]}` : t);
-      }
+      if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t)) setColor(opaqueColor(t));
+      else if (alpha && /^#[0-9a-f]{8}$/i.test(t)) set(t);
     }
     hexDraft = null;
   }
@@ -70,7 +80,7 @@
     if (!EyeDropperApi) return;
     try {
       const result = await new EyeDropperApi().open();
-      set(result.sRGBHex);
+      setColor(result.sRGBHex);
     } catch {
       // User cancelled.
     }
@@ -80,11 +90,11 @@
 <fieldset class="picker">
   <legend>{label}</legend>
   <div class="row">
-    <label class="native" style:background={value}>
-      <span class="visually-hidden">{label}: custom color</span>
-      <input type="color" {value} oninput={(e) => set(e.currentTarget.value)} />
+    <label class="native" style:--color={value}>
+      <span class="visually-hidden">{tr('{0}: custom color', label)}</span>
+      <input type="color" value={solid} oninput={(e) => setColor(e.currentTarget.value)} />
     </label>
-    <label for={id} class="visually-hidden">{label} hex value</label>
+    <label for={id} class="visually-hidden">{tr('{0} hex value', label)}</label>
     <input
       {id}
       class="hex"
@@ -98,22 +108,35 @@
     {#if onpick}
       <IconButton icon={Pipette} label={pickLabel} size="sm" active={picking} onclick={onpick} />
     {:else if EyeDropperApi}
-      <IconButton icon={Pipette} label="Pick color from screen" size="sm" onclick={pick} />
+      <IconButton icon={Pipette} label={tr('Pick color from screen')} size="sm" onclick={pick} />
     {/if}
   </div>
-  <div class="swatches" role="group" aria-label="{label} swatches">
+  <div class="swatches" role="group" aria-label={tr('{0} swatches', label)}>
     {#each swatches as s (s)}
       <button
         type="button"
         class="swatch"
-        class:selected={s.toLowerCase() === value.toLowerCase()}
+        class:selected={s.toLowerCase() === solid}
         style:background={s}
         aria-label={s}
-        aria-pressed={s.toLowerCase() === value.toLowerCase()}
-        onclick={() => set(s)}
+        aria-pressed={s.toLowerCase() === solid}
+        onclick={() => setColor(s)}
       ></button>
     {/each}
   </div>
+  {#if alpha}
+    <Slider
+      label={tr('Color opacity')}
+      unit="%"
+      min={0}
+      max={100}
+      step={1}
+      defaultValue={100}
+      value={Math.round(opacity * 100)}
+      oninput={(v) => set(withAlpha(value, v / 100))}
+      onchange={(v) => set(withAlpha(value, v / 100))}
+    />
+  {/if}
 </fieldset>
 
 <style>
@@ -143,6 +166,9 @@
     height: var(--control-h-md);
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border-strong);
+    background:
+      linear-gradient(var(--color), var(--color)),
+      repeating-conic-gradient(var(--color-checker-a) 0 25%, var(--color-checker-b) 0 50%) 0 0 / 10px 10px;
     cursor: pointer;
     flex: none;
     overflow: hidden;

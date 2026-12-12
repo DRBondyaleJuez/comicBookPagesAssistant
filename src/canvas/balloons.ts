@@ -1,5 +1,8 @@
-import { balloonBody, balloonBridge, balloonTails, tracePath, type Path } from '@core/balloons';
+import { balloonBody, balloonBridge, balloonTails, flattenPath, tracePath, type Path } from '@core/balloons';
+import { fillIsTranslucent } from '@core/fill';
+import { boundingBox } from '@core/geometry';
 import type { BalloonElement, Fill, Rect, Shadow } from '@core/model';
+import { canvasGradient, paintLayer } from './gradient';
 import { IMAGE_PLACEHOLDER, paintImageFill, type ImageResolver } from './images';
 
 function rgba(hex: string, alpha: number): string {
@@ -11,17 +14,8 @@ function rgba(hex: string, alpha: number): string {
 /** A canvas fill style for a color or gradient fill across a box; null for none or images. */
 function fillStyle(ctx: CanvasRenderingContext2D, fill: Fill, box: Rect): string | CanvasGradient | null {
   if (fill.type === 'color') return fill.color;
-  if (fill.type !== 'gradient') return null;
-  const a = (fill.angle * Math.PI) / 180;
-  const dx = Math.cos(a);
-  const dy = Math.sin(a);
-  const half = (Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  const g = ctx.createLinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half);
-  g.addColorStop(0, fill.from);
-  g.addColorStop(1, fill.to);
-  return g;
+  if (fill.type === 'gradient') return canvasGradient(ctx, fill, box);
+  return null;
 }
 
 /** Device pixels per mm of the current transform. */
@@ -93,6 +87,11 @@ function drawOutline(ctx: CanvasRenderingContext2D, o: Outline, images?: ImageRe
       }
     });
   }
+  if (filled && fillIsTranslucent(o.fill)) {
+    ctx.restore();
+    drawTranslucentOutline(ctx, o, images);
+    return;
+  }
   if (stroke) {
     ctx.strokeStyle = stroke.color;
     ctx.lineWidth = stroke.width * (filled ? 2 : 1);
@@ -121,6 +120,55 @@ function drawOutline(ctx: CanvasRenderingContext2D, o: Outline, images?: ImageRe
     }
   }
   ctx.restore();
+}
+
+/**
+ * The same merged shape when the fill lets the page through: the fill is cut
+ * to the union of the paths, and the outline loses its inner half instead of
+ * being covered.
+ */
+function drawTranslucentOutline(ctx: CanvasRenderingContext2D, o: Outline, images?: ImageResolver) {
+  const reach = o.stroke.width;
+  const bounds = boundingBox(o.paths.flatMap((p) => flattenPath(p).flat()));
+  const area = {
+    x: bounds.x - reach,
+    y: bounds.y - reach,
+    width: bounds.width + reach * 2,
+    height: bounds.height + reach * 2,
+  };
+  const fillAll = (layer: CanvasRenderingContext2D) => {
+    layer.fillStyle = '#000000';
+    for (const p of o.paths) {
+      layer.beginPath();
+      tracePath(layer, p);
+      layer.fill();
+    }
+  };
+  paintLayer(ctx, area, (layer) => {
+    if (o.fill.type === 'image') {
+      paintImageFill(layer, images, o.fillKey, o.fill.image, o.box);
+      layer.globalCompositeOperation = 'destination-in';
+      paintLayer(layer, area, fillAll);
+      return;
+    }
+    fillAll(layer);
+    layer.globalCompositeOperation = 'source-in';
+    layer.fillStyle = fillStyle(layer, o.fill, o.box) ?? 'transparent';
+    layer.fillRect(area.x, area.y, area.width, area.height);
+  });
+  if (o.stroke.width <= 0) return;
+  paintLayer(ctx, area, (layer) => {
+    layer.lineJoin = 'round';
+    layer.lineCap = 'round';
+    layer.strokeStyle = o.stroke.color;
+    layer.lineWidth = o.stroke.width * 2;
+    layer.setLineDash(o.stroke.dash);
+    layer.beginPath();
+    for (const p of o.paths) tracePath(layer, p);
+    layer.stroke();
+    layer.globalCompositeOperation = 'destination-out';
+    fillAll(layer);
+  });
 }
 
 /** The body and tail outlines of a balloon, in its unrotated frame. */

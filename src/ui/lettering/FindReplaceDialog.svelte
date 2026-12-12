@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { replaceMatch, replaceText } from '@core/commands';
   import { findInProject, FindError, type FindOptions, type TextMatch } from '@core/lettering';
   import { orderedPageIds } from '@core/model';
@@ -45,41 +46,41 @@
   }
 </script>
 
-<Modal bind:open title="Find and replace" width="620px">
+<Modal bind:open title={tr('Find and replace')} width="620px">
   <div class="body">
     <div class="fields">
       <label class="field" for="{uid}-find">
-        <span>Find</span>
+        <span>{tr('Find')}</span>
         <!-- svelte-ignore a11y_autofocus -->
         <input id="{uid}-find" bind:value={query} autocomplete="off" spellcheck="false" autofocus />
       </label>
       <label class="field" for="{uid}-replace">
-        <span>Replace with</span>
+        <span>{tr('Replace with')}</span>
         <input id="{uid}-replace" bind:value={replacement} autocomplete="off" />
       </label>
     </div>
     <div class="options">
-      <Toggle label="Match case" bind:checked={matchCase} />
-      <Toggle label="Whole word" bind:checked={wholeWord} />
-      <Toggle label="Regular expression" bind:checked={regex} />
+      <Toggle label={tr('Match case')} bind:checked={matchCase} />
+      <Toggle label={tr('Whole word')} bind:checked={wholeWord} />
+      <Toggle label={tr('Regular expression')} bind:checked={regex} />
     </div>
     {#if result.error}
-      <p class="error" role="alert">{result.error}</p>
+      <p class="error" role="alert">{tx(result.error)}</p>
     {:else if query}
       <p class="count" aria-live="polite">
-        {result.matches.length === 1 ? '1 match' : `${result.matches.length} matches`}
-        {#if regex}<span class="hint">· $1, $2 … insert captured text</span>{/if}
+        {result.matches.length === 1 ? tr('1 match') : tr('{0} matches', result.matches.length)}
+        {#if regex}<span class="hint">{tr('· $1, $2 … insert captured text')}</span>{/if}
       </p>
     {/if}
     {#if result.matches.length}
-      <ul class="results" aria-label="Matches">
+      <ul class="results" aria-label={tr('Matches')}>
         {#each result.matches as m (`${m.elementId}:${m.start}`)}
           <li>
             <button type="button" class="match" onclick={() => jump(m)}>
-              <span class="where">Page {pageNumber.get(m.pageId)} · {KIND[m.elementType]}</span>
+              <span class="where">{tr('Page {0} · {1}', pageNumber.get(m.pageId), KIND[m.elementType])}</span>
               <span class="snippet">{m.before}<mark>{m.match}</mark>{m.after}</span>
             </button>
-            <Button size="sm" variant="ghost" onclick={() => replaceOne(m)}>Replace</Button>
+            <Button size="sm" variant="ghost" onclick={() => replaceOne(m)}>{tr('Replace')}</Button>
           </li>
         {/each}
       </ul>
@@ -87,8 +88,10 @@
   </div>
 
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (open = false)}>Close</Button>
-    <Button variant="primary" disabled={!result.matches.length} onclick={replaceAll}>Replace all</Button>
+    <Button variant="ghost" onclick={() => (open = false)}>{tr('Close')}</Button>
+    <Button variant="primary" disabled={!result.matches.length} onclick={replaceAll}>
+      {tr('Replace all')}
+    </Button>
   {/snippet}
 </Modal>
 

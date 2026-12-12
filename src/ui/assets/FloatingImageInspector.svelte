@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
   import FlipVertical2 from '@lucide/svelte/icons/flip-vertical-2';
   import ImageIcon from '@lucide/svelte/icons/image';
@@ -6,9 +7,16 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Wand from '@lucide/svelte/icons/wand-sparkles';
   import { breakOutCandidates, dpiQuality, effectiveDpi, LOW_DPI } from '@core/assets';
-  import { breakOutOfPanel, setElementLayer, updateElement, updateImageElements } from '@core/commands';
+  import {
+    breakOutOfPanel,
+    setElementLayer,
+    updateElement,
+    updateImageElements,
+    updateImageFill,
+  } from '@core/commands';
   import type { ImageElement, ImageMask, PageId, PanelId, ZLayer } from '@core/model';
   import { Button, IconButton, Panel, Select, Slider } from '../components';
+  import FadeControls from '../fill/FadeControls.svelte';
   import { BLEND_OPTIONS } from '../lib/blendModes';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -69,7 +77,7 @@
   }
 </script>
 
-<Panel title={images.length > 1 ? `${images.length} images` : 'Image'}>
+<Panel title={images.length > 1 ? tr('{0} images', images.length) : tr('Image')}>
   <div class="stack">
     {#if single}
       <div class="asset">
@@ -81,20 +89,23 @@
           {/if}
         </div>
         <div class="info">
-          <span class="name">{asset?.name ?? 'Missing image'}</span>
+          <span class="name">{asset?.name ?? tr('Missing image')}</span>
           {#if asset}<span class="meta">{asset.width} × {asset.height} px</span>{/if}
         </div>
       </div>
       {#if dpi !== null}
         <p class="dpi {quality}" role="status">
-          <strong>{Math.round(dpi)} DPI</strong> at this size
-          {#if quality === 'low'}· too low for print (under {LOW_DPI}){:else if quality === 'fair'}· below the
-            project's {settings.dpi}{/if}
+          <strong>{tr('{0} DPI', Math.round(dpi))}</strong>
+          {tr('at this size')}
+          {#if quality === 'low'}{tr(
+              '· too low for print (under {0})',
+              LOW_DPI,
+            )}{:else if quality === 'fair'}{tr("· below the project's {0}", settings.dpi)}{/if}
         </p>
       {/if}
     {/if}
     <Slider
-      label="Opacity"
+      label={tr('Opacity')}
       min={0}
       max={1}
       step={0.01}
@@ -105,24 +116,37 @@
       onchange={setOpacity}
     />
     <Select
-      label="Blend mode"
+      label={tr('Blend mode')}
       value={first.image.blendMode}
       options={BLEND_OPTIONS}
       onchange={(blendMode) => patch({ blendMode })}
     />
+    {#if single}
+      <FadeControls
+        image={single.image}
+        hideOpacity
+        onchange={(change, merge) =>
+          doc.run(updateImageFill, {
+            pageId,
+            target: { kind: 'image', id: single.id },
+            patch: change,
+            merge: merge && `${merge}-${key}`,
+          })}
+      />
+    {/if}
     <div class="row">
-      <span class="label">Flip</span>
+      <span class="label">{tr('Flip')}</span>
       <IconButton
         icon={FlipHorizontal2}
         size="sm"
-        label="Flip horizontally"
+        label={tr('Flip horizontally')}
         active={first.image.flipX}
         onclick={() => patch({ flipX: !first.image.flipX })}
       />
       <IconButton
         icon={FlipVertical2}
         size="sm"
-        label="Flip vertically"
+        label={tr('Flip vertically')}
         active={first.image.flipY}
         onclick={() => patch({ flipY: !first.image.flipY })}
       />
@@ -133,16 +157,16 @@
         size="sm"
         onclick={() => (editor.imageEdit = { pageId, target: { kind: 'image', id: single.id } })}
       >
-        Edit image…
+        {tr('Edit image…')}
       </Button>
     {/if}
     {#if allTop}
       <Select
-        label="Layer"
+        label={tr('Layer')}
         value={first.zLayer}
         options={[
-          { value: 'above', label: 'Above panels' },
-          { value: 'below', label: 'Below panels' },
+          { value: 'above', label: tr('Above panels') },
+          { value: 'below', label: tr('Below panels') },
         ]}
         onchange={setLayer}
       />
@@ -151,14 +175,14 @@
 </Panel>
 
 {#if single}
-  <Panel title="Panel break-out">
+  <Panel title={tr('Panel break-out')}>
     <div class="stack">
       {#if mask}
         <p class="note">
-          Only the panel area and what lies {mask.side} the line stay visible.
+          {tr('Only the panel area and what lies {0} the line stay visible.', mask.side)}
         </p>
         <Slider
-          label="Break-out line"
+          label={tr('Break-out line')}
           unit="%"
           min={Math.min(0, Math.floor(linePct))}
           max={Math.max(100, Math.ceil(linePct))}
@@ -169,42 +193,43 @@
           onchange={(v) => setMask({ line: v / 100 }, 'mask-line')}
         />
         <Select
-          label="Visible outside the panel"
+          label={tr('Visible outside the panel')}
           value={mask.side}
           options={[
-            { value: 'above', label: 'Above the line' },
-            { value: 'below', label: 'Below the line' },
+            { value: 'above', label: tr('Above the line') },
+            { value: 'below', label: tr('Below the line') },
           ]}
           onchange={(s) => setMask({ side: s })}
         />
         <Button icon={Trash2} size="sm" variant="ghost" onclick={() => patch({ mask: null })}>
-          Remove mask
+          {tr('Remove mask')}
         </Button>
       {:else if candidates.length}
         <p class="note">
-          Puts this image inside the panel and keeps a masked copy on top, so it spills over the panel's
-          border.
+          {tr(
+            "Puts this image inside the panel and keeps a masked copy on top, so it spills over the panel's border.",
+          )}
         </p>
         {#if candidates.length > 1}
           <Select
-            label="Panel"
+            label={tr('Panel')}
             value={panelId ?? candidates[0]!.id}
             options={candidates.map((c) => ({ value: c.id, label: `Panel ${c.number}` }))}
             onchange={(id) => (chosen = id)}
           />
         {/if}
         <Select
-          label="Spill over"
+          label={tr('Spill over')}
           value={side}
           options={[
-            { value: 'above', label: 'The top edge' },
-            { value: 'below', label: 'The bottom edge' },
+            { value: 'above', label: tr('The top edge') },
+            { value: 'below', label: tr('The bottom edge') },
           ]}
           onchange={(s) => (side = s)}
         />
-        <Button icon={Scissors} size="sm" onclick={breakOut}>Break out of panel</Button>
+        <Button icon={Scissors} size="sm" onclick={breakOut}>{tr('Break out of panel')}</Button>
       {:else}
-        <p class="note">Move the image over a panel to make it break out of it.</p>
+        <p class="note">{tr('Move the image over a panel to make it break out of it.')}</p>
       {/if}
     </div>
   </Panel>

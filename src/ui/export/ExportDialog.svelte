@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { localizeDecimals, tr, tx } from '@ui/i18n';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Save from '@lucide/svelte/icons/save';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -173,7 +174,7 @@
   const activePreset = $derived(presets.find((p) => same(p.settings, settings)));
   const presetOptions = $derived([
     ...(activePreset ? [] : [{ value: '', label: 'Custom settings' }]),
-    ...presets.map((p) => ({ value: p.id, label: p.name })),
+    ...presets.map((p) => ({ value: p.id, label: p.name, raw: !p.id.startsWith('builtin') })),
   ]);
   function applyPreset(id: string) {
     const p = presets.find((x) => x.id === id);
@@ -317,14 +318,14 @@
 
   function formatBytes(n: number): string {
     if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-    return `${(n / 1024 / 1024).toFixed(1)} MB`;
+    if (n < 1024 * 1024) return `${localizeDecimals((n / 1024).toFixed(1))} KB`;
+    return `${localizeDecimals((n / 1024 / 1024).toFixed(1))} MB`;
   }
 </script>
 
 <Modal
   bind:open
-  title="Export"
+  title={tr('Export')}
   width="860px"
   dismissible={phase !== 'running'}
   onclose={() => {
@@ -335,7 +336,7 @@
     {#if !native}
       <div class="presets">
         <Select
-          label="Preset"
+          label={tr('Preset')}
           value={activePreset?.id ?? ''}
           options={presetOptions}
           onchange={applyPreset}
@@ -345,19 +346,19 @@
           <IconButton
             icon={Trash2}
             size="sm"
-            label="Delete preset {activePreset.name}"
+            label={tr('Delete preset {0}', activePreset.name)}
             onclick={deletePreset}
           />
         {/if}
         <div class="save-preset">
           <input
-            aria-label="New preset name"
-            placeholder="Name these settings…"
+            aria-label={tr('New preset name')}
+            placeholder={tr('Name these settings…')}
             bind:value={presetName}
             onkeydown={(e) => e.key === 'Enter' && savePreset()}
           />
           <Button size="sm" icon={Save} disabled={!presetName.trim()} onclick={savePreset}>
-            Save preset
+            {tr('Save preset')}
           </Button>
         </div>
       </div>
@@ -365,18 +366,18 @@
 
     <div class="body">
       <section aria-labelledby="{uid}-what">
-        <h3 id="{uid}-what">Pages</h3>
+        <h3 id="{uid}-what">{tr('Pages')}</h3>
         <Select
-          label="Export"
+          label={tr('Export')}
           value={scopeKind}
           options={scopeOptions}
           onchange={(v) => (scopeKind = v as ExportPrefs['scope'])}
         />
         {#if scopeKind === 'chapters'}
-          <div class="chapters" role="group" aria-label="Chapters to export">
+          <div class="chapters" role="group" aria-label={tr('Chapters to export')}>
             {#each doc.project.chapters as chapter, i (chapter.id)}
               <Toggle
-                label={`${i + 1}. ${chapter.title || 'Untitled'} (${chapter.pageIds.length})`}
+                label={`${i + 1}. ${chapter.title || tr('Untitled')} (${chapter.pageIds.length})`}
                 checked={chapterIds.includes(chapter.id as ChapterId)}
                 onchange={(on) =>
                   (chapterIds = on
@@ -389,27 +390,29 @@
           </div>
         {/if}
 
-        <h3>Format</h3>
-        <Tabs label="Format" tabs={formatTabs} value={formatTab} onchange={chooseFormat} />
+        <h3>{tr('Format')}</h3>
+        <Tabs label={tr('Format')} tabs={formatTabs} value={formatTab} onchange={chooseFormat} />
         {#if native}
           <p class="note">
-            A .{CBPM_EXTENSION} file keeps the pages editable: layouts, layers, lettering, images and fonts. Open
-            it from the home screen, or import its pages into another comic.
+            {tr(
+              'A .{0} file keeps the pages editable: layouts, layers, lettering, images and fonts. Open it from the home screen, or import its pages into another comic.',
+              CBPM_EXTENSION,
+            )}
           </p>
         {/if}
         {#if isDoc}
           <Tabs
-            label="Pages stored as"
+            label={tr('Pages stored as')}
             tabs={[
-              { id: 'jpeg', label: 'JPEG pages' },
-              { id: 'png', label: 'PNG pages (lossless)' },
+              { id: 'jpeg', label: tr('JPEG pages') },
+              { id: 'png', label: tr('PNG pages (lossless)') },
             ]}
             bind:value={settings.pageImage}
           />
         {/if}
         {#if !native && formatHasQuality(settings)}
           <Slider
-            label="Quality"
+            label={tr('Quality')}
             min={10}
             max={100}
             unit="%"
@@ -421,7 +424,7 @@
         {#if !native}
           <div class="row">
             <Select
-              label="Resolution"
+              label={tr('Resolution')}
               value={dpiChoice}
               options={dpiOptions}
               onchange={(v) => {
@@ -433,86 +436,98 @@
               }}
             />
             {#if dpiChoice === 'custom'}
-              <NumberField label="DPI" min={36} max={2400} step={1} precision={0} bind:value={settings.dpi} />
+              <NumberField
+                label={tr('DPI')}
+                min={36}
+                max={2400}
+                step={1}
+                precision={0}
+                bind:value={settings.dpi}
+              />
             {/if}
           </div>
-          <Toggle label="Include bleed" bind:checked={settings.includeBleed} />
+          <Toggle label={tr('Include bleed')} bind:checked={settings.includeBleed} />
           {#if formatHasAlpha(settings) && settings.format !== 'pdf'}
-            <Toggle label="Transparent background" bind:checked={settings.transparent} />
+            <Toggle label={tr('Transparent background')} bind:checked={settings.transparent} />
           {/if}
           {#if settings.format === 'pdf'}
-            <Toggle label="Crop marks" bind:checked={settings.cropMarks} />
-            <Toggle label="Facing pages (spreads)" bind:checked={settings.spreads} />
+            <Toggle label={tr('Crop marks')} bind:checked={settings.cropMarks} />
+            <Toggle label={tr('Facing pages (spreads)')} bind:checked={settings.spreads} />
           {/if}
           {#if isDoc}
             <label class="field" for="{uid}-author">
-              <span>Author</span>
+              <span>{tr('Author')}</span>
               <input
                 id="{uid}-author"
                 bind:value={settings.author}
                 autocomplete="off"
-                placeholder="Shown in readers"
+                placeholder={tr('Shown in readers')}
               />
             </label>
           {/if}
           <p class="note" class:warn={!fits}>
-            {area.width} × {area.height} px per page
-            {#if !fits}· too big for the browser to draw; the most for this page is {highest} DPI{/if}
+            {tr('{0} × {1} px per page', area.width, area.height)}
+            {#if !fits}{tr(
+                '· too big for the browser to draw; the most for this page is {0} DPI',
+                highest,
+              )}{/if}
           </p>
         {/if}
       </section>
 
       <section aria-labelledby="{uid}-where">
-        <h3 id="{uid}-where">Destination</h3>
+        <h3 id="{uid}-where">{tr('Destination')}</h3>
         {#if canUseFolders}
           <Tabs
-            label="Destination"
+            label={tr('Destination')}
             tabs={[
-              { id: 'folder', label: 'Folder' },
-              { id: 'zip', label: isDoc || native ? 'Download' : 'ZIP download' },
+              { id: 'folder', label: tr('Folder') },
+              { id: 'zip', label: isDoc || native ? tr('Download') : tr('ZIP download') },
             ]}
             bind:value={destination}
           />
         {/if}
         {#if useZip}
           <p class="note">
-            {canUseFolders ? '' : 'This browser cannot save into a folder. '}{native
-              ? 'The file downloads.'
+            {canUseFolders ? '' : `${tr('This browser cannot save into a folder.')} `}{native
+              ? tr('The file downloads.')
               : isDoc
-                ? `The ${settings.format.toUpperCase()} file downloads.`
-                : 'The pages download as one ZIP file.'}
+                ? tr('The {0} file downloads.', settings.format.toUpperCase())
+                : tr('The pages download as one ZIP file.')}
           </p>
         {:else}
           <div class="folder">
             <span class="folder-name" title={folder?.name}>
-              {folder ? folder.name : 'No folder chosen yet'}
+              {folder ? folder.name : tr('No folder chosen yet')}
             </span>
             <Button size="sm" icon={FolderOpen} onclick={chooseFolder}>
-              {folder ? 'Change…' : 'Choose folder…'}
+              {folder ? tr('Change…') : tr('Choose folder…')}
             </Button>
           </div>
         {/if}
         {#if !native && settings.format !== 'pdf'}
           <Toggle
-            label={settings.format === 'cbz' ? 'Chapter folders inside the archive' : 'A folder per chapter'}
+            label={settings.format === 'cbz'
+              ? tr('Chapter folders inside the archive')
+              : tr('A folder per chapter')}
             bind:checked={settings.chapterFolders}
           />
         {/if}
 
         {#if native}
-          <h3>File name</h3>
+          <h3>{tr('File name')}</h3>
           {#if pageCount}
-            <ul class="examples" aria-label="File names">
+            <ul class="examples" aria-label={tr('File names')}>
               <li>{nativeName}</li>
-              <li class="more">{pageCount} page{pageCount === 1 ? '' : 's'}</li>
+              <li class="more">{tr('{0} page{1}', pageCount, pageCount === 1 ? '' : 's')}</li>
             </ul>
           {:else}
-            <p class="note warn">No pages to export.</p>
+            <p class="note warn">{tr('No pages to export.')}</p>
           {/if}
         {:else}
-          <h3>{isDoc ? 'File name' : 'File names'}</h3>
+          <h3>{isDoc ? tr('File name') : tr('File names')}</h3>
           <label class="field" for="{uid}-name">
-            <span>Name</span>
+            <span>{tr('Name')}</span>
             {#if isDoc}
               <input
                 id="{uid}-name"
@@ -531,13 +546,13 @@
               />
             {/if}
           </label>
-          <div class="tokens" role="group" aria-label="Insert into the name">
+          <div class="tokens" role="group" aria-label={tr('Insert into the name')}>
             {#each tokens as t (t.token)}
               <button
                 type="button"
                 class="token"
-                title={t.label}
-                aria-label="Insert {t.label.toLowerCase()}"
+                title={tx(t.label)}
+                aria-label={tr('Insert {0}', tx(t.label).toLowerCase())}
                 onclick={() => insertToken(t.token)}
               >
                 {`{${t.token}}`}
@@ -545,40 +560,43 @@
             {/each}
           </div>
           {#if !isDoc}
-            <Toggle label="Pad numbers with zeros (001, 002…)" bind:checked={settings.zeroPad} />
+            <Toggle label={tr('Pad numbers with zeros (001, 002…)')} bind:checked={settings.zeroPad} />
           {/if}
           {#if isDoc && pageCount}
-            <ul class="examples" aria-label="File names">
+            <ul class="examples" aria-label={tr('File names')}>
               <li>{docName}</li>
-              <li class="more">{pageCount} page{pageCount === 1 ? '' : 's'}</li>
+              <li class="more">{tr('{0} page{1}', pageCount, pageCount === 1 ? '' : 's')}</li>
             </ul>
           {:else if !isDoc && files.length}
-            <ul class="examples" aria-label="File names">
+            <ul class="examples" aria-label={tr('File names')}>
               {#each files.slice(0, 4) as f (f.path)}
                 <li>{f.path}</li>
               {/each}
-              {#if files.length > 4}<li class="more">… and {files.length - 4} more</li>{/if}
+              {#if files.length > 4}<li class="more">{tr('… and {0} more', files.length - 4)}</li>{/if}
             </ul>
           {:else}
-            <p class="note warn">No pages to export.</p>
+            <p class="note warn">{tr('No pages to export.')}</p>
           {/if}
         {/if}
       </section>
     </div>
   {:else if phase === 'running' && progress}
     <div class="running" aria-live="polite">
-      <progress max="1" value={progress.fraction} aria-label="Export progress"></progress>
+      <progress max="1" value={progress.fraction} aria-label={tr('Export progress')}></progress>
       <p>
         {#if progress.current}
-          Rendering {Math.min(progress.done + 1, progress.total)} of {progress.total} · {isDoc
-            ? `page ${progress.done + 1}`
-            : progress.current.path}
+          {tr(
+            'Rendering {0} of {1} · {2}',
+            Math.min(progress.done + 1, progress.total),
+            progress.total,
+            isDoc ? tr('page {0}', progress.done + 1) : progress.current.path,
+          )}
         {:else if native}
-          Packing the .{CBPM_EXTENSION} file…
+          {tr('Packing the .{0} file…', CBPM_EXTENSION)}
         {:else if isDoc}
-          {settings.format === 'pdf' ? 'Building the PDF…' : 'Packing the CBZ…'}
+          {settings.format === 'pdf' ? tr('Building the PDF…') : tr('Packing the CBZ…')}
         {:else}
-          {useZip ? 'Packing the ZIP…' : 'Finishing…'}
+          {useZip ? tr('Packing the ZIP…') : tr('Finishing…')}
         {/if}
       </p>
     </div>
@@ -586,21 +604,23 @@
     <div class="summary" role="status">
       <p>
         {#if result.pages !== undefined}
-          <strong>Exported {result.pages} page{result.pages === 1 ? '' : 's'}</strong>
-          ({formatBytes(result.bytes)}) {useZip ? 'as' : 'to'} <strong>{result.destination}</strong>.
+          <strong>{tr('Exported {0} page{1}', result.pages, result.pages === 1 ? '' : 's')}</strong>
+          ({formatBytes(result.bytes)}) {useZip ? tr('as') : tr('to')} <strong>{result.destination}</strong>.
         {:else}
-          <strong>Exported {result.files} file{result.files === 1 ? '' : 's'}</strong>
-          ({formatBytes(result.bytes)}) {useZip ? 'as' : 'to the folder'}
+          <strong>{tr('Exported {0} file{1}', result.files, result.files === 1 ? '' : 's')}</strong>
+          ({formatBytes(result.bytes)}) {useZip ? tr('as') : tr('to the folder')}
           <strong>{result.destination}</strong>.
         {/if}
       </p>
       {#if !useZip}
-        <p class="note">Open the folder in your file manager to see {isDoc || native ? 'it' : 'them'}.</p>
+        <p class="note">
+          {tr('Open the folder in your file manager to see {0}.', isDoc || native ? tr('it') : tr('them'))}
+        </p>
       {/if}
       {#if result.failed.length}
-        <ul class="failed" aria-label="Pages that failed">
+        <ul class="failed" aria-label={tr('Pages that failed')}>
           {#each result.failed as f (f.file.path)}
-            <li>{f.file.path}: {f.message}</li>
+            <li>{f.file.path}: {tx(f.message)}</li>
           {/each}
         </ul>
       {/if}
@@ -609,15 +629,15 @@
 
   {#snippet footer()}
     {#if phase === 'setup'}
-      <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
+      <Button variant="ghost" onclick={() => (open = false)}>{tr('Cancel')}</Button>
       <Button variant="primary" disabled={!pageCount || (!native && !fits)} onclick={start}>
-        Export {pageCount} page{pageCount === 1 ? '' : 's'}
+        {tr('Export {0} page{1}', pageCount, pageCount === 1 ? '' : 's')}
       </Button>
     {:else if phase === 'running'}
-      <Button variant="secondary" onclick={cancel}>Cancel export</Button>
+      <Button variant="secondary" onclick={cancel}>{tr('Cancel export')}</Button>
     {:else}
-      <Button variant="ghost" onclick={() => (phase = 'setup')}>Export again</Button>
-      <Button variant="primary" onclick={() => (open = false)}>Done</Button>
+      <Button variant="ghost" onclick={() => (phase = 'setup')}>{tr('Export again')}</Button>
+      <Button variant="primary" onclick={() => (open = false)}>{tr('Done')}</Button>
     {/if}
   {/snippet}
 </Modal>

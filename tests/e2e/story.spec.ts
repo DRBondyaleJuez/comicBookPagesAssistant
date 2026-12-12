@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { createComic, expect, test } from './fixtures';
 
 const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' });
-const sorterOptions = (page: Page) => page.getByRole('listbox', { name: 'Page list' }).getByRole('option');
+const sorterOptions = (page: Page) =>
+  page.getByRole('tree', { name: 'Page list' }).getByRole('treeitem', { level: 2 });
 
 async function tag(page: Page, group: string, value: string) {
   const field = inspector(page).getByLabel(group, { exact: true });

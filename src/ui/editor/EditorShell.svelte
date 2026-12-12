@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { isCbpmFile } from '@services/files';
   import { openCbpmForImport } from '../files/open';
   import { untrack } from 'svelte';
@@ -15,6 +16,7 @@
   import TopBar from './TopBar.svelte';
   import TemplateGallery from '../templates/TemplateGallery.svelte';
   import AssetLibrary from '../assets/AssetLibrary.svelte';
+  import FxGallery from '../fx/FxGallery.svelte';
   import ImageEditor from '../imaging/ImageEditor.svelte';
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
@@ -23,7 +25,14 @@
   import { PageRenderer, type EncodeOptions } from '@services/export';
   import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
   import { WeightState, setWeightContext } from '../stores/weight.svelte';
+  import { PageImageState, setPageImageContext } from '../stores/pageImages.svelte';
+  import ChapterOverview from '../views/ChapterOverview.svelte';
+  import Reader from '../views/Reader.svelte';
   import WeightDashboard from '../metrics/WeightDashboard.svelte';
+  import CommandPalette from '../palette/CommandPalette.svelte';
+  import ShortcutSheet from '../palette/ShortcutSheet.svelte';
+  import Tour from '../tour/Tour.svelte';
+  import { tour } from '../tour/tourState.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -40,11 +49,15 @@
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());
-  // Tests and agents render pages through this hook (returns the size and a hash of the file).
+  // Whole pages at screen size: spread view, onion skin, chapter overview and reader.
+  const pageImages = setPageImageContext(new PageImageState(doc, (hash) => getAssetManager().imageUrl(hash)));
+  $effect(() => () => pageImages.dispose());
+  // Tests and agents render pages through this hook (returns the size and a hash of the file,
+  // and the RGBA at the points asked for, as shares of the width and height).
   if (import.meta.env.DEV) {
     (window as unknown as { cbpmRender?: unknown }).cbpmRender = async (
       pageId: PageId,
-      options: EncodeOptions,
+      { sample, ...options }: EncodeOptions & { sample?: [x: number, y: number][] },
     ) => {
       const renderer = new PageRenderer({ resolveUrl: (hash) => getAssetManager().imageUrl(hash) });
       try {
@@ -52,7 +65,20 @@
         const bitmap = await createImageBitmap(blob);
         const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
         const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-        return { width: bitmap.width, height: bitmap.height, type: blob.type, bytes: blob.size, hash };
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = sample?.map(([x, y]) => [
+          ...ctx.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1).data,
+        ]);
+        return {
+          width: bitmap.width,
+          height: bitmap.height,
+          type: blob.type,
+          bytes: blob.size,
+          hash,
+          pixels,
+        };
       } finally {
         renderer.dispose();
       }
@@ -145,7 +171,7 @@
   async function importFiles(files: File[]) {
     if (!files.length) return;
     if (!editor.assetsOpen && editor.view !== 'storyboard') {
-      editor.templatesOpen = false;
+      editor.templatesOpen = editor.fxOpen = false;
       editor.assetsOpen = true;
     }
     await assets.importFiles(doc, files);
@@ -176,8 +202,14 @@
     void importFiles(files);
   }
 
+  // The first-run tour starts once the sample comic is open and laid out.
+  if (tour.pending) requestAnimationFrame(() => tour.start());
+  $effect(() => () => {
+    if (tour.active) tour.step = null;
+  });
+
   function onkeydown(e: KeyboardEvent) {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || tour.active) return;
     if (handleShortcut(e, doc, editor, actions)) e.preventDefault();
   }
 </script>
@@ -199,7 +231,7 @@
     {#if editor.view === 'storyboard'}
       <Storyboard />
     {:else}
-      <div class="side" style:width="{editor.leftWidth}px">
+      <div class="side" style:width="{editor.leftWidth}px" data-tour="pages">
         <PageSorter />
       </div>
       <Resizer
@@ -207,14 +239,16 @@
         side="left"
         min={180}
         max={420}
-        label="Resize pages panel"
+        label={tr('Resize pages panel')}
         onresize={() => editor.persistLayout()}
       />
-      <div class="canvas-wrap">
+      <div class="canvas-wrap" data-tour="canvas">
         <CanvasArea />
         {#if editor.templatesOpen}<TemplateGallery />{/if}
         {#if editor.assetsOpen}<AssetLibrary />{/if}
+        {#if editor.fxOpen}<FxGallery />{/if}
         {#if editor.weightOpen}<WeightDashboard />{/if}
+        {#if editor.overviewOpen}<ChapterOverview />{/if}
       </div>
     {/if}
     <Resizer
@@ -222,20 +256,24 @@
       side="right"
       min={240}
       max={480}
-      label="Resize inspector"
+      label={tr('Resize inspector')}
       onresize={() => editor.persistLayout()}
     />
-    <div class="side" style:width="{editor.rightWidth}px">
+    <div class="side" style:width="{editor.rightWidth}px" data-tour="inspector">
       <Inspector />
     </div>
   </div>
   <StatusBar />
+  {#if editor.readerOpen}<Reader />{/if}
+  <CommandPalette />
+  <ShortcutSheet />
+  <Tour />
   {#key editor.imageEdit}
     {#if editor.imageEdit}<ImageEditor />{/if}
   {/key}
   {#if fileDrag > 0 && !editor.dropTarget}
     <div class="drop-hint" aria-hidden="true">
-      <span>Drop images to add them to the library, or a .cbpm file to import its pages</span>
+      <span>{tr('Drop images to add them to the library, or a .cbpm file to import its pages')}</span>
     </div>
   {/if}
 </div>

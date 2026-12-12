@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import Crosshair from '@lucide/svelte/icons/crosshair';
   import Pipette from '@lucide/svelte/icons/pipette';
   import Plus from '@lucide/svelte/icons/plus';
@@ -51,10 +52,10 @@
 
 <div class="keys">
   <div class="head">
-    <span class="label">Key colors</span>
+    <span class="label">{tr('Key colors')}</span>
     <span class="count">{keys.length} / {max}</span>
   </div>
-  <div class="swatches" role="listbox" aria-label="Key colors">
+  <div class="swatches" role="listbox" aria-label={tr('Key colors')}>
     {#each keys as k, i (i)}
       <button
         type="button"
@@ -62,7 +63,7 @@
         class="swatch"
         class:on={i === index}
         aria-selected={i === index}
-        aria-label={`Key ${i + 1}: ${k.color}`}
+        aria-label={tr('Key {0}: {1}', i + 1, k.color)}
         style:--swatch={k.color}
         onclick={() => (selected = i)}
       ></button>
@@ -75,7 +76,7 @@
         aria-pressed={mine?.action === 'add'}
         onclick={() => toggle({ adjustmentId: adjustment.id, action: 'add' })}
       >
-        {mine?.action === 'add' ? 'Click the image…' : 'Pick a color'}
+        {mine?.action === 'add' ? tr('Click the image…') : tr('Pick a color')}
       </Button>
     {/if}
   </div>
@@ -87,14 +88,14 @@
         <IconButton
           icon={Pipette}
           size="sm"
-          label="Pick this key's color from the image"
+          label={tr("Pick this key's color from the image")}
           active={mine?.action === 'color'}
           onclick={() => toggle({ adjustmentId: adjustment.id, action: 'color', index })}
         />
-        <IconButton icon={Trash2} size="sm" label="Remove key" onclick={() => remove(index)} />
+        <IconButton icon={Trash2} size="sm" label={tr('Remove key')} onclick={() => remove(index)} />
       </div>
       <Slider
-        label="Tolerance"
+        label={tr('Tolerance')}
         min={0}
         max={100}
         step={1}
@@ -104,7 +105,7 @@
         onchange={(tolerance) => update({ tolerance })}
       />
       <Slider
-        label="Softness"
+        label={tr('Softness')}
         min={0}
         max={100}
         step={1}
@@ -114,11 +115,11 @@
         onchange={(softness) => update({ softness })}
       />
       <Select
-        label="Where"
+        label={tr('Where')}
         value={current.mode}
         options={[
-          { value: 'global', label: 'Everywhere (global)' },
-          { value: 'contiguous', label: 'Connected areas (contiguous)' },
+          { value: 'global', label: tr('Everywhere (global)') },
+          { value: 'contiguous', label: tr('Connected areas (contiguous)') },
         ]}
         onchange={(mode) => update({ mode })}
       />
@@ -126,7 +127,7 @@
         <div class="row">
           <span class="note">
             {current.seeds.length / 2}
-            {current.seeds.length === 2 ? 'seed point' : 'seed points'}
+            {current.seeds.length === 2 ? tr('seed point') : tr('seed points')}
           </span>
           <Button
             icon={Crosshair}
@@ -135,16 +136,16 @@
             aria-pressed={mine?.action === 'seed'}
             onclick={() => toggle({ adjustmentId: adjustment.id, action: 'seed', index })}
           >
-            {mine?.action === 'seed' ? 'Click the image…' : 'Add seed'}
+            {mine?.action === 'seed' ? tr('Click the image…') : tr('Add seed')}
           </Button>
           {#if current.seeds.length}
-            <Button size="sm" variant="ghost" onclick={() => update({ seeds: [] })}>Clear</Button>
+            <Button size="sm" variant="ghost" onclick={() => update({ seeds: [] })}>{tr('Clear')}</Button>
           {/if}
         </div>
       {/if}
     </div>
   {:else}
-    <p class="note">Pick a color on the image to make it transparent.</p>
+    <p class="note">{tr('Pick a color on the image to make it transparent.')}</p>
   {/if}
 </div>
 

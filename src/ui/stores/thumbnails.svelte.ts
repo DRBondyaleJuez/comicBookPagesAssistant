@@ -21,8 +21,8 @@ export class ThumbnailState {
     private readonly doc: DocumentState,
     resolveUrl: (hash: string) => Promise<string | undefined>,
   ) {
-    // Thumbnails are small: images need not be decoded at full size.
-    this.renderer = new PageRenderer({ resolveUrl, maxImageSize: 1024 });
+    // Thumbnails are small: images need not be decoded at full size, nor kept for long.
+    this.renderer = new PageRenderer({ resolveUrl, maxImageSize: 640, maxImageBytes: 96 * 1024 * 1024 });
     this.service = new ThumbnailService(this.renderer, () => this.doc.project);
     this.unsubscribe = this.service.subscribe(() => this.version++);
   }
@@ -41,6 +41,10 @@ export class ThumbnailState {
   /** Asks for a fresh thumbnail of the page if it changed. */
   request(page: Page, settings: ProjectSettings) {
     if (this.owns(page, settings)) this.service.request(page.id as PageId);
+  }
+
+  stats() {
+    return this.service.stats();
   }
 
   dispose() {

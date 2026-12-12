@@ -197,6 +197,10 @@ function transformElement(e: Element, t: ElementTransform) {
       if (e.extrude) e.extrude.depth *= t.size;
       if (e.fill.type === 'pattern') e.fill.size *= t.size;
       break;
+    case 'fx':
+      if (e.effect.kind === 'texture') e.effect.scale *= t.size;
+      else e.effect.thickness *= t.size;
+      break;
     case 'group':
       for (const child of e.children) transformElement(child, t);
       break;

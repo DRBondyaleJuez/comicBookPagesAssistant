@@ -20,6 +20,7 @@ import {
   BorderEffectSchema,
   EdgeIdSchema,
   FillSchema,
+  ShadowSchema,
   NodeIdSchema,
   PageIdSchema,
   PanelIdSchema,
@@ -138,8 +139,11 @@ export const moveDivider = defineCommand({
     dy: z.number().finite(),
     /** Slide parallel to itself instead of letting each end follow on its own. */
     keepAngle: z.boolean(),
+    /** Moves with the same merge key in quick succession become one undo step (arrow keys). */
+    merge: z.string().optional(),
   }),
   label: () => 'Move divider',
+  mergeKey: (p) => (p.merge ? `layout.moveDivider:${p.merge}` : undefined),
   apply: (draft, { pageId, edgeId, dx, dy, keepAngle }) => {
     const { layout, live } = layoutOf(draft, pageId);
     if (!layout.edges.some((e) => e.id === edgeId)) {
@@ -204,6 +208,7 @@ export const updatePanels = defineCommand({
         .optional(),
       cornerRadius: z.number().finite().nonnegative().optional(),
       fill: FillSchema.optional(),
+      shadow: ShadowSchema.nullable().optional(),
       notes: z.string().optional(),
     }),
     merge: z.string().optional(),
@@ -220,6 +225,7 @@ export const updatePanels = defineCommand({
       if (patch.extent) Object.assign(panel.extent, patch.extent);
       if (patch.cornerRadius !== undefined) panel.cornerRadius = patch.cornerRadius;
       if (patch.fill) panel.fill = patch.fill;
+      if (patch.shadow !== undefined) panel.shadow = patch.shadow;
       if (patch.notes !== undefined) panel.notes = patch.notes;
     }
   },

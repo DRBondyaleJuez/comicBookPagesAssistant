@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Next up is Phase 8, starting with 8.1 (command palette, shortcuts and onboarding). The document schema is at version 12.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is next. The document schema is at version 15.
 
 ---
 
@@ -192,7 +192,7 @@ Shared rule for every prompt: *keep `src/core` free of DOM and Svelte imports; e
 | 6 | Lettering | Text, balloons, thought clouds, captions, contain or float |
 | 7 | Export and weight | PNG/JPG/PDF/CBZ/.cbpm export to a folder, size dashboard |
 | ★ | **v1.0 milestone** | Full human workflow from idea to print-ready file |
-| 8 | Polish | Command palette, spread view, comic FX, snapshots, PWA |
+| 8 | Polish | Command palette, spread view, comic FX, gradient and transparency fills, snapshots, PWA |
 | 9 | AI agent interface | Automation API, CLI, MCP server, page DSL, optional assistant |
 | 10 | Quality and release | E2E and visual tests, performance, docs, deployment |
 
@@ -910,7 +910,7 @@ The full human workflow works, from idea, story organization, layout, art and le
 ## Phase 8: Bells and whistles
 
 ### 8.1 Command palette, shortcuts and onboarding
-- [ ] **What it does:** Ctrl+K command palette, a full shortcut set with a cheat sheet, contextual tips and a short first-run tour.
+- [x] **What it does:** Ctrl+K command palette, a full shortcut set with a cheat sheet, contextual tips and a short first-run tour.
 
 **Prompt**
 ```
@@ -923,7 +923,7 @@ Add discoverability features.
 **Commit:** `feat(ux): add command palette, rebindable shortcuts with cheat sheet, tool hints and onboarding tour`
 
 ### 8.2 Views: spreads, reader and onion skin
-- [ ] **What it does:** Facing-page spread view, a full-screen reader mode to preview the comic as a reader would, and an onion skin of the previous page.
+- [x] **What it does:** Facing-page spread view, a full-screen reader mode to preview the comic as a reader would, and an onion skin of the previous page.
 
 **Prompt**
 ```
@@ -935,21 +935,25 @@ Add viewing modes.
 ```
 **Commit:** `feat(views): add spread view, reader mode with guided panel view and onion skin`
 
+**Notes:** Done except the optional two-page spread panels (one layout spanning both pages across the gutter, exported split). That needs a layout model that spans pages and is deferred; it is not scheduled yet. Spreads start where the new project setting says (page 1 alone, or pairs from page 1), which the print PDF spreads now follow too (schema 13).
+
 ### 8.3 Comic FX
-- [ ] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, gradients, panel drop shadows and paper textures.
+- [x] **What it does:** Comic effects: speed lines and focus lines, halftone/screentone fills, panel drop shadows and paper textures. Gradient fills are in 8.7.
 
 **Prompt**
 ```
 Add comic effect generators (as elements or panel fills, all vector or procedural so they scale):
 - Focus lines (radial, with center point handle, density, thickness variation, inner clear radius) and speed lines (parallel, angle, taper), clipped to a panel or free.
 - Halftone/screentone: dot, line and noise patterns with LPI, angle and value; as a fill for panels/shapes or as an adjustment ("halftone this image").
-- Gradient fills (linear/radial) for panels and backgrounds; panel drop shadow; paper texture overlay (procedural noise) with blend mode.
+- Panel drop shadow; paper texture overlay (procedural noise) with blend mode. (Gradient fills moved to 8.7.)
 - Effects presets gallery.
 ```
-**Commit:** `feat(fx): add focus and speed lines, halftone screentones, gradients, shadows and paper textures`
+**Commit:** `feat(fx): add focus and speed lines, halftone screentones, shadows and paper textures`
+
+**Notes:** Focus/speed lines and paper textures are a new `fx` element (clipped to a panel, following it when the layout changes); screentones are a `tone` fill for panels and shapes; halftone is an image adjustment (CPU and WebGL); panels gained drop shadows (schema 14). The effects gallery is in the toolbar (Shift+F). Agents use `fx.add`, `fx.update`, and `layout.updatePanels` / `shape.update` for tones and shadows.
 
 ### 8.4 History panel and snapshots
-- [ ] **What it does:** A visual undo history, named snapshots (versions) you can preview and restore, and crash recovery.
+- [x] **What it does:** A visual undo history, named snapshots (versions) you can preview and restore, and crash recovery.
 
 **Prompt**
 ```
@@ -960,8 +964,10 @@ Add history and versioning.
 ```
 **Commit:** `feat(history): add history panel, named and automatic snapshots and crash recovery`
 
+**Notes:** The History tab in the inspector lists undo steps (newest first, undone ones in italics) with an icon for who made them; clicking one undoes or redoes to it (`DocumentStore.jumpTo`). Versions live in their own IndexedDB table (database version 3) with a cover thumbnail; they are kept with the project's images, deleted and restored with it. Automatic versions are taken after 30 minutes of active editing (idle pauses over 2 minutes don't count), before `layout.applyTemplate`, `settings.update`, `script.import`, `project.importFile` and `project.restore`, and when an agent starts working after 10 quiet minutes; the retention setting prunes only automatic ones. Restoring is the `project.restore` command (one undo step). After a crash (no normal page exit recorded) the editor asks whether to recover the unsaved copy or open the saved one, and keeps the other as a version; a plain reload or tab close mid-save keeps the unsaved copy without asking. "Save version…" is in the File menu and palette (Ctrl+Alt+S).
+
 ### 8.5 PWA, file handling and performance
-- [ ] **What it does:** Installable offline app that opens `.cbpm` files by double-click, with performance work for large projects.
+- [x] **What it does:** Installable offline app that opens `.cbpm` files by double-click, with performance work for large projects.
 
 **Prompt**
 ```
@@ -972,8 +978,10 @@ Make the app installable and fast.
 ```
 **Commit:** `feat(app): add PWA install with .cbpm file handling and performance work for large projects`
 
+**Notes:** vite-plugin-pwa precaches the app shell, workers and bundled fonts (about 5 MB); production builds register the service worker and show a "new version" toast with Reload. The manifest's `file_handlers` open `.cbpm` files through `launchQueue` (Chrome and Edge, installed app). Icons are rendered from the favicon by `tools/icons/render-icons.mjs`. Performance: the canvas already draws only the current page; it now decodes images at the detail level the screen needs (2560 px halving down to 256 px), and decoded images live in a memory-capped LRU (`@core/perf`, 384 MB on the canvas, 96 MB for thumbnails) that never evicts images of the page being drawn. Page thumbnails draw nothing until scrolled near. `?perf` shows an overlay with FPS, draw times and cache sizes. `npm run perf` generates a 300-page, 2,000-image project and measures it: divider drag and panning keep frame p95 at one 60 Hz vsync (16.7 ms), canvas draw p95 under 1 ms, opening takes about 0.6 s. Thumbnails still render on the main thread in idle time (Konva needs the DOM); imaging, PDF, ZIP and image import already run in workers.
+
 ### 8.6 Internationalization and accessibility
-- [ ] **What it does:** English and Spanish interface, keyboard-complete workflows and screen-reader labels.
+- [x] **What it does:** English and Spanish interface, keyboard-complete workflows and screen-reader labels.
 
 **Prompt**
 ```
@@ -983,6 +991,43 @@ Add i18n and accessibility.
 - High-contrast theme variant.
 ```
 **Commit:** `feat(i18n): add English/Spanish localization, keyboard-complete workflows and a11y audit`
+
+**Notes:** The English text is the message key; the Spanish catalog is `src/ui/i18n/es.ts` (loaded only when needed). Markup uses `tr('…', args)`, where a missing translation is a type error; text built in scripts and the core (command names, toasts, errors, presets) stays English there and goes through `tx()` when shown. `tools/i18n/messages.mjs` finds that text for `tests/unit/ui/i18n.test.ts`, so a new message without Spanish fails the tests. The app starts in the browser's language; App settings (home screen, File menu, palette) has Language and Theme (dark, light, high contrast). Dates, sizes and fields follow the language, including decimal commas. On the canvas, Tab goes through panels, elements and dividers, and arrows nudge elements or move a divider. With a drawing tool, or after C, the arrows move a keyboard pointer: Enter clicks, Space starts and ends a drag, Tab jumps to nodes and handles. A live region announces undo, redo, saves and what Tab selects. axe runs in Playwright on the home screen, editor, palette, dialogs and storyboard in the three themes with no serious or critical problems; that raised the contrast of secondary text and darkened the light theme's accent. Comic content, agent-facing errors and the developer overlays stay in English.
+
+### 8.7 Gradient fills everywhere
+- [x] **What it does:** Like PowerPoint's shape fill: any background (page, panel, free shape, frame shape, text box, balloon, SFX) can be a solid color or a gradient, from one shared fill picker. Gradients can be linear or radial, with any number of color stops, each with its own position and transparency.
+
+**Prompt**
+```
+Generalize gradient fills and give every fill the same picker.
+- Model: replace the two-color gradient in Fill with { type: 'gradient', kind: 'linear' | 'radial', stops: [{ offset, color }] (2–8 stops, offsets sorted 0–1, colors with alpha), angle (linear, degrees), center and radius (radial, normalized to the box, default centered) }. Migrate existing two-color gradients (from, to, angle) in a schema migration, and keep SFX gradient stops working.
+- Where it applies: page background, layout panels, free shapes (including frame shapes), text boxes, balloons and SFX fills. Gradients are relative to the element's box, so they follow resizing and reshaping.
+- Shared FillPicker component in the inspector with tabs None / Solid / Gradient / Image. The gradient editor is a bar with draggable stops, click to add a stop, Delete to remove one, a color picker per stop, angle dial, reverse and swap buttons, and a canvas handle for radial center and radius.
+- Presets: a built-in set of gradients plus project-level saved gradients (same idea as text styles).
+- Rendering: canvas, thumbnails and the export renderer draw the same gradient (Konva linear and radial gradients).
+- Commands: one generic `fill.set` command with a Zod payload for every target kind; a drag on a stop is one undo step.
+- Tests: unit tests for stop validation, migration of the old two-color gradient and offset ordering; a pixel test that a page background gradient renders the same in the export; e2e: set a panel and a page background to gradients and check them in the export.
+```
+**Commit:** `feat(fill): add linear and radial gradient fills with color stops and transparency for every background`
+
+**Notes:** Schema 15: one `Gradient` (linear or radial, 2–8 stops with alpha, angle, center, radius) replaces the old two-color gradient and the SFX stops, text boxes gain a background `fill`, and the project keeps saved `gradients`. The math and the 12 built-in presets are in `@core/fill`; `src/canvas/gradient.ts` draws them for the editor, export and raster thumbnails, and the SVG sketch uses the same geometry. A radius of 1 reaches the corners of the box from its middle. Agents use `fill.set` (any mix of `background`, `panel` and `element` targets) and `gradient.add` / `rename` / `remove`. The shared `FillPicker` replaces the old fill controls for panels, shapes, text boxes, balloons, SFX (image = tiled pattern) and the page, and also has a Tone tab for screentones; solid colors can be translucent too. With a radial gradient open, its center and radius can be dragged on the page. Merge keys containing `drag:` make a whole pointer drag one undo step however long it pauses. Balloons with a translucent fill are drawn in layers so the outline's inner half never shows through; the bridge between linked balloons still assumes an opaque fill. Transparent exports leave out page colors and gradients.
+
+### 8.8 Transparency gradients on image fills
+- [x] **What it does:** Fade an image that is the background of a shape, a panel or the page from opaque to transparent along a gradient, the way PowerPoint fades a picture's transparency, plus a flat transparency slider.
+
+**Prompt**
+```
+Add a transparency mask to image fills.
+- ImageFill gains an optional `transparency`: { opacity: 0–1 } for a flat value, and/or `fade`: { kind: 'linear' | 'radial', stops: [{ offset, alpha: 0–1 }], angle, center, radius }. Only alpha changes; the asset is never altered.
+- Editor: under Image in the fill picker, a Transparency section with the same stop bar as 8.7 (alpha instead of color), a slider, and presets: fade from bottom, fade from top, fade from edges (radial vignette), fade from left and right. Reverse button.
+- Drawing: the image is drawn to an offscreen canvas with the mask applied (destination-in), after the Phase 5 adjustments and the crop framing, and the result is cached per asset, adjustments, framing and mask. Export and thumbnails use the same path.
+- Works on frame shapes, free shapes with image fills, layout panels and the page background.
+- Undo, autosave and .cbpm round trips keep the mask; the mask is part of the document, not of the asset.
+- Tests: unit tests for stop interpolation and clamping, and for the flat opacity combined with the fade; a pixel test that the top and bottom of a faded image have the expected alpha in the export; e2e: fade an image in a frame shape and check the result in the preview.
+```
+**Commit:** `feat(fill): add transparency gradients and opacity for image fills on shapes, panels and backgrounds`
+
+**Notes:** `ImageFill` already had a flat `opacity`, so it stays the only opacity and the new optional field is just `fade` (no new schema version; files without it are unchanged). Fade math and the four presets are in `@core/fill/fade.ts`, sharing the gradient geometry of 8.7. `image.updateFill` takes `fade` in its patch (null removes it) and `fill.set` takes whole image fills. `paintImageFill` applies the mask, so panels, shapes, balloons, the page background, floating images, thumbnails and exports all fade the same way; the editor keeps masked copies in `FadeCache` (`src/canvas/fade.ts`), and exports mask as they draw. The fade belongs to the frame, not the picture: cropping moves the image under it. The controls are under Image in the fill picker when one item is selected, and in the image inspector for floating images. An image in a balloon covers the body, not the tail (as before).
 
 ---
 
@@ -1141,7 +1186,8 @@ Set up releases.
 | Export project or page as native format (reopenable), JPG, PNG, PDF | 7.2, 7.3, 7.4 |
 | Store exports in a selectable folder | 7.2 (File System Access API) |
 | Show how heavy the comic is and the exported weight | 7.5 |
-| Easy, intuitive, good-looking, with extras | 0.2, 8.1–8.6, 6.4, 6.5, 3.5 |
+| Gradient colors for any background, like PowerPoint; transparency gradients on images in shape backgrounds | 8.7, 8.8 |
+| Easy, intuitive, good-looking, with extras | 0.2, 8.1–8.8, 6.4, 6.5, 3.5 |
 
 ---
 

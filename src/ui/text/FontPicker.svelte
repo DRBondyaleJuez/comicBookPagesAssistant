@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Settings2 from '@lucide/svelte/icons/settings-2';
   import { fontStack, projectFontFamilies, type FontFamilyInfo } from '@core/text';
@@ -105,14 +106,14 @@
         bind:this={search}
         bind:value={query}
         class="search"
-        placeholder="Search fonts…"
-        aria-label="Search fonts"
+        placeholder={tr('Search fonts…')}
+        aria-label={tr('Search fonts')}
         aria-controls="{id}-list"
         aria-activedescendant={shown[active] ? `${id}-opt-${active}` : undefined}
         oninput={() => (active = 0)}
         {onkeydown}
       />
-      <div class="list" id="{id}-list" role="listbox" aria-label="Fonts" tabindex="-1">
+      <div class="list" id="{id}-list" role="listbox" aria-label={tr('Fonts')} tabindex="-1">
         {#each groups as group (group.title)}
           {#if group.fonts.length}
             <div class="group" role="presentation">{group.title}</div>
@@ -136,7 +137,7 @@
             {/each}
           {/if}
         {/each}
-        {#if !shown.length}<p class="empty">No font matches.</p>{/if}
+        {#if !shown.length}<p class="empty">{tr('No font matches.')}</p>{/if}
       </div>
       {#if onmanage}
         <button
@@ -147,7 +148,8 @@
             onmanage();
           }}
         >
-          <Settings2 size={14} aria-hidden="true" /> Manage fonts…
+          <Settings2 size={14} aria-hidden="true" />
+          {tr('Manage fonts…')}
         </button>
       {/if}
     </div>

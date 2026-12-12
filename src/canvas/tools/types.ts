@@ -14,6 +14,7 @@ import type {
   ShapeKind,
   TextElement,
 } from '@core/model';
+import type { RadialHandle } from './gradientHandle';
 import type { CropView } from '../cropHandles';
 import type { Renderer } from '../renderer';
 import type { SnapSettings } from './snapping';
@@ -65,6 +66,8 @@ export interface ToolContext {
   /** The polygon or path whose points are being edited, if any. */
   readonly editingShapeId: ElementId | null;
   setEditingShape(id: ElementId | null): void;
+  /** The radial gradient being edited in the fill picker, whose handles can be dragged. */
+  readonly gradientHandle: RadialHandle | null;
   /** The image being reframed in crop mode, if any. */
   readonly crop: CropView | null;
   /** Previews a new framing for the image in crop mode. */

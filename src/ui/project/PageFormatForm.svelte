@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import {
     PAGE_PRESETS,
     checkSettings,
@@ -51,7 +52,7 @@
 
 <div class="form">
   <fieldset>
-    <legend>Size preset</legend>
+    <legend>{tr('Size preset')}</legend>
     <div class="presets">
       {#each PAGE_PRESETS as preset (preset.id)}
         {@const ratio = preset.width / preset.height}
@@ -63,17 +64,17 @@
           onclick={() => choosePreset(preset)}
         >
           <span class="shape" style:aspect-ratio={ratio} style:height="28px"></span>
-          <span class="pname">{preset.name}</span>
-          <span class="pdesc">{preset.description}</span>
+          <span class="pname">{tx(preset.name)}</span>
+          <span class="pdesc">{tx(preset.description)}</span>
         </button>
       {/each}
     </div>
   </fieldset>
 
   <div class="grid">
-    <Select label="Units" bind:value={settings.unit} options={unitOptions} />
+    <Select label={tr('Units')} bind:value={settings.unit} options={unitOptions} />
     <NumberField
-      label="Resolution"
+      label={tr('Resolution')}
       unit="DPI"
       value={settings.dpi}
       min={36}
@@ -84,7 +85,7 @@
       onchange={(v) => (settings = { ...settings, dpi: Math.round(v) })}
     />
     <NumberField
-      label="Width"
+      label={tr('Width')}
       unit={settings.unit}
       value={show(settings.width)}
       min={0.01}
@@ -94,7 +95,7 @@
       onchange={(v) => setSize('width', v)}
     />
     <NumberField
-      label="Height"
+      label={tr('Height')}
       unit={settings.unit}
       value={show(settings.height)}
       min={0.01}
@@ -104,7 +105,7 @@
       onchange={(v) => setSize('height', v)}
     />
     <NumberField
-      label="Bleed"
+      label={tr('Bleed')}
       unit={settings.unit}
       value={show(settings.bleed)}
       min={0}
@@ -114,7 +115,7 @@
       onchange={(v) => (settings = { ...settings, bleed: mm(v) })}
     />
     <NumberField
-      label="Gutter"
+      label={tr('Gutter')}
       unit={settings.unit}
       value={show(settings.defaultGutter)}
       min={0}
@@ -127,12 +128,12 @@
 
   <fieldset>
     <legend>
-      Permanent padding <span class="hint">(same on every page)</span>
-      <button type="button" class="link" onclick={resetPadding}>Reset</button>
+      {tr('Permanent padding')} <span class="hint">{tr('(same on every page)')}</span>
+      <button type="button" class="link" onclick={resetPadding}>{tr('Reset')}</button>
     </legend>
     <div class="grid four">
       <NumberField
-        label="Top"
+        label={tr('Top')}
         unit={settings.unit}
         value={show(settings.padding.top)}
         min={0}
@@ -142,7 +143,7 @@
         onchange={(v) => setPadding(['top'], v)}
       />
       <NumberField
-        label="Bottom"
+        label={tr('Bottom')}
         unit={settings.unit}
         value={show(settings.padding.bottom)}
         min={0}
@@ -152,7 +153,7 @@
         onchange={(v) => setPadding(['bottom'], v)}
       />
       <NumberField
-        label="Left"
+        label={tr('Left')}
         unit={settings.unit}
         value={show(settings.padding.left)}
         min={0}
@@ -162,7 +163,7 @@
         onchange={(v) => setPadding(['left'], v)}
       />
       <NumberField
-        label="Right"
+        label={tr('Right')}
         unit={settings.unit}
         value={show(settings.padding.right)}
         min={0}
@@ -180,7 +181,7 @@
     </ul>
   {/if}
   {#if issueFor('dpi') === undefined && settings.dpi < 300 && settings.unit !== 'px'}
-    <p class="note">Print usually needs 300 DPI or more.</p>
+    <p class="note">{tr('Print usually needs 300 DPI or more.')}</p>
   {/if}
 </div>
 

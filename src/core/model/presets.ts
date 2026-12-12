@@ -156,6 +156,7 @@ export function settingsFromPreset(
     padding: defaultPadding(preset.width, preset.height),
     defaultGutter: round1(Math.min(preset.width, preset.height) * 0.025),
     readingDirection: preset.readingDirection,
+    firstPageAlone: true,
     presetId: preset.id,
     ...overrides,
   };

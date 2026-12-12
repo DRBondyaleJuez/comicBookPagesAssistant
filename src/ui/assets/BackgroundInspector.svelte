@@ -1,34 +1,28 @@
 <script lang="ts">
-  import { setPageBackground } from '@core/commands';
+  import { tr } from '@ui/i18n';
   import type { Page } from '@core/model';
-  import { ColorPicker, Panel } from '../components';
-  import { getDocumentContext } from '../stores/document.svelte';
+  import { Panel } from '../components';
+  import FillPicker from '../fill/FillPicker.svelte';
   import ImageFillInspector from './ImageFillInspector.svelte';
 
   let { page }: { page: Page } = $props();
-
-  const doc = getDocumentContext();
-  const color = $derived(page.background.type === 'color' ? page.background.color : '#ffffff');
 </script>
 
+<Panel title={tr('Background')}>
+  <div class="stack">
+    <FillPicker
+      pageId={page.id}
+      targets={[{ kind: 'background' }]}
+      fill={page.background}
+      colorLabel={tr('Paper color')}
+    />
+    {#if page.background.type !== 'image'}
+      <p class="hint">{tr('Drop an image on the page outside the panels to use it as the background.')}</p>
+    {/if}
+  </div>
+</Panel>
 {#if page.background.type === 'image'}
   <ImageFillInspector pageId={page.id} target={{ kind: 'background' }} image={page.background.image} />
-{:else}
-  <Panel title="Background">
-    <div class="stack">
-      <ColorPicker
-        label="Paper color"
-        value={color}
-        onchange={(c) =>
-          doc.run(setPageBackground, {
-            pageId: page.id,
-            background: { type: 'color', color: c },
-            merge: `bg-${page.id}`,
-          })}
-      />
-      <p class="hint">Drop an image on the page outside the panels to use it as the background.</p>
-    </div>
-  </Panel>
 {/if}
 
 <style>

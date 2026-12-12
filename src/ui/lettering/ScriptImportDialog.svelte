@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { importScript } from '@core/commands';
   import { parseScript, planScript, type PlannedPage } from '@core/lettering';
   import { orderedPageIds, type ChapterId, type PageId } from '@core/model';
@@ -37,12 +38,16 @@ LEO (SHOUT): Look out!`;
   const chapter = $derived(doc.project.chapters.find((c) => c.id === chapterId));
   const pageNumber = $derived(new Map(orderedPageIds(doc.project).map((id, i) => [id, i + 1])));
   const chapterOptions = $derived(
-    doc.project.chapters.map((c) => ({ value: c.id, label: c.title || 'Untitled' })),
+    doc.project.chapters.map((c) => ({ value: c.id, label: c.title || tr('Untitled'), raw: true })),
   );
   const pageOptions = $derived(
     (chapter?.pageIds ?? []).map((id) => {
       const p = doc.project.pages[id];
-      return { value: id, label: `Page ${pageNumber.get(id)}${p?.title ? ` · ${p.title}` : ''}` };
+      return {
+        value: id,
+        label: `${tr('Page {0}', pageNumber.get(id))}${p?.title ? ` · ${p.title}` : ''}`,
+        raw: true,
+      };
     }),
   );
   const start = $derived(
@@ -59,10 +64,10 @@ LEO (SHOUT): Look out!`;
 
   function describe(p: PlannedPage): string {
     const parts: string[] = [];
-    if (p.balloons) parts.push(`${p.balloons} balloon${p.balloons === 1 ? '' : 's'}`);
-    if (p.captions) parts.push(`${p.captions} caption${p.captions === 1 ? '' : 's'}`);
-    if (p.sfx) parts.push(`${p.sfx} SFX`);
-    return parts.join(', ') || 'no lettering';
+    if (p.balloons) parts.push(tr('{0} balloon{1}', p.balloons, p.balloons === 1 ? '' : 's'));
+    if (p.captions) parts.push(tr('{0} caption{1}', p.captions, p.captions === 1 ? '' : 's'));
+    if (p.sfx) parts.push(tr('{0} SFX', p.sfx));
+    return parts.join(', ') || tr('no lettering');
   }
 
   function run() {
@@ -81,70 +86,79 @@ LEO (SHOUT): Look out!`;
   }
 </script>
 
-<Modal bind:open title="Import script" width="820px">
+<Modal bind:open title={tr('Import script')} width="820px">
   <div class="body">
     <div class="left">
       <label class="field" for="{uid}-script">
-        <span>Script</span>
+        <span>{tr('Script')}</span>
         <textarea id="{uid}-script" rows="16" bind:value={script} placeholder={EXAMPLE} spellcheck="true"
         ></textarea>
       </label>
       <p class="note">
-        Start pages with <code>PAGE 1</code> and panels with <code>PANEL 1</code>. Lines are
-        <code>NAME: words</code>, <code>NAME (WHISPER): …</code> (also THOUGHT, SHOUT, RADIO),
-        <code>CAPTION: …</code> and <code>SFX: …</code>.
+        {tr('Start pages with')} <code>PAGE 1</code>
+        {tr('and panels with')} <code>PANEL 1</code>{tr('. Lines are')}
+        <code>NAME: words</code>, <code>NAME (WHISPER): …</code>
+        {tr('(also THOUGHT, SHOUT, RADIO),')}
+        <code>CAPTION: …</code>
+        {tr('and')} <code>SFX: …</code>.
       </p>
     </div>
     <div class="right">
       <div class="target">
         <Select
-          label="Chapter"
+          label={tr('Chapter')}
           value={chapterId}
           options={chapterOptions}
           onchange={(v) => (chapterId = v)}
         />
         <Select
-          label="Script page 1 goes on"
+          label={tr('Script page 1 goes on')}
           value={start ?? ''}
           options={pageOptions}
           onchange={(v) => (startPageId = v)}
         />
       </div>
-      <h3>Preview</h3>
+      <h3>{tr('Preview')}</h3>
       {#if plan && plan.pages.length}
-        <ul class="plan" aria-label="Import preview">
+        <ul class="plan" aria-label={tr('Import preview')}>
           {#each plan.pages as p, i (i)}
             <li>
               <strong>
-                Script page {p.number} →
-                {p.pageId ? `page ${pageNumber.get(p.pageId)}` : 'new page'}
+                {tr(
+                  'Script page {0} → {1}',
+                  p.number,
+                  p.pageId ? tr('page {0}', pageNumber.get(p.pageId)) : tr('new page'),
+                )}
               </strong>
-              <span>{describe(p)} in {p.needed} panel{p.needed === 1 ? '' : 's'}</span>
+              <span>{tr('{0} in {1} panel{2}', describe(p), p.needed, p.needed === 1 ? '' : 's')}</span>
               {#if p.template}
                 <span class={p.replacesContent ? 'warn' : ''}>
-                  Layout becomes "{p.template.name}" ({p.template.panels} panels){p.replacesContent
-                    ? ', replacing its dividers'
-                    : ''}
+                  {tr(
+                    'Layout becomes "{0}" ({1} panels){2}',
+                    tx(p.template.name),
+                    p.template.panels,
+                    p.replacesContent ? tr(', replacing its dividers') : '',
+                  )}
                 </span>
               {/if}
               {#if p.existingLettering}
-                <span>Keeps the {p.existingLettering} balloons and text already there</span>
+                <span>{tr('Keeps the {0} balloons and text already there', p.existingLettering)}</span>
               {/if}
             </li>
           {/each}
         </ul>
         {#if plan.newPages}
           <p class="note">
-            Adds {plan.newPages} page{plan.newPages === 1 ? '' : 's'} at the end of the chapter.
+            {tr('Adds {0} page{1} at the end of the chapter.', plan.newPages, plan.newPages === 1 ? '' : 's')}
           </p>
         {/if}
       {:else}
-        <p class="note">Paste or type a script to see what it will add.</p>
+        <p class="note">{tr('Paste or type a script to see what it will add.')}</p>
       {/if}
       {#if plan?.warnings.length}
-        <ul class="warnings" aria-label="Script warnings">
+        <ul class="warnings" aria-label={tr('Script warnings')}>
           {#each plan.warnings as w, i (i)}
-            <li>{w.line ? `Line ${w.line}: ` : ''}{w.message}</li>
+            <li>{w.line ? `${tr('Line {0}:', w.line)} ` : ''}{tx(w.message)}</li>
           {/each}
         </ul>
       {/if}
@@ -152,8 +166,8 @@ LEO (SHOUT): Look out!`;
   </div>
 
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-    <Button variant="primary" disabled={!canImport} onclick={run}>Import</Button>
+    <Button variant="ghost" onclick={() => (open = false)}>{tr('Cancel')}</Button>
+    <Button variant="primary" disabled={!canImport} onclick={run}>{tr('Import')}</Button>
   {/snippet}
 </Modal>
 

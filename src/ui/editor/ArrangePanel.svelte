@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
+  import { keymap } from '../stores/keymap.svelte';
   import AlignCenterHorizontal from '@lucide/svelte/icons/align-center-horizontal';
   import AlignCenterVertical from '@lucide/svelte/icons/align-center-vertical';
   import AlignEndHorizontal from '@lucide/svelte/icons/align-end-horizontal';
@@ -23,7 +25,6 @@
 
   const editor = getEditorContext();
   const actions = getElementActionsContext();
-  const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+';
 
   const editable = $derived(elements.filter((e) => !e.locked));
   const key = $derived(elements.find((e) => e.id === editor.selectedElementIds[0]));
@@ -78,15 +79,15 @@
   ];
 </script>
 
-<Panel title="Arrange">
+<Panel title={tr('Arrange')}>
   <div class="stack">
     <Select
-      label="Align to"
+      label={tr('Align to')}
       value={editor.alignTo}
       options={targets}
       onchange={(v: AlignTarget) => (editor.alignTo = v)}
     />
-    <div class="row" role="group" aria-label="Align">
+    <div class="row" role="group" aria-label={tr('Align')}>
       {#each ALIGN as a (a.edge)}
         <IconButton
           icon={a.icon}
@@ -97,7 +98,7 @@
         />
       {/each}
     </div>
-    <div class="row" role="group" aria-label="Distribute">
+    <div class="row" role="group" aria-label={tr('Distribute')}>
       {#each DISTRIBUTE as d (d.label)}
         <IconButton
           icon={d.icon}
@@ -108,11 +109,17 @@
         />
       {/each}
       <span class="spacer"></span>
-      <IconButton icon={Group} label="Group" shortcut="{mod}G" size="sm" onclick={() => actions.group()} />
+      <IconButton
+        icon={Group}
+        label={tr('Group')}
+        shortcut={keymap.label('arrange.group')}
+        size="sm"
+        onclick={() => actions.group()}
+      />
       <IconButton
         icon={Ungroup}
-        label="Ungroup"
-        shortcut="{mod}Shift+G"
+        label={tr('Ungroup')}
+        shortcut={keymap.label('arrange.ungroup')}
         size="sm"
         disabled={!hasGroup}
         onclick={() => actions.ungroup()}

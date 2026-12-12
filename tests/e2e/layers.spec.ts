@@ -28,7 +28,7 @@ test('rows and canvas share the selection', async ({ page }) => {
   await createComic(page);
   await addShapes(page);
   const tree = await openLayers(page);
-  await expect(tree.getByRole('treeitem')).toHaveCount(4); // 2 shapes, 1 panel, background
+  await expect(tree.getByRole('treeitem', { level: 2 })).toHaveCount(4); // 2 shapes, 1 panel, background
   await tree.getByRole('treeitem', { name: 'Rectangle' }).first().click();
   await expect.poll(() => selection(page)).toEqual(['el_b']); // the top row is the top of the stack
 

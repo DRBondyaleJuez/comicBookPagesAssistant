@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Info from '@lucide/svelte/icons/info';
@@ -11,12 +12,12 @@
   const iconFor = (k: ToastKind) => icons[k];
 </script>
 
-<div class="toaster" role="region" aria-label="Notifications" aria-live="polite">
+<div class="toaster" role="region" aria-label={tr('Notifications')} aria-live="polite">
   {#each toasts.items as t (t.id)}
     {@const Icon = iconFor(t.kind)}
     <div class="toast {t.kind}" transition:fly={{ y: 12, duration: 180 }}>
       <Icon size={16} aria-hidden="true" />
-      <span class="msg">{t.message}</span>
+      <span class="msg">{tx(t.message)}</span>
       {#if t.action}
         <button
           type="button"
@@ -26,10 +27,10 @@
             toasts.dismiss(t.id);
           }}
         >
-          {t.action.label}
+          {tx(t.action.label)}
         </button>
       {/if}
-      <button type="button" class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(t.id)}>
+      <button type="button" class="close" aria-label={tr('Dismiss')} onclick={() => toasts.dismiss(t.id)}>
         <X size={14} aria-hidden="true" />
       </button>
     </div>

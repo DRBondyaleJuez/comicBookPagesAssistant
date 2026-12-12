@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { bleedRect, liveArea, type ProjectSettings } from '@core/model';
 
   /** Live diagram of the page format: trim, bleed, padding and an example gutter. */
@@ -35,7 +36,7 @@
   <svg
     viewBox="{bleed.x - hair * 4} {bleed.y - hair * 4} {bleed.width + hair * 8} {bleed.height + hair * 8}"
     role="img"
-    aria-label="Page format preview"
+    aria-label={tr('Page format preview')}
   >
     <rect
       x={bleed.x}
@@ -71,9 +72,9 @@
     {/if}
   </svg>
   <figcaption>
-    <span><i class="sw bleed"></i>Bleed</span>
-    <span><i class="sw trim"></i>Trim</span>
-    <span><i class="sw live"></i>Live area</span>
+    <span><i class="sw bleed"></i>{tr('Bleed')}</span>
+    <span><i class="sw trim"></i>{tr('Trim')}</span>
+    <span><i class="sw live"></i>{tr('Live area')}</span>
   </figcaption>
 </figure>
 

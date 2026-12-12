@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { setPageNotes, setPageStatus, setPageTags, setPageTitle } from '@core/commands';
   import {
     TAG_GROUPS,
@@ -35,12 +36,12 @@
 </script>
 
 {#if page}
-  <Panel title="Page {pageNumber(doc.project, pageId)}">
+  <Panel title={tr('Page {0}', pageNumber(doc.project, pageId))}>
     <label class="field">
-      <span>Title</span>
+      <span>{tr('Title')}</span>
       <input
         type="text"
-        placeholder="Untitled page"
+        placeholder={tr('Untitled page')}
         value={page.title}
         oninput={(e) => doc.run(setPageTitle, { pageId, title: e.currentTarget.value })}
         onblur={() => doc.store.breakMerge()}
@@ -52,38 +53,38 @@
     />
     <div class="field">
       <div class="notes-head">
-        <label for="{uid}-notes">Notes</label>
-        <div class="seg" role="group" aria-label="Notes view">
+        <label for="{uid}-notes">{tr('Notes')}</label>
+        <div class="seg" role="group" aria-label={tr('Notes view')}>
           <button type="button" aria-pressed={!previewNotes} onclick={() => (previewNotes = false)}>
-            Write
+            {tr('Write')}
           </button>
           <button type="button" aria-pressed={previewNotes} onclick={() => (previewNotes = true)}>
-            Preview
+            {tr('Preview')}
           </button>
         </div>
       </div>
       {#if previewNotes}
-        <div class="preview" aria-label="Notes preview">
+        <div class="preview" aria-label={tr('Notes preview')}>
           {#if page.notes.trim()}
             <!-- renderMarkdown escapes all input and emits only a fixed set of tags. -->
             <!-- eslint-disable-next-line svelte/no-at-html-tags -->
             {@html renderMarkdown(page.notes)}
           {:else}
-            <p class="empty">No notes yet.</p>
+            <p class="empty">{tr('No notes yet.')}</p>
           {/if}
         </div>
       {:else}
         <textarea
           id="{uid}-notes"
           rows="7"
-          placeholder="What happens on this page? Markdown works: **bold**, *italic*, - lists"
+          placeholder={tr('What happens on this page? Markdown works: **bold**, *italic*, - lists')}
           value={page.notes}
           oninput={(e) => doc.run(setPageNotes, { pageId, notes: e.currentTarget.value })}
           onblur={() => doc.store.breakMerge()}></textarea>
       {/if}
     </div>
   </Panel>
-  <Panel title="Tags">
+  <Panel title={tr('Tags')}>
     {#each TAG_GROUPS as group (group)}
       <TagInput
         label={TAG_GROUP_LABELS[group]}

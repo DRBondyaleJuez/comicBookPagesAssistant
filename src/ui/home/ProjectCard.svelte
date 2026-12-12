@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import Copy from '@lucide/svelte/icons/copy';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import FileArchive from '@lucide/svelte/icons/file-archive';
@@ -54,7 +55,7 @@
 </script>
 
 <article class="card" oncontextmenu={openMenu}>
-  <button type="button" class="cover" onclick={onopen} aria-label="Open {summary.name}">
+  <button type="button" class="cover" onclick={onopen} aria-label={tr('Open {0}', summary.name)}>
     <span class="page" style:aspect-ratio={aspect}>
       {#if summary.cover}
         <PageThumbnail page={summary.cover} settings={summary.settings} />
@@ -67,7 +68,7 @@
         bind:this={input}
         class="rename"
         value={summary.name}
-        aria-label="Project name"
+        aria-label={tr('Project name')}
         onkeydown={(e) => {
           if (e.key === 'Enter') finishRename(true);
           if (e.key === 'Escape') finishRename(false);
@@ -79,14 +80,16 @@
     {/if}
     <p>
       {summary.pageCount}
-      {summary.pageCount === 1 ? 'page' : 'pages'} · {summary.chapterCount}
-      {summary.chapterCount === 1 ? 'chapter' : 'chapters'}
+      {summary.pageCount === 1 ? tr('page') : tr('pages')} · {summary.chapterCount}
+      {summary.chapterCount === 1 ? tr('chapter') : tr('chapters')}
     </p>
-    <p class="muted">Edited {formatRelativeTime(summary.updatedAt)} · {formatBytes(summary.bytes)}</p>
+    <p class="muted">
+      {tr('Edited {0} · {1}', formatRelativeTime(summary.updatedAt), formatBytes(summary.bytes))}
+    </p>
     <div class="more">
       <IconButton
         icon={Ellipsis}
-        label="More actions for {summary.name}"
+        label={tr('More actions for {0}', summary.name)}
         size="sm"
         onclick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -97,7 +100,7 @@
   </div>
 </article>
 
-<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} {items} label="Project actions" />
+<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} {items} label={tr('Project actions')} />
 
 <style>
   .card {

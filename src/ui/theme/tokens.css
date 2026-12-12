@@ -1,6 +1,7 @@
 /*
  * Design tokens. Components read these custom properties only.
- * Dark ("ink") is the default; light ("paper") is applied with [data-theme='light'].
+ * Dark ("ink") is the default; light ("paper") is applied with [data-theme='light']
+ * and high contrast with [data-theme='contrast'] (it keeps the dark data colors).
  */
 :root,
 [data-theme='dark'] {
@@ -8,6 +9,8 @@
 
   /* Surfaces, from the canvas backdrop up to floating menus */
   --color-backdrop: #111016;
+  /* Behind pages in the full-screen reader: dark in both themes so art reads well. */
+  --color-reader-backdrop: #0b0a0f;
   --color-bg: #16151c;
   --color-surface: #1d1c25;
   --color-surface-2: #25242f;
@@ -18,8 +21,8 @@
   --color-border-strong: #4a4757;
 
   --color-text: #eee8de;
-  --color-text-muted: #a8a2b4;
-  --color-text-subtle: #767085;
+  --color-text-muted: #b8b2c4;
+  --color-text-subtle: #a09aad;
   --color-text-on-accent: #1a0d08;
 
   --color-accent: #ff6a45;
@@ -87,6 +90,7 @@
   color-scheme: light;
 
   --color-backdrop: #e7e0d4;
+  --color-reader-backdrop: #1a1814;
   --color-bg: #f3eee5;
   --color-surface: #fbf8f2;
   --color-surface-2: #f1ebe1;
@@ -97,20 +101,20 @@
   --color-border-strong: #c5b9a6;
 
   --color-text: #1d1b22;
-  --color-text-muted: #5d5766;
-  --color-text-subtle: #8a8392;
+  --color-text-muted: #554f5e;
+  --color-text-subtle: #665f6f;
   --color-text-on-accent: #ffffff;
 
-  --color-accent: #e2471f;
-  --color-accent-hover: #c93c17;
+  --color-accent: #b5350f;
+  --color-accent-hover: #9a2c0b;
   --color-accent-soft: rgb(226 71 31 / 0.12);
   --color-focus: #e2471f;
 
-  --color-success: #1f9a5e;
-  --color-warning: #b8860b;
-  --color-danger: #d42a3c;
+  --color-success: #14703f;
+  --color-warning: #805b00;
+  --color-danger: #b81f31;
   --color-danger-soft: rgb(212 42 60 / 0.1);
-  --color-info: #2a6fd4;
+  --color-info: #1f5cb5;
 
   --color-status-idea: #6cbf96;
   --color-status-draft: #3fa477;
@@ -143,13 +147,58 @@
   --color-hist-green: rgb(31 154 94 / 0.45);
   --color-hist-blue: rgb(42 111 212 / 0.45);
   --color-hist-luma: rgb(29 27 34 / 0.75);
-  --color-selection: var(--color-accent);
+  --color-selection: #e2471f;
   --color-smart-guide: #d6246e;
 
   --shadow-sm: 0 1px 2px rgb(60 40 20 / 0.12);
   --shadow-md: 0 4px 14px rgb(60 40 20 / 0.12), 0 1px 3px rgb(60 40 20 / 0.1);
   --shadow-lg: 0 18px 50px rgb(60 40 20 / 0.18), 0 4px 12px rgb(60 40 20 / 0.1);
   --shadow-page: 0 10px 30px rgb(60 40 20 / 0.2);
+}
+
+[data-theme='contrast'] {
+  color-scheme: dark;
+
+  --color-backdrop: #000000;
+  --color-reader-backdrop: #000000;
+  --color-bg: #000000;
+  --color-surface: #000000;
+  --color-surface-2: #0d0d0d;
+  --color-surface-3: #2b2b2b;
+  --color-overlay: rgb(0 0 0 / 0.8);
+
+  --color-border: #a6a6a6;
+  --color-border-strong: #ffffff;
+
+  --color-text: #ffffff;
+  --color-text-muted: #e6e6e6;
+  --color-text-subtle: #cccccc;
+  --color-text-on-accent: #000000;
+
+  --color-accent: #ffb000;
+  --color-accent-hover: #ffd166;
+  --color-accent-soft: rgb(255 176 0 / 0.28);
+  --color-focus: #ffff00;
+
+  --color-success: #5dffa6;
+  --color-warning: #ffe14a;
+  --color-danger: #ff8a94;
+  --color-danger-soft: rgb(255 138 148 / 0.22);
+  --color-info: #9fd0ff;
+
+  --viz-grid: #a6a6a6;
+
+  --color-guide-bleed: rgb(255 92 108 / 0.9);
+  --color-guide-live: rgb(0 110 230 / 1);
+  --color-guide-safe: rgb(0 140 70 / 1);
+  --color-guide-grid: rgb(90 90 90 / 0.5);
+  --color-selection: #d93a00;
+
+  --focus-width: 3px;
+  --shadow-sm: none;
+  --shadow-md: 0 0 0 1px #ffffff;
+  --shadow-lg: 0 0 0 2px #ffffff;
+  --shadow-page: none;
 }
 
 :root {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -75,10 +76,10 @@
   // ---------- images ----------
   const heaviest = $derived(w?.assets.filter((a) => !a.sameFileAs).slice(0, 10) ?? []);
   function usedOn(a: AssetWeight): string {
-    if (!a.pageIds.length) return 'Not used';
+    if (!a.pageIds.length) return tr('Not used');
     const nums = a.pageIds.map((id) => pageNumber.get(id)).filter((n) => n !== undefined);
     const shown = nums.slice(0, 5).join(', ');
-    return `${nums.length === 1 ? 'Page' : 'Pages'} ${shown}${nums.length > 5 ? ` and ${nums.length - 5} more` : ''}`;
+    return `${nums.length === 1 ? tr('Page') : tr('Pages')} ${shown}${nums.length > 5 ? ` ${tr('and {0} more', nums.length - 5)}` : ''}`;
   }
   const kind = (mime: string) =>
     mime.replace('image/', '').replace('jpeg', 'jpg').replace('svg+xml', 'svg').toUpperCase();
@@ -184,26 +185,26 @@
       busy = false;
     }
   }
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const plural = (n: number, word: string) => tx(`${n} ${word}${n === 1 ? '' : 's'}`);
   function describe(s: WeightSuggestion): { title: string; detail: string; action: string; icon: typeof X } {
     switch (s.kind) {
       case 'removeUnused':
         return {
-          title: `Remove ${plural(s.assetIds.length, 'unused image')}`,
+          title: tr('Remove {0}', plural(s.assetIds.length, 'unused image')),
           detail: 'No page shows them. Undo brings them back.',
           action: 'Remove',
           icon: Trash2,
         };
       case 'downscale':
         return {
-          title: `Downscale ${plural(s.assetIds.length, 'oversized image')}`,
+          title: tr('Downscale {0}', plural(s.assetIds.length, 'oversized image')),
           detail: `They have far more pixels than ${doc.project.settings.dpi} DPI print needs where they are used.`,
           action: 'Downscale',
           icon: Shrink,
         };
       case 'toJpeg':
         return {
-          title: `Convert ${plural(s.assetIds.length, 'PNG')} to JPG`,
+          title: tr('Convert {0} to JPG', plural(s.assetIds.length, 'PNG')),
           detail:
             'They have no transparency, so JPG (92%) keeps them looking the same in a fraction of the space.',
           action: 'Convert',
@@ -211,7 +212,7 @@
         };
       case 'bake':
         return {
-          title: `Bake ${plural(s.targets.length, 'heavy adjustment stack')}`,
+          title: tr('Bake {0}', plural(s.targets.length, 'heavy adjustment stack')),
           detail:
             'Applies the filters once, so pages draw and export faster. The originals stay in the library.',
           action: 'Bake',
@@ -219,32 +220,37 @@
         };
     }
   }
-  const nameOf = (id: AssetId) => doc.project.assets[id]?.name ?? 'Image';
+  const nameOf = (id: AssetId) => doc.project.assets[id]?.name ?? tr('Image');
   function openPage(id: PageId) {
     editor.openPage(id);
   }
 </script>
 
-<aside class="drawer" aria-label="Comic weight">
+<aside class="drawer" aria-label={tr('Comic weight')}>
   <header>
-    <h2>Comic weight</h2>
-    <IconButton icon={X} label="Close comic weight" size="sm" onclick={() => (editor.weightOpen = false)} />
+    <h2>{tr('Comic weight')}</h2>
+    <IconButton
+      icon={X}
+      label={tr('Close comic weight')}
+      size="sm"
+      onclick={() => (editor.weightOpen = false)}
+    />
   </header>
 
   {#if w}
     <div class="scroll">
       <section aria-labelledby="{uid}-total">
-        <h3 id="{uid}-total" class="visually-hidden">Total</h3>
+        <h3 id="{uid}-total" class="visually-hidden">{tr('Total')}</h3>
         <p class="hero" data-testid="weight-total">{formatBytes(w.total)}</p>
         {#if level !== 'light'}
           <p class="level" class:danger={level === 'very-heavy'}>
             <TriangleAlert size={14} aria-hidden="true" />
             {level === 'heavy'
-              ? 'Heavy: saving and backups get slow.'
-              : 'Very heavy: the browser may run out of space.'}
+              ? tr('Heavy: saving and backups get slow.')
+              : tr('Very heavy: the browser may run out of space.')}
           </p>
         {/if}
-        <div class="split" role="img" aria-label="Size split: {splitLabel}">
+        <div class="split" role="img" aria-label={tr('Size split: {0}', splitLabel)}>
           {#each parts as p (p.id)}
             {#if p.bytes > 0}
               <div
@@ -252,7 +258,7 @@
                 style:flex-grow={p.bytes}
                 style:background={p.color}
                 use:tooltip={{
-                  text: `${p.label}: ${formatBytes(p.bytes)} (${share(p.bytes, w.total)})`,
+                  text: `${tx(p.label)}: ${formatBytes(p.bytes)} (${share(p.bytes, w.total)})`,
                   placement: 'top',
                 }}
               >
@@ -271,16 +277,16 @@
       </section>
 
       <section aria-labelledby="{uid}-chapters">
-        <h3 id="{uid}-chapters">By chapter</h3>
+        <h3 id="{uid}-chapters">{tr('By chapter')}</h3>
         <ul class="bars">
           {#each w.chapters as c, i (c.chapterId)}
             <li
               use:tooltip={{
-                text: `${plural(c.pages, 'page')} · ${share(c.total, w.total)} of the comic`,
+                text: tr('{0} · {1} of the comic', plural(c.pages, 'page'), share(c.total, w.total)),
                 placement: 'left',
               }}
             >
-              <span class="name">{i + 1}. {c.title || 'Untitled'}</span>
+              <span class="name">{i + 1}. {c.title || tr('Untitled')}</span>
               <span class="track"><span class="bar" style:width="{pct(c.total, maxChapter)}%"></span></span>
               <span class="value">{formatBytes(c.total)}</span>
             </li>
@@ -289,7 +295,7 @@
       </section>
 
       <section aria-labelledby="{uid}-pages">
-        <h3 id="{uid}-pages">By page</h3>
+        <h3 id="{uid}-pages">{tr('By page')}</h3>
         <ul class="bars pages">
           {#each w.pages as p (p.pageId)}
             <li>
@@ -298,11 +304,11 @@
                 class="row"
                 onclick={() => openPage(p.pageId)}
                 use:tooltip={{
-                  text: `${formatBytes(p.json)} of page data + ${formatBytes(p.images)} of images`,
+                  text: tr('{0} of page data + {1} of images', formatBytes(p.json), formatBytes(p.images)),
                   placement: 'left',
                 }}
               >
-                <span class="name">Page {pageNumber.get(p.pageId)}</span>
+                <span class="name">{tr('Page {0}', pageNumber.get(p.pageId))}</span>
                 <span class="track"><span class="bar" style:width="{pct(p.total, maxPage)}%"></span></span>
                 <span class="value">{formatBytes(p.total)}</span>
               </button>
@@ -312,7 +318,7 @@
       </section>
 
       <section aria-labelledby="{uid}-images">
-        <h3 id="{uid}-images">Heaviest images</h3>
+        <h3 id="{uid}-images">{tr('Heaviest images')}</h3>
         {#if heaviest.length}
           <ul class="assets">
             {#each heaviest as a (a.id)}
@@ -330,16 +336,20 @@
             {/each}
           </ul>
         {:else}
-          <p class="note">No images yet.</p>
+          <p class="note">{tr('No images yet.')}</p>
         {/if}
         {#if w.unused.length}
           <p class="note">
-            {plural(w.unused.length, 'image')} not used on any page ({formatBytes(w.unusedBytes)}).
+            {tr(
+              '{0} not used on any page ({1}).',
+              plural(w.unused.length, 'image'),
+              formatBytes(w.unusedBytes),
+            )}
           </p>
         {/if}
         {#if lookAlikes.length}
-          <h4>Look alike</h4>
-          <ul class="groups" aria-label="Images that look alike">
+          <h4>{tr('Look alike')}</h4>
+          <ul class="groups" aria-label={tr('Images that look alike')}>
             {#each lookAlikes as group, gi (gi)}
               <li>{group.map(nameOf).join(' · ')}</li>
             {/each}
@@ -348,38 +358,44 @@
       </section>
 
       <section aria-labelledby="{uid}-export">
-        <h3 id="{uid}-export">Export sizes</h3>
+        <h3 id="{uid}-export">{tr('Export sizes')}</h3>
         <table class="estimates" aria-describedby="{uid}-export-note">
           <thead>
-            <tr><th scope="col">Format</th><th scope="col">150 DPI</th><th scope="col">300 DPI</th></tr>
+            <tr>
+              <th scope="col">{tr('Format')}</th><th scope="col">{tr('150 DPI')}</th><th scope="col">
+                {tr('300 DPI')}
+              </th>
+            </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">.cbpm file</th>
+              <th scope="row">{tr('.cbpm file')}</th>
               <td colspan="2">{estimate({ kind: 'cbpm', dpi: 0 })}</td>
             </tr>
             {#each ROWS as r (r.kind)}
               <tr>
-                <th scope="row">{r.label}</th>
+                <th scope="row">{tx(r.label)}</th>
                 <td>{estimate({ kind: r.kind, dpi: 150 })}</td>
                 <td>{estimate({ kind: r.kind, dpi: 300 })}</td>
               </tr>
             {/each}
             {#if preset}
               <tr class="preset">
-                <th scope="row">Your export settings ({preset.label})</th>
+                <th scope="row">{tr('Your export settings ({0})', tx(preset.label))}</th>
                 <td colspan="2">{estimate(preset)}</td>
               </tr>
             {/if}
           </tbody>
         </table>
         <p class="note" id="{uid}-export-note">
-          {measuring ? 'Measuring sample pages…' : 'Estimated from a few sample pages rendered small.'}
+          {measuring
+            ? tr('Measuring sample pages…')
+            : tr('Estimated from a few sample pages rendered small.')}
         </p>
       </section>
 
       <section aria-labelledby="{uid}-storage">
-        <h3 id="{uid}-storage">Browser storage</h3>
+        <h3 id="{uid}-storage">{tr('Browser storage')}</h3>
         {#if storage && storage.quota}
           <div
             class="meter"
@@ -389,32 +405,35 @@
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(used * 100)}
-            aria-label="Browser storage used"
+            aria-label={tr('Browser storage used')}
           >
             <span style:width="{Math.max(used * 100, 0.5)}%"></span>
           </div>
           <p class="note">
-            {formatBytes(storage.usage)} of {formatBytes(storage.quota)} used by this app ({share(
-              storage.usage,
-              storage.quota,
-            )}), for every comic and its images.
+            {tr(
+              '{0} of {1} used by this app ({2}), for every comic and its images.',
+              formatBytes(storage.usage),
+              formatBytes(storage.quota),
+              share(storage.usage, storage.quota),
+            )}
           </p>
         {:else}
-          <p class="note">This browser does not report its storage.</p>
+          <p class="note">{tr('This browser does not report its storage.')}</p>
         {/if}
         {#if persisted === 'persistent'}
-          <p class="note">The browser keeps this storage even when the disk runs low.</p>
+          <p class="note">{tr('The browser keeps this storage even when the disk runs low.')}</p>
         {:else if persisted === 'best-effort'}
           <p class="note">
-            The browser may clear this storage when the disk runs low. Keep files on disk with File &gt; Link
-            to a folder, or ask the browser to keep it.
+            {tr(
+              'The browser may clear this storage when the disk runs low. Keep files on disk with File > Link to a folder, or ask the browser to keep it.',
+            )}
           </p>
-          <Button size="sm" onclick={keepStorage}>Ask to keep storage</Button>
+          <Button size="sm" onclick={keepStorage}>{tr('Ask to keep storage')}</Button>
         {/if}
       </section>
 
       <section aria-labelledby="{uid}-tips">
-        <h3 id="{uid}-tips">Make it lighter</h3>
+        <h3 id="{uid}-tips">{tr('Make it lighter')}</h3>
         {#if suggestions.length}
           <ul class="tips">
             {#each suggestions as s (s.kind)}
@@ -423,17 +442,17 @@
                 <d.icon size={16} aria-hidden="true" />
                 <div>
                   <p class="tip-title">{d.title}</p>
-                  <p class="note">{d.detail}</p>
+                  <p class="note">{tx(d.detail)}</p>
                   <p class="saves">
-                    {s.saves > 0 ? `Saves ≈ ${formatBytes(s.saves)}` : 'Faster drawing and export'}
+                    {s.saves > 0 ? tr('Saves ≈ {0}', formatBytes(s.saves)) : tr('Faster drawing and export')}
                   </p>
                 </div>
-                <Button size="sm" disabled={busy} onclick={() => void apply(s)}>{d.action}</Button>
+                <Button size="sm" disabled={busy} onclick={() => void apply(s)}>{tx(d.action)}</Button>
               </li>
             {/each}
           </ul>
         {:else}
-          <p class="note">Nothing to trim: every image is used and sized for print.</p>
+          <p class="note">{tr('Nothing to trim: every image is used and sized for print.')}</p>
         {/if}
       </section>
     </div>

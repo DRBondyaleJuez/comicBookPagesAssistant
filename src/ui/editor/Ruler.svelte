@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { rulerTicks } from '@canvas/rulers';
   import type { Unit } from '@core/model';
   import { theme } from '../theme/theme.svelte';
@@ -91,8 +92,8 @@
   style:width={horizontal ? `${length}px` : `${THICKNESS}px`}
   style:height={horizontal ? `${THICKNESS}px` : `${length}px`}
   aria-label={horizontal
-    ? 'Horizontal ruler: drag down to add a guide'
-    : 'Vertical ruler: drag right to add a guide'}
+    ? tr('Horizontal ruler: drag down to add a guide')
+    : tr('Vertical ruler: drag right to add a guide')}
   {onpointerdown}
 ></canvas>
 

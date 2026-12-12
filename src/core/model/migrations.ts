@@ -226,6 +226,99 @@ export const MIGRATIONS: Migration[] = [
       schemaVersion: 12,
     }),
   },
+  {
+    from: 12,
+    description: 'Settings gained where spreads start (the first page alone by default).',
+    migrate: (doc) => ({
+      ...doc,
+      settings: { firstPageAlone: true, ...(doc.settings as Record<string, unknown>) },
+      schemaVersion: 13,
+    }),
+  },
+  {
+    from: 13,
+    description: 'Panels gained drop shadows.',
+    migrate: (doc) => {
+      type Layout = { panels?: Record<string, unknown>[] };
+      const upgrade = (layout: Layout | undefined) => ({
+        ...layout,
+        panels: (layout?.panels ?? []).map((p) => ({ shadow: null, ...p })),
+      });
+      const pages = (doc.pages ?? {}) as Record<string, { layout?: Layout }>;
+      const templates = (doc.templates ?? []) as { layout?: Layout }[];
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [id, { ...page, layout: upgrade(page.layout) }]),
+        ),
+        templates: templates.map((t) => ({ ...t, layout: upgrade(t.layout) })),
+        schemaVersion: 14,
+      };
+    },
+  },
+  {
+    from: 14,
+    description:
+      'One gradient for every fill (2–8 stops, linear or radial), text box backgrounds and saved gradients.',
+    migrate: (doc) => {
+      type Raw = Record<string, unknown>;
+      const base = { angle: 90, center: { x: 0.5, y: 0.5 }, radius: 1 };
+      const upgradeFill = (fill: unknown): unknown => {
+        const f = fill as (Raw & { type?: string }) | undefined;
+        // Shapes, panels and balloons had two colors; SFX had stops.
+        if (f?.type === 'gradient' && !f.stops) {
+          const stops = [
+            { offset: 0, color: f.from },
+            { offset: 1, color: f.to },
+          ];
+          return { type: 'gradient', ...base, kind: 'linear', stops, angle: f.angle };
+        }
+        if (f?.type === 'linear' || f?.type === 'radial') {
+          const stops = [...(f.stops as { offset: number }[])].sort((a, b) => a.offset - b.offset);
+          return {
+            type: 'gradient',
+            ...base,
+            kind: f.type,
+            stops,
+            ...(f.type === 'linear' && { angle: f.angle }),
+          };
+        }
+        return fill;
+      };
+      const withFill = <T extends Raw>(o: T): T => ('fill' in o ? { ...o, fill: upgradeFill(o.fill) } : o);
+      const upgradeLayout = (layout: Raw | undefined) =>
+        layout && { ...layout, panels: ((layout.panels ?? []) as Raw[]).map(withFill) };
+      const upgradeElement = (e: Raw): Raw => {
+        if (e.type === 'group') return { ...e, children: ((e.children ?? []) as Raw[]).map(upgradeElement) };
+        if (e.type === 'text') return { fill: { type: 'none' }, ...e };
+        return withFill(e);
+      };
+      const pages = (doc.pages ?? {}) as Record<string, Raw>;
+      return {
+        ...doc,
+        pages: Object.fromEntries(
+          Object.entries(pages).map(([id, page]) => [
+            id,
+            {
+              ...page,
+              background: upgradeFill(page.background),
+              layout: upgradeLayout(page.layout as Raw | undefined),
+              elements: ((page.elements ?? []) as Raw[]).map(upgradeElement),
+            },
+          ]),
+        ),
+        templates: ((doc.templates ?? []) as Raw[]).map((t) => ({
+          ...t,
+          layout: upgradeLayout(t.layout as Raw | undefined),
+        })),
+        balloonStyles: Object.fromEntries(
+          Object.entries((doc.balloonStyles ?? {}) as Record<string, Raw>).map(([k, s]) => [k, withFill(s)]),
+        ),
+        gradients: [],
+        schemaVersion: 15,
+      };
+    },
+  },
 ];
 
 export class MigrationError extends Error {}

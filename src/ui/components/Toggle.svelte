@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   interface Props {
     checked?: boolean;
     label: string;
@@ -7,7 +8,14 @@
     disabled?: boolean;
     onchange?: (checked: boolean) => void;
   }
-  let { checked = $bindable(false), label, hideLabel = false, disabled = false, onchange }: Props = $props();
+  let {
+    checked = $bindable(false),
+    label: labelText,
+    hideLabel = false,
+    disabled = false,
+    onchange,
+  }: Props = $props();
+  const label = $derived(tx(labelText));
 </script>
 
 <label class="toggle" class:disabled>

@@ -4,6 +4,7 @@
  * an export looks exactly like the canvas.
  */
 import Konva from 'konva';
+import { fillSampleColor, opaqueColor } from '@core/fill';
 import { boundingBox, pageToShapeFrame } from '@core/geometry';
 import { computePanels, panelOutlines } from '@core/layout';
 import {
@@ -18,17 +19,18 @@ import {
   type ProjectSettings,
 } from '@core/model';
 import { drawBalloonBridge } from './balloons';
-import { buildElement, fillColor, tracePolygon, type ElementLook } from './elements';
+import { buildElement, fillProps, tracePolygon, type ElementLook } from './elements';
+import { panelShadowNode } from './fx';
 import { nativeContext, paintImageFill, type ImageResolver } from './images';
 
 export interface SheetOptions {
   /** Drop shadow under the sheet (the editor's "paper on a desk" look). */
   shadow?: string | null;
-  /** Leave the page color out (transparent exports); a background image still draws. */
+  /** Leave the paper and page color or gradient out (transparent exports); a background image still draws. */
   transparent?: boolean;
 }
 
-/** The page sheet over the bleed area: its color, and its background image if any. */
+/** The page sheet over the bleed area: white paper, then its color, gradient, tone or image. */
 export function sheetNodes(
   settings: ProjectSettings,
   page: Page,
@@ -46,7 +48,8 @@ export function sheetNodes(
         width: b.width,
         height: b.height,
         listening: false,
-        fill: options.transparent ? undefined : bg.type === 'color' ? bg.color : '#ffffff',
+        // White paper, so translucent colors and gradients mix with it.
+        fill: options.transparent ? undefined : '#ffffff',
         ...(options.shadow
           ? {
               shadowColor: options.shadow,
@@ -58,6 +61,9 @@ export function sheetNodes(
           : {}),
       }),
     );
+  }
+  if (!options.transparent && bg.type !== 'image' && bg.type !== 'none') {
+    nodes.push(new Konva.Rect({ ...b, listening: false, ...fillProps(bg, { ...b, x: 0, y: 0 }) }));
   }
   if (bg.type === 'image') {
     nodes.push(
@@ -86,6 +92,8 @@ export function panelNodes(
   images: ImageResolver | undefined,
 ): Konva.Shape[] {
   const nodes: Konva.Shape[] = [];
+  // Shadows go under every panel, so none falls on a neighbour's border.
+  const shadows: Konva.Shape[] = [];
   for (const shape of computePanels(layout, settings)) {
     const panel = layout.panels.find((p) => p.id === shape.id);
     if (!panel) continue;
@@ -93,12 +101,19 @@ export function panelNodes(
     const { width, color, dash } = panel.border;
     const image = panel.fill.type === 'image' ? panel.fill.image : null;
     const frame = boundingBox(shape.polygon);
+    if (panel.shadow) {
+      shadows.push(
+        panelShadowNode((ctx) => {
+          tracePolygon(ctx as unknown as Konva.Context, outer, radius, false);
+        }, panel.shadow),
+      );
+    }
     nodes.push(
       new Konva.Shape({
         id: panel.id,
         name: 'panel',
         listening: false,
-        fill: image ? undefined : fillColor(panel.fill),
+        ...(image ? {} : fillProps(panel.fill, frame)),
         stroke: width > 0 ? color : undefined,
         strokeWidth: width,
         strokeEnabled: width > 0,
@@ -136,14 +151,14 @@ export function panelNodes(
       );
     }
   }
-  return nodes;
+  return [...shadows, ...nodes];
 }
 
 /** The look elements are built with: gutter and paper for knockouts, images for fills. */
 export function pageLook(page: Page, images: ImageResolver | undefined): ElementLook {
   return {
     gutter: page.layout.gutter,
-    paper: page.background.type === 'color' ? page.background.color : '#ffffff',
+    paper: opaqueColor(fillSampleColor(page.background) ?? '#ffffff'),
     images,
   };
 }
@@ -154,13 +169,17 @@ export function panelPolygons(layout: LayoutGraph, settings: ProjectSettings): M
 }
 
 /**
- * Cuts a balloon or text in "clip" mode by the outline of its panel (or
- * removes the cut). The node draws in the element's unrotated frame.
+ * Cuts a balloon or text in "clip" mode, or an effect clipped to a panel, by
+ * the outline of its panel (or removes the cut). The node draws in the element's unrotated frame.
  */
 export function applyPanelClip(node: Konva.Group, e: Element, panels: () => Map<string, Point[]>) {
-  const clipped =
-    (e.type === 'balloon' || e.type === 'text') && e.containment === 'clip' && e.containerPanelId;
-  const polygon = clipped ? panels().get(e.containerPanelId!) : undefined;
+  const panelId =
+    (e.type === 'balloon' || e.type === 'text') && e.containment === 'clip'
+      ? e.containerPanelId
+      : e.type === 'fx'
+        ? e.clipPanelId
+        : null;
+  const polygon = panelId ? panels().get(panelId) : undefined;
   if (!polygon) {
     if (node.clipFunc()) node.clipFunc(undefined as never);
     return;

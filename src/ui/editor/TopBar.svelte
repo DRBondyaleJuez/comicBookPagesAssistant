@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Download from '@lucide/svelte/icons/download';
   import FileStack from '@lucide/svelte/icons/file-stack';
   import FileDown from '@lucide/svelte/icons/file-down';
@@ -24,6 +25,7 @@
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { router } from '../router.svelte';
   import { getSessionContext } from '../stores/session.svelte';
+  import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
@@ -35,6 +37,14 @@
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Images from '@lucide/svelte/icons/images';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import History from '@lucide/svelte/icons/history';
+  import CircleHelp from '@lucide/svelte/icons/circle-help';
+  import Command from '@lucide/svelte/icons/command';
+  import Keyboard from '@lucide/svelte/icons/keyboard';
+  import Signpost from '@lucide/svelte/icons/signpost';
+  import { keymap } from '../stores/keymap.svelte';
+  import { tour } from '../tour/tourState.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -45,11 +55,7 @@
     router.go({ name: 'home' });
   }
 
-  const isMac = navigator.platform.toLowerCase().includes('mac');
-  const mod = isMac ? '⌘' : 'Ctrl+';
-
   let nameDraft = $state<string | null>(null);
-  let settingsOpen = $state(false);
   const zoomPct = $derived(Math.round((editor.zoom / PX_PER_MM_AT_100) * 100));
 
   function commitName() {
@@ -77,6 +83,15 @@
         run: () => {
           editor.exportNative = true;
           editor.exportOpen = true;
+        },
+      },
+      {
+        label: 'Save version…',
+        icon: History,
+        shortcut: keymap.label('file.saveVersion'),
+        run: () => {
+          editor.inspectorTab = 'history';
+          editor.saveVersionRequest++;
         },
       },
       { kind: 'separator' },
@@ -122,15 +137,40 @@
       }
       items.push({ label: 'Unlink folder', run: () => void session.link.unlink() });
     }
+    items.push(
+      { kind: 'separator' },
+      { label: 'App settings…', icon: Settings, run: () => (appSettings.open = true) },
+    );
     return items;
   });
+  let helpMenu = $state({ open: false, x: 0, y: 0 });
+  const helpItems = $derived.by((): MenuItem[] => [
+    {
+      label: 'Command palette',
+      icon: Command,
+      shortcut: keymap.label('palette.open'),
+      run: () => (editor.paletteOpen = true),
+    },
+    {
+      label: 'Keyboard shortcuts',
+      icon: Keyboard,
+      shortcut: keymap.label('help.shortcuts'),
+      run: () => (editor.shortcutsOpen = true),
+    },
+    {
+      label: 'Take the tour',
+      icon: Signpost,
+      disabled: editor.view !== 'canvas',
+      run: () => tour.start(),
+    },
+  ]);
   let viewMenu = $state({ open: false, x: 0, y: 0 });
   let letteringMenu = $state({ open: false, x: 0, y: 0 });
   let shapeMenu = $state({ open: false, x: 0, y: 0 });
   const shapeItems = $derived<MenuItem[]>(
     SHAPE_KINDS.map((k) => ({
       label: k.label,
-      shortcut: k.key,
+      shortcut: keymap.label(`shape.${k.kind}`),
       checked: editor.tool === 'shape' && editor.shapeKind === k.kind,
       run: () => {
         editor.shapeKind = k.kind;
@@ -178,7 +218,7 @@
   }
 
   const letteringItems = $derived.by((): MenuItem[] => [
-    { label: 'Find and replace…', shortcut: `${mod}F`, run: () => (editor.findOpen = true) },
+    { label: 'Find and replace…', shortcut: keymap.label('find.open'), run: () => (editor.findOpen = true) },
     { label: 'Import script…', run: () => (editor.scriptOpen = true) },
     { kind: 'separator' },
     overlayItem('Reading order numbers', 'readingOrder'),
@@ -194,19 +234,57 @@
       {
         label: 'Fit page',
         icon: Maximize,
-        shortcut: 'Shift+1',
+        shortcut: keymap.label('view.fit'),
         checked: editor.zoomMode === 'fit',
         run: () => editor.fit(),
       },
       {
         label: 'Fit width',
         icon: MoveHorizontal,
-        shortcut: 'Shift+2',
+        shortcut: keymap.label('view.fitWidth'),
         checked: editor.zoomMode === 'fitWidth',
         run: () => editor.fitToWidth(),
       },
-      { label: '100% (actual size)', shortcut: 'Shift+0', run: () => editor.zoomToPercent(1) },
+      {
+        label: '100% (actual size)',
+        shortcut: keymap.label('view.actualSize'),
+        run: () => editor.zoomToPercent(1),
+      },
       { label: '200%', run: () => editor.zoomToPercent(2) },
+      { kind: 'separator' },
+      { kind: 'label', label: 'Pages' },
+      {
+        label: 'Spread view (facing pages)',
+        shortcut: keymap.label('view.spread'),
+        checked: editor.spread,
+        run: () => {
+          editor.spread = !editor.spread;
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Onion skin: previous page',
+        shortcut: keymap.label('view.onion'),
+        checked: editor.onionSkin === 'previous',
+        run: () => {
+          editor.onionSkin = editor.onionSkin === 'previous' ? 'off' : 'previous';
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Onion skin: next page',
+        checked: editor.onionSkin === 'next',
+        run: () => {
+          editor.onionSkin = editor.onionSkin === 'next' ? 'off' : 'next';
+          editor.persistLayout();
+        },
+      },
+      {
+        label: 'Chapter overview',
+        shortcut: keymap.label('view.overview'),
+        run: () => (editor.overviewOpen = true),
+      },
+      { label: 'Reader mode', shortcut: keymap.label('view.reader'), run: () => (editor.readerOpen = true) },
       { kind: 'separator' },
       { kind: 'label', label: 'Show' },
       {
@@ -227,7 +305,7 @@
       overlayItem('Guides', 'guides'),
       {
         label: 'Layout nodes',
-        shortcut: 'N',
+        shortcut: keymap.label('view.nodes'),
         checked: editor.showNodes,
         run: () => editor.toggleNodes(),
       },
@@ -289,7 +367,13 @@
 
 <header class="topbar">
   <div class="left">
-    <button type="button" class="logo" aria-label="All comics" use:tooltip={'All comics'} onclick={goHome}>
+    <button
+      type="button"
+      class="logo"
+      aria-label={tr('All comics')}
+      use:tooltip={tr('All comics')}
+      onclick={goHome}
+    >
       <svg viewBox="0 0 32 32" width="22" height="22">
         <rect
           x="2.5"
@@ -312,7 +396,7 @@
         </g>
       </svg>
     </button>
-    <label class="visually-hidden" for="project-name">Project name</label>
+    <label class="visually-hidden" for="project-name">{tr('Project name')}</label>
     <input
       id="project-name"
       class="project-name"
@@ -330,7 +414,7 @@
     />
     <IconButton
       icon={FileStack}
-      label="File"
+      label={tr('File')}
       active={fileMenu.open}
       onclick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -340,32 +424,32 @@
     <div class="divider"></div>
     <IconButton
       icon={Undo2}
-      label={doc.undoLabel ? `Undo ${doc.undoLabel.toLowerCase()}` : 'Undo'}
-      shortcut="{mod}Z"
+      label={doc.undoLabel ? tr('Undo {0}', tx(doc.undoLabel).toLowerCase()) : tr('Undo')}
+      shortcut={keymap.label('edit.undo')}
       disabled={!doc.canUndo}
       onclick={() => doc.undo()}
     />
     <IconButton
       icon={Redo2}
-      label={doc.redoLabel ? `Redo ${doc.redoLabel.toLowerCase()}` : 'Redo'}
-      shortcut={isMac ? '⇧⌘Z' : 'Ctrl+Y'}
+      label={doc.redoLabel ? tr('Redo {0}', tx(doc.redoLabel).toLowerCase()) : tr('Redo')}
+      shortcut={keymap.label('edit.redo')}
       disabled={!doc.canRedo}
       onclick={() => doc.redo()}
     />
   </div>
 
-  <div class="tools" role="toolbar" aria-label="Tools">
+  <div class="tools" role="toolbar" aria-label={tr('Tools')} data-tour="tools">
     {#each TOOLS as tool (tool.id)}
       <IconButton
         icon={tool.icon}
         label={tool.comingIn
-          ? `${tool.label} (coming in ${tool.comingIn})`
+          ? tr('{0} (coming in {1})', tx(tool.label), tool.comingIn)
           : tool.id === 'shape'
-            ? `Shapes: ${shapeLabel}`
+            ? tr('Shapes: {0}', tx(shapeLabel))
             : tool.id === 'balloon'
-              ? `Balloons: ${balloonKindLabel(editor.balloonKind)}`
+              ? tr('Balloons: {0}', tx(balloonKindLabel(editor.balloonKind)))
               : tool.label}
-        shortcut={tool.key}
+        shortcut={keymap.label(tool.id === 'shape' ? `shape.${editor.shapeKind}` : `tool.${tool.id}`)}
         active={editor.tool === tool.id}
         aria-disabled={tool.comingIn ? 'true' : undefined}
         class={tool.comingIn ? 'soon' : ''}
@@ -386,22 +470,33 @@
     <div class="divider"></div>
     <IconButton
       icon={LayoutTemplate}
-      label="Layout templates"
+      label={tr('Layout templates')}
       active={editor.templatesOpen}
       disabled={editor.view === 'storyboard'}
       onclick={() => {
         editor.templatesOpen = !editor.templatesOpen;
-        if (editor.templatesOpen) editor.assetsOpen = false;
+        if (editor.templatesOpen) editor.assetsOpen = editor.fxOpen = false;
       }}
     />
     <IconButton
       icon={Images}
-      label="Asset library"
+      label={tr('Asset library')}
       active={editor.assetsOpen}
       disabled={editor.view === 'storyboard'}
       onclick={() => {
         editor.assetsOpen = !editor.assetsOpen;
-        if (editor.assetsOpen) editor.templatesOpen = false;
+        if (editor.assetsOpen) editor.templatesOpen = editor.fxOpen = false;
+      }}
+    />
+    <IconButton
+      icon={Sparkles}
+      label={tr('Comic effects')}
+      shortcut={keymap.label('fx.gallery')}
+      active={editor.fxOpen}
+      disabled={editor.view === 'storyboard'}
+      onclick={() => {
+        editor.fxOpen = !editor.fxOpen;
+        if (editor.fxOpen) editor.templatesOpen = editor.assetsOpen = false;
       }}
     />
   </div>
@@ -409,7 +504,7 @@
   <div class="right">
     <IconButton
       icon={BookText}
-      label="Lettering tools"
+      label={tr('Lettering tools')}
       active={letteringMenu.open}
       onclick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -418,7 +513,7 @@
     />
     <IconButton
       icon={Eye}
-      label="View options"
+      label={tr('View options')}
       active={viewMenu.open}
       disabled={editor.view === 'storyboard'}
       onclick={(e) => {
@@ -428,89 +523,107 @@
     />
     <IconButton
       icon={LayoutDashboard}
-      label={editor.view === 'storyboard' ? 'Back to canvas' : 'Storyboard'}
+      label={editor.view === 'storyboard' ? tr('Back to canvas') : tr('Storyboard')}
       active={editor.view === 'storyboard'}
       onclick={() => {
         editor.view = editor.view === 'storyboard' ? 'canvas' : 'storyboard';
         if (editor.view === 'storyboard') editor.inspectorTab = 'page';
       }}
     />
-    <div class="zoom" role="group" aria-label="Zoom" hidden={editor.view === 'storyboard'}>
+    <div class="zoom" role="group" aria-label={tr('Zoom')} hidden={editor.view === 'storyboard'}>
       <IconButton
         icon={Minus}
-        label="Zoom out"
-        shortcut="{mod}−"
+        label={tr('Zoom out')}
+        shortcut={keymap.label('view.zoomOut')}
         size="sm"
         onclick={() => editor.zoomBy(1 / 1.25)}
       />
       <button
         type="button"
         class="zoom-value"
-        use:tooltip={{ text: 'Fit page', shortcut: `${mod}0` }}
+        use:tooltip={{ text: tr('Fit page'), shortcut: keymap.label('view.fit') }}
         onclick={() => editor.fit()}
       >
         {zoomPct}%
       </button>
       <IconButton
         icon={Plus}
-        label="Zoom in"
-        shortcut="{mod}+"
+        label={tr('Zoom in')}
+        shortcut={keymap.label('view.zoomIn')}
         size="sm"
         onclick={() => editor.zoomBy(1.25)}
       />
     </div>
     <IconButton
-      icon={theme.current === 'dark' ? Sun : Moon}
-      label={theme.current === 'dark' ? 'Light theme' : 'Dark theme'}
+      icon={theme.current === 'light' ? Moon : Sun}
+      label={theme.current === 'light' ? tr('Dark theme') : tr('Light theme')}
       onclick={() => theme.toggle()}
     />
-    <IconButton icon={Settings} label="Project settings" onclick={() => (settingsOpen = true)} />
+    <IconButton
+      icon={CircleHelp}
+      label={tr('Help')}
+      active={helpMenu.open}
+      onclick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        helpMenu = { open: true, x: r.left, y: r.bottom + 6 };
+      }}
+    />
+    <IconButton icon={Settings} label={tr('Project settings')} onclick={() => (editor.settingsOpen = true)} />
     <Button
       variant="primary"
       icon={Download}
       onclick={() => (editor.exportOpen = true)}
-      title="Export ({mod}E)"
+      title={keymap.label('export.open') ? tr('Export ({0})', keymap.label('export.open')) : tr('Export')}
+      data-tour="export"
     >
-      Export
+      {tr('Export')}
     </Button>
   </div>
 </header>
 
-<ProjectSettingsDialog bind:open={settingsOpen} />
+<ProjectSettingsDialog bind:open={editor.settingsOpen} />
 <FindReplaceDialog bind:open={editor.findOpen} />
 <ExportDialog bind:open={editor.exportOpen} />
 <ScriptImportDialog bind:open={editor.scriptOpen} />
 <ImportFileDialog />
-<ContextMenu bind:open={fileMenu.open} x={fileMenu.x} y={fileMenu.y} items={fileItems} label="File" />
+<ContextMenu bind:open={fileMenu.open} x={fileMenu.x} y={fileMenu.y} items={fileItems} label={tr('File')} />
 <ContextMenu
   bind:open={letteringMenu.open}
   x={letteringMenu.x}
   y={letteringMenu.y}
   items={letteringItems}
-  label="Lettering"
+  label={tr('Lettering')}
 />
 <ContextMenu
   bind:open={shapeMenu.open}
   x={shapeMenu.x}
   y={shapeMenu.y}
   items={shapeItems}
-  label="Shape kind"
+  label={tr('Shape kind')}
 />
 <ContextMenu
   bind:open={balloonMenu.open}
   x={balloonMenu.x}
   y={balloonMenu.y}
   items={balloonItems}
-  label="Balloon kind"
+  label={tr('Balloon kind')}
 />
-<ContextMenu bind:open={viewMenu.open} x={viewMenu.x} y={viewMenu.y} items={viewItems} label="View options" />
+<ContextMenu bind:open={helpMenu.open} x={helpMenu.x} y={helpMenu.y} items={helpItems} label={tr('Help')} />
+<ContextMenu
+  bind:open={viewMenu.open}
+  x={viewMenu.x}
+  y={viewMenu.y}
+  items={viewItems}
+  label={tr('View options')}
+/>
 
 <style>
   .topbar {
     position: relative;
     z-index: var(--z-topbar);
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    /* The right group never shrinks under the tools; the project name gives way first. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
     align-items: center;
     gap: var(--space-6);
     height: var(--topbar-h);
@@ -600,5 +713,18 @@
   .zoom-value:hover {
     background: var(--color-surface-2);
     color: var(--color-text);
+  }
+  /* Narrow windows: tighter spacing, and zoom by keys, wheel or the percentage. */
+  @media (max-width: 1180px) {
+    .topbar {
+      gap: var(--space-3);
+      padding: 0 var(--space-3);
+    }
+    .right {
+      gap: var(--space-2);
+    }
+    .zoom :global(.icon-btn) {
+      display: none;
+    }
   }
 </style>

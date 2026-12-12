@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
 
   interface Props {
@@ -12,7 +13,8 @@
     onchange: (tags: string[]) => void;
   }
 
-  let { label, tags, suggest, placeholder = 'Add…', tone, onchange }: Props = $props();
+  let { label: labelText, tags, suggest, placeholder = 'Add…', tone, onchange }: Props = $props();
+  const label = $derived(tx(labelText));
   const id = $props.id();
 
   let query = $state('');
@@ -80,7 +82,7 @@
     {#each tags as tag, i (tag)}
       <span class="chip" style:--tone={tone}>
         {tag}
-        <button type="button" aria-label="Remove {tag}" onclick={() => remove(i)}>
+        <button type="button" aria-label={tr('Remove {0}', tag)} onclick={() => remove(i)}>
           <X size={11} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </span>
@@ -94,7 +96,7 @@
       aria-autocomplete="list"
       aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
       autocomplete="off"
-      placeholder={tags.length ? '' : placeholder}
+      placeholder={tags.length ? '' : tx(placeholder)}
       bind:value={query}
       onfocus={() => (focused = true)}
       onblur={() => {
@@ -107,7 +109,7 @@
     />
   </div>
   {#if options.length}
-    <ul class="options" id="{id}-list" role="listbox" aria-label="Suggestions">
+    <ul class="options" id="{id}-list" role="listbox" aria-label={tr('Suggestions')}>
       {#each options as option, i (option)}
         <li
           id="{id}-opt-{i}"

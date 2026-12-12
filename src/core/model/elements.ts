@@ -1,3 +1,4 @@
+import { createGradient } from '../fill/gradient';
 import { DEFAULT_TEXT_STYLE, cloneTextStyle, createImageFill } from './factories';
 import { newId } from './ids';
 import type { Rect } from './primitives';
@@ -7,6 +8,8 @@ import type {
   BalloonLook,
   Element,
   AssetRef,
+  FxEffect,
+  FxElement,
   GroupElement,
   ImageElement,
   ShapeElement,
@@ -87,6 +90,7 @@ export function createTextElement(
     type: 'text',
     text,
     style: cloneTextStyle(DEFAULT_TEXT_STYLE),
+    fill: { type: 'none' },
     autoFit: 'none',
     containment: 'float',
     ...overrides,
@@ -162,12 +166,8 @@ export function createSfxElement(box: Rect, text: string, overrides: Partial<Sfx
     path: null,
     jitter: { rotation: 0, scale: 0, seed: 1 },
     fill: {
-      type: 'linear',
-      stops: [
-        { offset: 0, color: '#ffe14a' },
-        { offset: 1, color: '#ff7a1a' },
-      ],
-      angle: 90,
+      type: 'gradient',
+      ...createGradient('#ffe14a', '#ff7a1a'),
     },
     outlines: [{ color: '#17161c', width: 0.8 }],
     extrude: null,
@@ -245,4 +245,23 @@ export function findElement(
 /** Every element id at any depth. */
 export function allElementIds(elements: readonly Element[]): string[] {
   return elements.flatMap((e) => [e.id, ...(e.type === 'group' ? allElementIds(e.children) : [])]);
+}
+
+const FX_NAMES: Record<FxEffect['kind'], string> = {
+  focus: 'Focus lines',
+  speed: 'Speed lines',
+  texture: 'Paper texture',
+};
+
+/** A comic effect (focus or speed lines, or a paper texture) filling `box`. */
+export function createFxElement(box: Rect, effect: FxEffect, overrides: Partial<FxElement> = {}): FxElement {
+  return {
+    ...base(box, FX_NAMES[effect.kind]),
+    type: 'fx',
+    effect,
+    color: '#17161c',
+    blendMode: effect.kind === 'texture' ? 'multiply' : 'normal',
+    clipPanelId: null,
+    ...overrides,
+  };
 }

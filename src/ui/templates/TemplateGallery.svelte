@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
   import Star from '@lucide/svelte/icons/star';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -53,7 +54,10 @@
       (t) =>
         (category === 'all' ||
           (category === 'favorites' ? library.isFavorite(t.id) : t.category === category)) &&
-        (!q || t.name.toLowerCase().includes(q) || t.category.includes(q)),
+        (!q ||
+          t.name.toLowerCase().includes(q) ||
+          tx(t.name).toLowerCase().includes(q) ||
+          t.category.includes(q)),
     );
   });
 
@@ -129,96 +133,105 @@
   }
 </script>
 
-<aside class="drawer" aria-label="Layout templates">
+<aside class="drawer" aria-label={tr('Layout templates')}>
   <header>
-    <h2>Layout templates</h2>
-    <IconButton icon={X} label="Close templates" size="sm" onclick={() => (editor.templatesOpen = false)} />
+    <h2>{tr('Layout templates')}</h2>
+    <IconButton
+      icon={X}
+      label={tr('Close templates')}
+      size="sm"
+      onclick={() => (editor.templatesOpen = false)}
+    />
   </header>
   <input
     class="search"
     type="search"
-    placeholder="Search templates"
-    aria-label="Search templates"
+    placeholder={tr('Search templates')}
+    aria-label={tr('Search templates')}
     bind:value={query}
   />
-  <div class="chips" role="group" aria-label="Template categories">
+  <div class="chips" role="group" aria-label={tr('Template categories')}>
     {#each CATEGORIES as c (c.id)}
       <button type="button" class="chip" aria-pressed={category === c.id} onclick={() => (category = c.id)}>
-        {c.label}
+        {tx(c.label)}
       </button>
     {/each}
   </div>
   <p class="target" role="status">
-    {targets.length > 1 ? `Applies to ${targets.length} selected pages` : 'Applies to the current page'}
+    {targets.length > 1
+      ? tr('Applies to {0} selected pages', targets.length)
+      : tr('Applies to the current page')}
   </p>
 
   <ul class="grid">
     {#each visible as t (t.id)}
       <li class="card">
-        <button type="button" class="pick" onclick={() => choose(t)} aria-label="Apply {t.name}">
+        <button type="button" class="pick" onclick={() => choose(t)} aria-label={tr('Apply {0}', tx(t.name))}>
           <svg viewBox="-2 -2 {live.width + 4} {live.height + 4}" aria-hidden="true">
             {#each thumbnail(t) as d, i (i)}
               <path {d} />
             {/each}
           </svg>
-          <span class="name">{t.name}</span>
+          <span class="name">{tx(t.name)}</span>
         </button>
         <div class="actions">
           <IconButton
             icon={Star}
             size="sm"
-            label={library.isFavorite(t.id) ? `Unfavorite ${t.name}` : `Favorite ${t.name}`}
+            label={library.isFavorite(t.id)
+              ? tr('Unfavorite {0}', tx(t.name))
+              : tr('Favorite {0}', tx(t.name))}
             active={library.isFavorite(t.id)}
             onclick={() => library.toggleFavorite(t.id)}
           />
           {#if !isBuiltinTemplate(t.id)}
-            <IconButton icon={Trash2} size="sm" label="Delete {t.name}" onclick={() => remove(t)} />
+            <IconButton icon={Trash2} size="sm" label={tr('Delete {0}', t.name)} onclick={() => remove(t)} />
           {/if}
         </div>
       </li>
     {:else}
       <li class="empty">
         {category === 'mine'
-          ? 'Save a page layout to see it here.'
+          ? tr('Save a page layout to see it here.')
           : category === 'favorites'
-            ? 'Star templates to keep them here.'
-            : 'No templates match.'}
+            ? tr('Star templates to keep them here.')
+            : tr('No templates match.')}
       </li>
     {/each}
   </ul>
 
   <footer>
     <Button icon={Save} size="sm" onclick={openSave} disabled={!editor.currentPageId}>
-      Save current layout as template
+      {tr('Save current layout as template')}
     </Button>
   </footer>
 </aside>
 
-<Modal open={confirming !== null} title="Replace page layout?" onclose={() => (confirming = null)}>
+<Modal open={confirming !== null} title={tr('Replace page layout?')} onclose={() => (confirming = null)}>
   <p class="copy">
-    {targets.length > 1 ? `${targets.length} pages` : 'This page'} already {targets.length > 1
-      ? 'have'
-      : 'has'}
-    a layout. Panel images and notes move to the new panels in reading order; panels beyond the new count lose theirs.
-    You can undo this.
+    {tr(
+      '{0} already {1} a layout. Panel images and notes move to the new panels in reading order; panels beyond the new count lose theirs. You can undo this.',
+      targets.length > 1 ? tr('{0} pages', targets.length) : tr('This page'),
+      targets.length > 1 ? tr('have') : tr('has'),
+    )}
   </p>
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (confirming = null)}>Cancel</Button>
-    <Button variant="primary" onclick={() => confirming && apply(confirming)}>Replace layout</Button>
+    <Button variant="ghost" onclick={() => (confirming = null)}>{tr('Cancel')}</Button>
+    <Button variant="primary" onclick={() => confirming && apply(confirming)}>{tr('Replace layout')}</Button>
   {/snippet}
 </Modal>
 
-<Modal bind:open={saving} title="Save layout as template">
+<Modal bind:open={saving} title={tr('Save layout as template')}>
   <div class="form">
     <label class="field">
-      <span>Name</span>
+      <span>{tr('Name')}</span>
       <input bind:value={saveName} maxlength="80" onkeydown={(e) => e.key === 'Enter' && save()} />
     </label>
-    <Toggle label="Also add to my library (all projects)" bind:checked={toLibrary} />
+    <Toggle label={tr('Also add to my library (all projects)')} bind:checked={toLibrary} />
   </div>
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (saving = false)}>Cancel</Button>
-    <Button variant="primary" onclick={save} disabled={!saveName.trim()}>Save template</Button>
+    <Button variant="ghost" onclick={() => (saving = false)}>{tr('Cancel')}</Button>
+    <Button variant="primary" onclick={save} disabled={!saveName.trim()}>{tr('Save template')}</Button>
   {/snippet}
 </Modal>
 

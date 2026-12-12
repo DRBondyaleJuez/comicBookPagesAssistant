@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { adaptGuides, adaptPage, geometryChanged } from '../../layout';
-import { ProjectSettingsSchema, liveArea } from '../../model';
+import { ProjectSchema, ProjectSettingsSchema, liveArea, type Project } from '../../model';
 import { CommandError, defineCommand } from '../types';
 
 export const renameProject = defineCommand({
@@ -55,4 +55,25 @@ export const updateSettings = defineCommand({
   },
 });
 
-export const projectCommands = [renameProject, updateSettings];
+/**
+ * Brings back a saved version of the project as one undoable change: its
+ * pages, chapters, settings, styles, templates and everything else. The
+ * project keeps its id and creation time.
+ */
+export const restoreVersion = defineCommand({
+  type: 'project.restore',
+  payload: z.object({
+    project: ProjectSchema,
+    /** The version's name, for the undo label. */
+    name: z.string().max(200).optional(),
+  }),
+  label: ({ name }) => (name ? `Restore version “${name}”` : 'Restore version'),
+  apply: (draft, { project }) => {
+    const keep = new Set<keyof Project>(['id', 'createdAt', 'updatedAt', 'schemaVersion']);
+    for (const key of Object.keys(project) as (keyof Project)[]) {
+      if (!keep.has(key)) (draft as Record<string, unknown>)[key] = structuredClone(project[key]);
+    }
+  },
+});
+
+export const projectCommands = [renameProject, updateSettings, restoreVersion];

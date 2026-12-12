@@ -1,5 +1,6 @@
 import type { CbpmContents } from '@services/files';
 import { getContext, setContext } from 'svelte';
+import type { FillTarget } from '@core/commands';
 import type { CropView } from '@canvas/cropHandles';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
@@ -42,7 +43,7 @@ export interface TextEditSession {
 }
 
 export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon' | 'sfx';
-export type InspectorTab = 'design' | 'page' | 'layers';
+export type InspectorTab = 'design' | 'page' | 'layers' | 'history';
 
 export type Overlays = OverlayOptions;
 export type GuideScope = 'page' | 'project';
@@ -76,7 +77,12 @@ interface PersistedLayout {
   snap: SnapSettings;
   lockRatio: boolean;
   showNodes: boolean;
+  spread: boolean;
+  onionSkin: OnionSkin;
 }
+
+/** Which neighbouring page shows faintly over the current one. */
+export type OnionSkin = 'off' | 'previous' | 'next';
 
 /** Elements copied with Ctrl+C / Ctrl+X. */
 export interface ElementClipboard {
@@ -104,6 +110,8 @@ function loadLayout(): PersistedLayout {
     snap: DEFAULT_SNAP,
     lockRatio: false,
     showNodes: false,
+    spread: false,
+    onionSkin: 'off',
   };
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
@@ -168,14 +176,27 @@ export class EditorState {
   /** Panel or divider under the pointer, outlined on the canvas. */
   hoveredPanelId = $state<PanelId | null>(null);
   hoveredEdgeId = $state<EdgeId | null>(null);
+  /** The background being edited in the fill picker, for its handles on the page. */
+  fillTarget = $state.raw<{ pageId: PageId; target: FillTarget } | null>(null);
   /** The split tool cuts vertically when true (Tab toggles). */
   splitVertical = $state(false);
   /** Show every layout node's handle (N); otherwise only the selected dividers' nodes. */
   showNodes = $state(false);
+  /** Show the facing page beside the current one. */
+  spread = $state(false);
+  onionSkin = $state<OnionSkin>('off');
+  /** The chapter overview over the canvas. */
+  overviewOpen = $state(false);
+  /** The full-screen reader (F5). */
+  readerOpen = $state(false);
   /** The layout template drawer beside the canvas. */
   templatesOpen = $state(false);
   /** The asset library drawer beside the canvas (shares the spot with the templates). */
   assetsOpen = $state(false);
+  /** Bumped to open the "Save version" form in the history tab. */
+  saveVersionRequest = $state(0);
+  /** The comic effects gallery drawer (shares the spot with the templates and assets). */
+  fxOpen = $state(false);
   /** The find and replace dialog (Ctrl+F). */
   findOpen = $state(false);
   /** The script import dialog. */
@@ -186,6 +207,14 @@ export class EditorState {
   exportNative = $state(false);
   /** The weight dashboard drawer (status bar size chip). */
   weightOpen = $state(false);
+  /** The command palette (Ctrl+K). */
+  paletteOpen = $state(false);
+  /** Bumped to show or hide the pointer moved with the arrow keys (C). */
+  keyboardPointerRequest = $state(0);
+  /** The keyboard shortcut cheat sheet (?). */
+  shortcutsOpen = $state(false);
+  /** The project settings dialog. */
+  settingsOpen = $state(false);
   /** A .cbpm file opened for "Import pages from a file", waiting in the import dialog. */
   importFile = $state.raw<CbpmContents | null>(null);
   /** What the shape tool draws. */
@@ -226,6 +255,8 @@ export class EditorState {
     this.snap = layout.snap;
     this.lockRatio = layout.lockRatio;
     this.showNodes = layout.showNodes;
+    this.spread = layout.spread;
+    this.onionSkin = layout.onionSkin;
   }
 
   toggleNodes() {
@@ -367,6 +398,8 @@ export class EditorState {
       snap: $state.snapshot(this.snap),
       lockRatio: this.lockRatio,
       showNodes: this.showNodes,
+      spread: this.spread,
+      onionSkin: this.onionSkin,
     };
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
   }

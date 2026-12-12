@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Upload from '@lucide/svelte/icons/upload';
   import X from '@lucide/svelte/icons/x';
@@ -49,10 +50,10 @@
   }
 </script>
 
-<Modal bind:open title="Fonts" width="640px">
+<Modal bind:open title={tr('Fonts')} width="640px">
   <div class="body">
     <section>
-      <h3>In this project</h3>
+      <h3>{tr('In this project')}</h3>
       {#if userFonts.length}
         <ul class="fonts">
           {#each userFonts as font (font.id)}
@@ -65,14 +66,14 @@
                 {font.family}
               </span>
               <span class="meta">
-                {weightName(font.weight ?? 400)}{font.italic ? ' italic' : ''} · {font.fileName ??
-                  'font file'}
+                {weightName(font.weight ?? 400)}{font.italic ? ` ${tr('italic')}` : ''} · {font.fileName ??
+                  tr('font file')}
                 {#if font.bytes}· {formatBytes(font.bytes)}{/if}
               </span>
               <IconButton
                 icon={Trash2}
                 size="sm"
-                label={`Remove ${font.family}`}
+                label={tr('Remove {0}', font.family)}
                 onclick={() => doc.run(removeFonts, { ids: [font.id] })}
               />
             </li>
@@ -80,7 +81,7 @@
         </ul>
       {:else}
         <p class="hint">
-          No uploaded fonts yet. Add TTF, OTF, WOFF or WOFF2 files; they are saved with the project.
+          {tr('No uploaded fonts yet. Add TTF, OTF, WOFF or WOFF2 files; they are saved with the project.')}
         </p>
       {/if}
       <input
@@ -89,49 +90,49 @@
         accept=".ttf,.otf,.woff,.woff2"
         multiple
         class="visually-hidden"
-        aria-label="Font files"
+        aria-label={tr('Font files')}
         onchange={(e) => onfiles(e.currentTarget.files)}
       />
       <Button icon={Upload} disabled={busy} onclick={() => input?.click()}>
-        {busy ? 'Reading…' : 'Upload fonts…'}
+        {busy ? tr('Reading…') : tr('Upload fonts…')}
       </Button>
     </section>
 
     {#if pending.length}
-      <section class="pending" aria-label="Fonts to add">
-        <h3>Check the names, then add</h3>
+      <section class="pending" aria-label={tr('Fonts to add')}>
+        <h3>{tr('Check the names, then add')}</h3>
         {#each pending as font, i (font.id)}
           <div class="pending-row">
             <label class="family">
-              <span class="visually-hidden">Family name for {font.fileName}</span>
+              <span class="visually-hidden">{tr('Family name for {0}', font.fileName)}</span>
               <input bind:value={pending[i]!.family} maxlength="80" />
             </label>
             <Select
-              label="Weight"
+              label={tr('Weight')}
               hideLabel
               value={String(font.weight ?? 400)}
               options={WEIGHTS}
               onchange={(w) => (pending[i]!.weight = Number(w))}
             />
-            <Toggle label="Italic" checked={!!font.italic} onchange={(v) => (pending[i]!.italic = v)} />
+            <Toggle label={tr('Italic')} checked={!!font.italic} onchange={(v) => (pending[i]!.italic = v)} />
             <IconButton
               icon={X}
               size="sm"
-              label={`Skip ${font.fileName}`}
+              label={tr('Skip {0}', font.fileName)}
               onclick={() => pending.splice(i, 1)}
             />
           </div>
         {/each}
         <div class="actions">
           <Button variant="primary" onclick={add}>
-            Add {pending.length === 1 ? 'font' : `${pending.length} fonts`}
+            {tr('Add {0}', pending.length === 1 ? tr('font') : tr('{0} fonts', pending.length))}
           </Button>
         </div>
       </section>
     {/if}
 
     <section>
-      <h3>Bundled</h3>
+      <h3>{tr('Bundled')}</h3>
       <ul class="fonts">
         {#each BUNDLED_FONTS as font (font.family)}
           <li>

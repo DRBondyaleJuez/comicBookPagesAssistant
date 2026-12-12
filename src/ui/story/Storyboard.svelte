@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import ChartColumn from '@lucide/svelte/icons/chart-column';
   import { movePages, setChapterSynopsis } from '@core/commands';
   import {
@@ -131,9 +132,9 @@
   }
 </script>
 
-<section class="storyboard" aria-label="Storyboard">
+<section class="storyboard" aria-label={tr('Storyboard')}>
   <div class="toolbar">
-    <div class="statuses" role="group" aria-label="Filter by status">
+    <div class="statuses" role="group" aria-label={tr('Filter by status')}>
       {#each PAGE_STATUSES as status (status)}
         <button
           type="button"
@@ -143,22 +144,22 @@
           onclick={() => toggleStatus(status)}
         >
           <span class="dot"></span>
-          {STATUS_LABELS[status]}
+          {tx(`${STATUS_LABELS[status]}||status`)}
           <span class="count">{counts[status]}</span>
         </button>
       {/each}
     </div>
     <div class="tag-filter">
       <TagInput
-        label="Filter by tag"
+        label={tr('Filter by tag')}
         {tags}
-        placeholder="Character, place or event…"
+        placeholder={tr('Character, place or event…')}
         suggest={(q, current) => suggestTags(allTags, q, current)}
         onchange={(next) => (tags = next)}
       />
     </div>
     {#if filtering}
-      <span class="matches" aria-live="polite">{matching.size} of {ordered.length} pages</span>
+      <span class="matches" aria-live="polite">{tr('{0} of {1} pages', matching.size, ordered.length)}</span>
       <Button
         size="sm"
         variant="ghost"
@@ -167,13 +168,13 @@
           tags = [];
         }}
       >
-        Clear filters
+        {tr('Clear filters')}
       </Button>
     {/if}
     <div class="spacer"></div>
     <div class="size">
       <Slider
-        label="Card size"
+        label={tr('Card size')}
         value={editor.storyboardCard}
         min={110}
         max={360}
@@ -185,7 +186,7 @@
     </div>
     <IconButton
       icon={ChartColumn}
-      label={showOverview ? 'Hide stats' : 'Show stats'}
+      label={showOverview ? tr('Hide stats') : tr('Show stats')}
       active={showOverview}
       onclick={() => (showOverview = !showOverview)}
     />
@@ -200,20 +201,20 @@
       <section class="chapter" aria-labelledby="{uid}-{chapter.id}">
         <header>
           <span class="chapter-dot" style:background={chapter.color}></span>
-          <h3 id="{uid}-{chapter.id}">{chapter.title || 'Untitled chapter'}</h3>
-          <span class="meta">{chapter.pageIds.length} pages</span>
+          <h3 id="{uid}-{chapter.id}">{chapter.title || tr('Untitled chapter')}</h3>
+          <span class="meta">{tr('{0} pages', chapter.pageIds.length)}</span>
         </header>
 
         <div class="outline">
           <textarea
             rows="2"
-            aria-label="Synopsis for {chapter.title}"
-            placeholder="Chapter synopsis: what happens, whose story it is…"
+            aria-label={tr('Synopsis for {0}', chapter.title)}
+            placeholder={tr('Chapter synopsis: what happens, whose story it is…')}
             value={chapter.synopsis}
             oninput={(e) => synopsisInput(chapter.id, e.currentTarget.value)}
             onblur={() => doc.store.breakMerge()}></textarea>
           {#if events.length}
-            <ul class="events" aria-label="Events in {chapter.title}">
+            <ul class="events" aria-label={tr('Events in {0}', chapter.title)}>
               {#each events as event (event.tag)}
                 <li>
                   <span class="event-dot"></span>
@@ -239,7 +240,12 @@
                 class:dragging={dragIds?.includes(id)}
                 class:drop-before={drop?.pageId === id && !drop.after}
                 class:drop-after={drop?.pageId === id && drop.after}
-                aria-label="Page {n}{page.title ? `, ${page.title}` : ''}, {STATUS_LABELS[page.status]}"
+                aria-label={tr(
+                  'Page {0}{1}, {2}',
+                  n,
+                  page.title ? `, ${page.title}` : '',
+                  tx(`${STATUS_LABELS[page.status]}||status`),
+                )}
                 aria-pressed={selected.has(id)}
                 data-page-id={id}
                 draggable="true"
@@ -256,8 +262,8 @@
                 </span>
                 <span class="caption">
                   <strong>{n}</strong>
-                  <span class="title">{page.title || 'Untitled'}</span>
-                  <span class="status">{STATUS_LABELS[page.status]}</span>
+                  <span class="title">{page.title || tr('Untitled')}</span>
+                  <span class="status">{tx(`${STATUS_LABELS[page.status]}||status`)}</span>
                 </span>
                 {#if chips.length}
                   <span class="chips">
@@ -271,7 +277,7 @@
             {/if}
           {:else}
             <div class="empty" class:target={drop?.target.chapterId === chapter.id && !drop.pageId}>
-              {chapter.pageIds.length ? 'No pages match the filters' : 'Drop pages here'}
+              {chapter.pageIds.length ? tr('No pages match the filters') : tr('Drop pages here')}
             </div>
           {/each}
         </div>
@@ -498,7 +504,7 @@
   }
   .caption .status {
     font-size: var(--text-xs);
-    color: var(--color-text-subtle);
+    color: var(--color-text-muted);
   }
   .chips {
     display: flex;

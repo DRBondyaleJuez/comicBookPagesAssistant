@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   import NumberField from './NumberField.svelte';
 
   interface Props {
@@ -18,7 +19,7 @@
 
   let {
     value = $bindable(),
-    label,
+    label: labelText,
     min = 0,
     max = 100,
     step = 1,
@@ -29,6 +30,7 @@
     oninput,
     onchange,
   }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const id = $props.id();
   const pct = $derived(((value - min) / (max - min)) * 100);

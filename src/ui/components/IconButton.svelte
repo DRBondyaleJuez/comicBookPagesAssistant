@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   import type { LucideIcon } from '@lucide/svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { tooltip, type TooltipPlacement } from './tooltip';
@@ -15,7 +16,7 @@
 
   let {
     icon: Icon,
-    label,
+    label: labelText,
     shortcut,
     active = false,
     size = 'md',
@@ -24,6 +25,7 @@
     class: className = '',
     ...rest
   }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const iconSize = $derived(size === 'sm' ? 14 : size === 'lg' ? 20 : 17);
 </script>

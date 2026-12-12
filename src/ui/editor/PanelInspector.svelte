@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatNumber, localizeDecimals, tr } from '@ui/i18n';
   import Combine from '@lucide/svelte/icons/combine';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import { mergePanels, splitPanelGrid, updatePanels } from '@core/commands';
@@ -17,8 +18,11 @@
     toMm,
     type Panel as LayoutPanel,
     type PanelSideExtent,
+    type Shadow,
     type Stroke,
   } from '@core/model';
+  import FillPicker from '../fill/FillPicker.svelte';
+  import ShadowControls from '../fx/ShadowControls.svelte';
   import { Button, ColorPicker, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -94,14 +98,13 @@
     const shape = computePanels(layout, settings).find((s) => s.id === first.id);
     return shape ? panelMetrics(shape.polygon, settings) : null;
   });
-  const fmt = (v: number) => formatLength(v, unit, settings.dpi);
+  const fmt = (v: number) => localizeDecimals(formatLength(v, unit, settings.dpi));
 
   function bleedAll(extent: PanelSideExtent) {
     patch({ extent: Object.fromEntries(outerSides.map((s) => [s, extent])) });
   }
 
-  const filled = $derived(first.fill.type === 'color');
-  const fillColor = $derived(first.fill.type === 'color' ? first.fill.color : '#ffffff');
+  const DEFAULT_SHADOW: Shadow = { color: '#000000', opacity: 0.35, blur: 2.5, offsetX: 1.2, offsetY: 1.6 };
 
   // Numeric split.
   let axis = $state<'rows' | 'columns'>('rows');
@@ -126,20 +129,20 @@
   }
 </script>
 
-<Panel title={panels.length > 1 ? `${panels.length} panels` : 'Panel'}>
+<Panel title={panels.length > 1 ? tr('{0} panels', panels.length) : tr('Panel')}>
   <div class="stack">
     {#if metrics}
-      <dl class="facts" aria-label="Panel size">
-        <dt>Size</dt>
+      <dl class="facts" aria-label={tr('Panel size')}>
+        <dt>{tr('Size')}</dt>
         <dd>{fmt(metrics.width)} × {fmt(metrics.height)}</dd>
-        <dt>Page area</dt>
-        <dd>{(metrics.pageShare * 100).toFixed(1)} %</dd>
+        <dt>{tr('Page area')}</dt>
+        <dd>{formatNumber(metrics.pageShare * 100, 1)} %</dd>
       </dl>
     {/if}
     <div class="grid">
-      <Select label="Border" value={borderStyle} options={STYLES} onchange={setStyle} />
+      <Select label={tr('Border')} value={borderStyle} options={STYLES} onchange={setStyle} />
       <NumberField
-        label="Width"
+        label={tr('Width')}
         {unit}
         {precision}
         min={0}
@@ -148,7 +151,7 @@
         onchange={setWidth}
       />
       <NumberField
-        label="Corner radius"
+        label={tr('Corner radius')}
         {unit}
         {precision}
         min={0}
@@ -157,13 +160,13 @@
       />
     </div>
     <ColorPicker
-      label="Border color"
+      label={tr('Border color')}
       value={first.border.color}
       onchange={(color) => patch({ border: { color } }, `panel-border-${ids.join()}`)}
     />
     {#if first.border.width > 0}
       <Slider
-        label="Inked look"
+        label={tr('Inked look')}
         min={0}
         max={1}
         step={0.05}
@@ -174,28 +177,29 @@
         onchange={(rough) => patch({ borderEffect: { rough } }, `panel-rough-${ids.join()}`)}
       />
       <Toggle
-        label="Double line"
+        label={tr('Double line')}
         checked={first.borderEffect.double}
         onchange={(double) => patch({ borderEffect: { double } })}
       />
     {/if}
-    <Toggle
-      label="Background color"
-      checked={filled}
-      onchange={(on) => patch({ fill: on ? { type: 'color', color: fillColor } : { type: 'none' } })}
-    />
-    {#if filled}
-      <ColorPicker
-        label="Panel background"
-        value={fillColor}
-        onchange={(color) => patch({ fill: { type: 'color', color } }, `panel-fill-${ids.join()}`)}
+    {#if pageId}
+      <FillPicker
+        {pageId}
+        targets={ids.map((id) => ({ kind: 'panel' as const, id }))}
+        fill={first.fill}
+        colorLabel={tr('Panel background')}
       />
     {/if}
+    <ShadowControls
+      shadow={first.shadow}
+      defaults={DEFAULT_SHADOW}
+      onchange={(shadow, merge) => patch({ shadow }, merge && `panel-${merge}-${ids.join()}`)}
+    />
   </div>
 </Panel>
 
 {#if outerSides.length}
-  <Panel title="Extend to page edge">
+  <Panel title={tr('Extend to page edge')}>
     <div class="stack">
       <div class="grid">
         {#each outerSides as side (side)}
@@ -208,28 +212,28 @@
         {/each}
       </div>
       <div class="row">
-        <Button size="sm" onclick={() => bleedAll('bleed')}>Bleed all outer sides</Button>
-        <Button size="sm" variant="ghost" onclick={() => bleedAll('live')}>Reset</Button>
+        <Button size="sm" onclick={() => bleedAll('bleed')}>{tr('Bleed all outer sides')}</Button>
+        <Button size="sm" variant="ghost" onclick={() => bleedAll('live')}>{tr('Reset')}</Button>
       </div>
     </div>
   </Panel>
 {/if}
 
 {#if panels.length === 1}
-  <Panel title="Split">
+  <Panel title={tr('Split')}>
     <div class="stack">
       <div class="grid">
         <Select
-          label="Split into"
+          label={tr('Split into')}
           value={axis}
           options={[
-            { value: 'rows', label: 'Rows' },
-            { value: 'columns', label: 'Columns' },
+            { value: 'rows', label: tr('Rows') },
+            { value: 'columns', label: tr('Columns') },
           ]}
           onchange={(v) => (axis = v)}
         />
         <NumberField
-          label="Count"
+          label={tr('Count')}
           min={2}
           max={12}
           step={1}
@@ -239,15 +243,15 @@
         />
       </div>
       <label class="text-field">
-        <span>Ratios (optional)</span>
+        <span>{tr('Ratios (optional)')}</span>
         <input type="text" placeholder="e.g. 1:2:1" bind:value={ratioText} spellcheck="false" />
       </label>
-      <Button icon={Rows3} size="sm" onclick={split}>Split into {ratios.length} {axis}</Button>
+      <Button icon={Rows3} size="sm" onclick={split}>{tr('Split into {0} {1}', ratios.length, axis)}</Button>
     </div>
   </Panel>
 {:else}
-  <Panel title="Merge">
-    <Button icon={Combine} size="sm" onclick={merge}>Merge panels</Button>
+  <Panel title={tr('Merge')}>
+    <Button icon={Combine} size="sm" onclick={merge}>{tr('Merge panels')}</Button>
   </Panel>
 {/if}
 

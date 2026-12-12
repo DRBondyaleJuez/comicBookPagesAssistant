@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Circle from '@lucide/svelte/icons/circle';
   import Eye from '@lucide/svelte/icons/eye';
   import Zap from '@lucide/svelte/icons/zap';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Group from '@lucide/svelte/icons/group';
   import Image from '@lucide/svelte/icons/image';
@@ -19,7 +21,8 @@
   import type { LucideIcon } from '@lucide/svelte';
   import { placeElements } from '@core/commands';
   import { fillColor } from '@canvas/elements';
-  import type { Element, ElementId } from '@core/model';
+  import { fillCss } from '@core/fill';
+  import type { Element, ElementId, Fill } from '@core/model';
   import { ContextMenu, tooltip, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -92,20 +95,19 @@
         return MessageCircle;
       case 'sfx':
         return Zap;
+      case 'fx':
+        return Sparkles;
       case 'group':
         return Group;
     }
   }
 
+  const fillBackground = (fill: Fill) => fillCss(fill) ?? fillColor(fill);
+
   function swatch(e: Element): string | undefined {
-    if (e.type === 'shape' || e.type === 'balloon') return fillColor(e.fill);
+    if (e.type === 'shape' || e.type === 'balloon') return fillBackground(e.fill);
     if (e.type === 'text') return e.style.color;
-    if (e.type === 'sfx')
-      return e.fill.type === 'color'
-        ? e.fill.color
-        : e.fill.type === 'pattern'
-          ? undefined
-          : e.fill.stops[0]!.color;
+    if (e.type === 'sfx') return fillCss(e.fill);
     return undefined;
   }
 
@@ -275,7 +277,7 @@
     bind:this={treeEl}
     class="tree"
     role="tree"
-    aria-label="Layers"
+    aria-label={tr('Layers')}
     aria-multiselectable="true"
     aria-activedescendant={active ? `${id}-${active.key}` : undefined}
     tabindex="0"
@@ -286,7 +288,12 @@
         <div
           class="section"
           class:drop-into={drop?.key === row.key}
-          role="presentation"
+          role="treeitem"
+          aria-level={1}
+          aria-selected="false"
+          aria-expanded={!row.collapsed}
+          aria-label={tx(SECTION_LABELS[row.section])}
+          tabindex="-1"
           ondragover={(e) => ondragover(e, row)}
           ondragleave={() => drop?.key === row.key && (drop = null)}
           ondrop={(e) => ondrop(e, row)}
@@ -295,14 +302,14 @@
             type="button"
             class="chev"
             class:open={!row.collapsed}
-            aria-label="{row.collapsed ? 'Expand' : 'Collapse'} {SECTION_LABELS[row.section]}"
+            aria-label="{row.collapsed ? tr('Expand') : tr('Collapse')} {tx(SECTION_LABELS[row.section])}"
             aria-expanded={!row.collapsed}
             tabindex="-1"
             onclick={() => toggleSection(row.section)}
           >
             <ChevronRight size={14} aria-hidden="true" />
           </button>
-          <span class="section-title">{SECTION_LABELS[row.section]}</span>
+          <span class="section-title">{tx(SECTION_LABELS[row.section])}</span>
           <span class="count">{row.count}</span>
         </div>
       {:else if row.kind === 'element'}
@@ -323,7 +330,7 @@
           class:drop-into={drop?.key === row.key && drop.position === 'inside'}
           style:--depth={row.depth}
           role="treeitem"
-          aria-level={row.depth}
+          aria-level={row.depth + 1}
           aria-selected={selected.has(e.id)}
           aria-expanded={e.type === 'group' ? row.expanded : undefined}
           aria-label={elementLabel(e)}
@@ -345,7 +352,7 @@
               type="button"
               class="chev"
               class:open={row.expanded}
-              aria-label="{row.expanded ? 'Collapse' : 'Expand'} {elementLabel(e)}"
+              aria-label="{row.expanded ? tr('Collapse') : tr('Expand')} {elementLabel(e)}"
               tabindex="-1"
               onclick={(ev) => {
                 ev.stopPropagation();
@@ -368,7 +375,7 @@
           {#if renaming?.id === e.id}
             <input
               class="rename"
-              aria-label="Layer name"
+              aria-label={tr('Layer name')}
               bind:value={renaming.draft}
               use:focusOnMount
               onclick={(ev) => ev.stopPropagation()}
@@ -389,10 +396,10 @@
             type="button"
             class="flag"
             class:on={!e.visible}
-            aria-label="{e.visible ? 'Hide' : 'Show'} {elementLabel(e)}"
+            aria-label="{e.visible ? tr('Hide') : tr('Show')} {elementLabel(e)}"
             aria-pressed={!e.visible}
             tabindex="-1"
-            use:tooltip={{ text: e.visible ? 'Hide' : 'Show' }}
+            use:tooltip={{ text: e.visible ? tr('Hide') : tr('Show') }}
             onclick={(ev) => {
               ev.stopPropagation();
               actions.setFlag([e.id], { visible: !e.visible });
@@ -407,10 +414,10 @@
             type="button"
             class="flag"
             class:on={e.locked}
-            aria-label="{e.locked ? 'Unlock' : 'Lock'} {elementLabel(e)}"
+            aria-label="{e.locked ? tr('Unlock') : tr('Lock')} {elementLabel(e)}"
             aria-pressed={e.locked}
             tabindex="-1"
-            use:tooltip={{ text: e.locked ? 'Unlock' : 'Lock' }}
+            use:tooltip={{ text: e.locked ? tr('Unlock') : tr('Lock') }}
             onclick={(ev) => {
               ev.stopPropagation();
               actions.setFlag([e.id], { locked: !e.locked });
@@ -427,7 +434,7 @@
           class="item static"
           style:--depth={1}
           role="treeitem"
-          aria-level={1}
+          aria-level={2}
           aria-selected="false"
           tabindex="-1"
         >
@@ -435,17 +442,17 @@
           <span class="type"><LayoutPanelTop size={14} aria-hidden="true" /></span>
           <span
             class="thumb"
-            class:empty={!fillColor(row.panel.fill)}
-            style:background={fillColor(row.panel.fill)}
+            class:empty={!fillBackground(row.panel.fill)}
+            style:background={fillBackground(row.panel.fill)}
             aria-hidden="true"
           ></span>
-          <span class="name">Panel {row.index + 1}</span>
+          <span class="name">{tr('Panel {0}', row.index + 1)}</span>
         </div>
       {:else}
         <div
           class="item static background"
           role="treeitem"
-          aria-level={1}
+          aria-level={2}
           aria-selected="false"
           tabindex="-1"
         >
@@ -453,19 +460,19 @@
           <span class="type"><PaintBucket size={14} aria-hidden="true" /></span>
           <span
             class="thumb"
-            class:empty={!fillColor(row.fill)}
-            style:background={fillColor(row.fill)}
+            class:empty={!fillBackground(row.fill)}
+            style:background={fillBackground(row.fill)}
             aria-hidden="true"
           ></span>
-          <span class="name">Background</span>
+          <span class="name">{tr('Background')}</span>
         </div>
       {/if}
     {/each}
     {#if !page.elements.length}
-      <p class="hint">Shapes, images and text you add appear here. Drag rows to restack them.</p>
+      <p class="hint">{tr('Shapes, images and text you add appear here. Drag rows to restack them.')}</p>
     {/if}
   </div>
-  <ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label="Layer actions" />
+  <ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label={tr('Layer actions')} />
 {/if}
 
 <style>

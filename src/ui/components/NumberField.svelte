@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatNumber, tx } from '@ui/i18n';
   import { evaluateExpression } from '../lib/evaluate';
 
   interface Props {
@@ -18,7 +19,7 @@
 
   let {
     value = $bindable(),
-    label,
+    label: labelText,
     hideLabel = false,
     unit,
     min = -Infinity,
@@ -29,6 +30,7 @@
     width = '88px',
     onchange,
   }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const id = $props.id();
   let draft = $state<string | null>(null);
@@ -37,7 +39,7 @@
 
   function format(v: number): string {
     if (!Number.isFinite(v)) return '';
-    return String(Number(v.toFixed(precision)));
+    return formatNumber(v, precision);
   }
 
   function clamp(v: number) {

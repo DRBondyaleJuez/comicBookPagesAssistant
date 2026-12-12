@@ -67,7 +67,7 @@ test('renders pages off-screen at a DPI, the same every time, and draws raster t
   expect(error).toMatch(/the most for this page is \d+ DPI/);
 
   // The sorter shows a raster thumbnail, redrawn after a change.
-  const thumb = page.getByRole('listbox', { name: 'Page list' }).locator('img.raster').first();
+  const thumb = page.getByRole('tree', { name: 'Page list' }).locator('img.raster').first();
   await expect(thumb).toBeVisible();
   const before = await thumb.getAttribute('src');
   await page.evaluate(() => {

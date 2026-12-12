@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import ArrowLeftToLine from '@lucide/svelte/icons/arrow-left-to-line';
   import ArrowRightToLine from '@lucide/svelte/icons/arrow-right-to-line';
   import {
@@ -74,11 +75,11 @@
   }
 </script>
 
-<Modal bind:open title="New comic" width="820px">
-  <ol class="steps" aria-label="Steps">
+<Modal bind:open title={tr('New comic')} width="820px">
+  <ol class="steps" aria-label={tr('Steps')}>
     {#each steps as label, i (label)}
       <li class:active={i === step} class:done={i < step} aria-current={i === step ? 'step' : undefined}>
-        <span class="n">{i + 1}</span>{label}
+        <span class="n">{i + 1}</span>{tx(label)}
       </li>
     {/each}
   </ol>
@@ -92,18 +93,18 @@
     {#if step === 0}
       <div class="stack">
         <label class="field">
-          <span>Title</span>
+          <span>{tr('Title')}</span>
           <!-- svelte-ignore a11y_autofocus -->
           <input
             type="text"
             bind:value={name}
-            placeholder="e.g. The Midnight Courier"
+            placeholder={tr('e.g. The Midnight Courier')}
             maxlength="200"
             autofocus
           />
         </label>
         <fieldset>
-          <legend>Reading direction</legend>
+          <legend>{tr('Reading direction')}</legend>
           <div class="choices two">
             <button
               type="button"
@@ -113,8 +114,8 @@
               onclick={() => setDirection('ltr')}
             >
               <ArrowRightToLine size={20} aria-hidden="true" />
-              <strong>Left to right</strong>
-              <span>Western comics, bandes dessinées, webtoons</span>
+              <strong>{tr('Left to right')}</strong>
+              <span>{tr('Western comics, bandes dessinées, webtoons')}</span>
             </button>
             <button
               type="button"
@@ -124,8 +125,8 @@
               onclick={() => setDirection('rtl')}
             >
               <ArrowLeftToLine size={20} aria-hidden="true" />
-              <strong>Right to left</strong>
-              <span>Manga</span>
+              <strong>{tr('Right to left')}</strong>
+              <span>{tr('Manga')}</span>
             </button>
           </div>
         </fieldset>
@@ -139,25 +140,25 @@
       <div class="choices">
         <label class="choice row" class:selected={start === 'blank'}>
           <input type="radio" name="start" value="blank" bind:group={start} />
-          <span><strong>Blank</strong><span>One chapter with a single page.</span></span>
+          <span><strong>{tr('Blank')}</strong><span>{tr('One chapter with a single page.')}</span></span>
         </label>
         <div class="choice row" class:selected={start === 'chapters'}>
           <input id="start-chapters" type="radio" name="start" value="chapters" bind:group={start} />
           <span>
-            <label for="start-chapters"><strong>Chapters and pages</strong></label>
-            <span>Set up the structure now; you can change it any time.</span>
+            <label for="start-chapters"><strong>{tr('Chapters and pages')}</strong></label>
+            <span>{tr('Set up the structure now; you can change it any time.')}</span>
             {#if start === 'chapters'}
               <span class="counts">
-                <NumberField label="Chapters" bind:value={chapters} min={1} max={50} precision={0} />
+                <NumberField label={tr('Chapters')} bind:value={chapters} min={1} max={50} precision={0} />
                 <NumberField
-                  label="Pages per chapter"
+                  label={tr('Pages per chapter')}
                   bind:value={pages}
                   min={1}
                   max={200}
                   precision={0}
                   width="120px"
                 />
-                <span class="total">{chapters * pages} pages</span>
+                <span class="total">{tr('{0} pages', chapters * pages)}</span>
               </span>
             {/if}
           </span>
@@ -165,7 +166,9 @@
         <label class="choice row disabled">
           <input type="radio" name="start" value="template" disabled />
           <span>
-            <strong>Layout template</strong><span>Start from a page layout. Coming in Phase 3.</span>
+            <strong>{tr('Layout template')}</strong><span>
+              {tr('Start from a page layout. Coming in Phase 3.')}
+            </span>
           </span>
         </label>
       </div>
@@ -174,9 +177,9 @@
   </form>
 
   {#snippet footer()}
-    {#if step > 0}<Button variant="ghost" onclick={() => step--}>Back</Button>{/if}
+    {#if step > 0}<Button variant="ghost" onclick={() => step--}>{tr('Back')}</Button>{/if}
     <Button variant="primary" disabled={!canNext || busy} onclick={next}>
-      {step < steps.length - 1 ? 'Next' : busy ? 'Creating…' : 'Create comic'}
+      {step < steps.length - 1 ? tr('Next') : busy ? tr('Creating…') : tr('Create comic')}
     </Button>
   {/snippet}
 </Modal>

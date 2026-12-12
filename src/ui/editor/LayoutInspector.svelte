@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { setLayoutGutter } from '@core/commands';
   import { rowGutterRatio } from '@core/layout';
   import { fromMm, liveArea, toMm, type LayoutGraph, type PageId } from '@core/model';
@@ -24,11 +25,11 @@
   }
 </script>
 
-<Panel title="Page layout">
+<Panel title={tr('Page layout')}>
   <div class="stack">
     <div class="grid">
       <NumberField
-        label="Gutter"
+        label={tr('Gutter')}
         {unit}
         {precision}
         min={0}
@@ -37,7 +38,7 @@
         onchange={setGutter}
       />
       <NumberField
-        label="Row gutter ×"
+        label={tr('Row gutter ×')}
         min={0}
         max={10}
         step={0.25}
@@ -46,7 +47,7 @@
         onchange={setRatio}
       />
     </div>
-    <div class="row" role="group" aria-label="Gutter ratio presets">
+    <div class="row" role="group" aria-label={tr('Gutter ratio presets')}>
       {#each RATIOS as r (r)}
         <Button
           size="sm"
@@ -54,7 +55,7 @@
           aria-pressed={ratio === r}
           onclick={() => setRatio(r)}
         >
-          {r === 1 ? 'Even' : `Rows ×${r}`}
+          {r === 1 ? tr('Even') : tr('Rows ×{0}', r)}
         </Button>
       {/each}
       {#if layout.gutter !== settings.defaultGutter}
@@ -68,12 +69,12 @@
               ...(ratio !== null && { rowRatio: ratio }),
             })}
         >
-          Project gutter
+          {tr('Project gutter')}
         </Button>
       {/if}
     </div>
     {#if ratio === null}
-      <p class="note">Dividers have their own gutters. A ratio resets them.</p>
+      <p class="note">{tr('Dividers have their own gutters. A ratio resets them.')}</p>
     {/if}
   </div>
 </Panel>

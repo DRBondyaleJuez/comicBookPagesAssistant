@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 15;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -24,6 +24,7 @@ export const TemplateIdSchema = idSchema('template');
 export const AdjustmentIdSchema = idSchema('adjustment');
 export const ExportPresetIdSchema = idSchema('exportPreset');
 export const TextStyleIdSchema = idSchema('textStyle');
+export const GradientIdSchema = idSchema('gradient');
 
 const length = z.number().finite();
 const positiveLength = z.number().finite().positive();
@@ -56,6 +57,12 @@ export const ProjectSettingsSchema = z.object({
   padding: PaddingSchema,
   defaultGutter: nonNegLength,
   readingDirection: ReadingDirectionSchema,
+  /**
+   * The first page sits alone (a cover, or a right-hand first page in
+   * left-to-right books); the next pages pair up as spreads 2–3, 4–5…
+   * When false, pages pair up from the start: 1–2, 3–4…
+   */
+  firstPageAlone: z.boolean(),
   /** Id of the size preset the settings came from, if unchanged. */
   presetId: z.string().optional(),
 });
@@ -105,6 +112,7 @@ export const AdjustmentTypeSchema = z.enum([
   'levels',
   'colorToTransparent',
   'selectiveColor',
+  'halftone',
 ]);
 export type AdjustmentType = z.infer<typeof AdjustmentTypeSchema>;
 
@@ -122,6 +130,51 @@ export const AdjustmentSchema = z.object({
 });
 export type Adjustment = z.infer<typeof AdjustmentSchema>;
 
+export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
+export type GradientStop = z.infer<typeof GradientStopSchema>;
+
+/** 2 to 8 stops, kept in offset order. */
+const stopList = <T extends z.ZodType<{ offset: number }>>(stop: T) =>
+  z
+    .array(stop)
+    .min(2)
+    .max(8)
+    .overwrite((stops) =>
+      stops.every((s, i) => i === 0 || stops[i - 1]!.offset <= s.offset)
+        ? stops
+        : [...stops].sort((a, b) => a.offset - b.offset),
+    );
+
+/** A linear or radial gradient, relative to the box it fills. */
+const gradientShape = {
+  kind: z.enum(['linear', 'radial']),
+  /** 2 to 8 colors (alpha allowed) at offsets 0..1; kept in offset order. */
+  stops: stopList(GradientStopSchema),
+  /** Linear: direction in degrees (0 = left to right, clockwise); the gradient spans the box. */
+  angle: z.number().finite(),
+  /** Radial: the center as a fraction of the box (it may lie outside). */
+  center: z.object({ x: z.number().min(-2).max(3), y: z.number().min(-2).max(3) }),
+  /** Radial: 1 reaches the corners of the box from its middle. */
+  radius: z.number().min(0.01).max(4),
+};
+export const GradientSchema = z.object(gradientShape);
+export type Gradient = z.infer<typeof GradientSchema>;
+
+/** A gradient saved in the project by name, to reuse as a preset. */
+export const SavedGradientSchema = z.object({
+  id: GradientIdSchema,
+  name: z.string().trim().min(1).max(80),
+  gradient: GradientSchema,
+});
+export type SavedGradient = z.infer<typeof SavedGradientSchema>;
+
+export const FadeStopSchema = z.object({ offset: unitInterval, alpha: unitInterval });
+export type FadeStop = z.infer<typeof FadeStopSchema>;
+
+/** A transparency gradient over the frame an image fills: alpha 1 shows it, 0 hides it. */
+export const ImageFadeSchema = z.object({ ...gradientShape, stops: stopList(FadeStopSchema) });
+export type ImageFade = z.infer<typeof ImageFadeSchema>;
+
 /**
  * An image placed inside a frame (panel, frame shape, background) or as a free image.
  * offsetX/offsetY are fractions of the frame's bounding box measured from its center;
@@ -138,6 +191,8 @@ export const ImageFillSchema = z.object({
   opacity: unitInterval,
   blendMode: BlendModeSchema,
   adjustments: z.array(AdjustmentSchema),
+  /** Fades the image along a gradient, on top of its opacity. */
+  fade: ImageFadeSchema.optional(),
 });
 export type ImageFill = z.infer<typeof ImageFillSchema>;
 
@@ -150,12 +205,33 @@ export const ImageTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type ImageTarget = z.infer<typeof ImageTargetSchema>;
 
+export const TonePatternSchema = z.enum(['dots', 'lines', 'noise']);
+export type TonePattern = z.infer<typeof TonePatternSchema>;
+
+/** A screentone: a halftone screen of dots, lines or noise at a given ruling and ink coverage. */
+export const ToneSchema = z.object({
+  pattern: TonePatternSchema,
+  /** Screen ruling in lines per inch. */
+  lpi: z.number().min(5).max(150),
+  /** Screen angle in degrees. */
+  angle: z.number().finite(),
+  /** Ink coverage, 0..1. */
+  value: unitInterval,
+  color: ColorSchema,
+  /** Paper color behind the screen, or null to let what is below show through. */
+  background: ColorSchema.nullable(),
+});
+export type Tone = z.infer<typeof ToneSchema>;
+
+export const GradientFillSchema = z.object({ type: z.literal('gradient'), ...gradientShape });
+export type GradientFill = z.infer<typeof GradientFillSchema>;
+
 export const FillSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('color'), color: ColorSchema }),
-  /** Two-color linear gradient across the box; angle in degrees (0 = left to right, clockwise). */
-  z.object({ type: z.literal('gradient'), from: ColorSchema, to: ColorSchema, angle: z.number().finite() }),
+  GradientFillSchema,
   z.object({ type: z.literal('image'), image: ImageFillSchema }),
+  z.object({ type: z.literal('tone'), tone: ToneSchema }),
 ]);
 export type Fill = z.infer<typeof FillSchema>;
 
@@ -206,6 +282,16 @@ export const BorderEffectSchema = z.object({
 });
 export type BorderEffect = z.infer<typeof BorderEffectSchema>;
 
+export const ShadowSchema = z.object({
+  color: ColorSchema,
+  opacity: unitInterval,
+  /** Blur radius in mm. */
+  blur: nonNegLength,
+  offsetX: length,
+  offsetY: length,
+});
+export type Shadow = z.infer<typeof ShadowSchema>;
+
 export const PanelSchema = z.object({
   id: PanelIdSchema,
   /** A point inside the panel, used to keep its identity when the layout changes. */
@@ -214,6 +300,8 @@ export const PanelSchema = z.object({
   border: StrokeSchema,
   borderEffect: BorderEffectSchema,
   cornerRadius: nonNegLength,
+  /** A drop shadow cast outside the panel, or null. */
+  shadow: ShadowSchema.nullable(),
   /** How far each outer side extends: to the live area, the trim or the bleed. */
   extent: z.object({
     top: PanelSideExtentSchema,
@@ -275,16 +363,6 @@ export const BurstSchema = z.object({
   jitter: z.number().min(0).max(1),
 });
 export type Burst = z.infer<typeof BurstSchema>;
-
-export const ShadowSchema = z.object({
-  color: ColorSchema,
-  opacity: unitInterval,
-  /** Blur radius in mm. */
-  blur: nonNegLength,
-  offsetX: length,
-  offsetY: length,
-});
-export type Shadow = z.infer<typeof ShadowSchema>;
 
 export const ShapeElementSchema = z.object({
   ...elementBase,
@@ -384,6 +462,8 @@ export const TextElementSchema = z.object({
   type: z.literal('text'),
   text: z.string(),
   style: TextStyleSchema,
+  /** Background of the text box, behind the letters. */
+  fill: FillSchema,
   autoFit: AutoFitSchema,
   /** The project text style this text follows, if linked. */
   styleId: TextStyleIdSchema.optional(),
@@ -489,19 +569,9 @@ export const SfxWarpSchema = z.object({
 });
 export type SfxWarp = z.infer<typeof SfxWarpSchema>;
 
-export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
-export type GradientStop = z.infer<typeof GradientStopSchema>;
-
 export const SfxFillSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('color'), color: ColorSchema }),
-  /** Across the box at an angle (degrees, 0 = left to right, clockwise). */
-  z.object({
-    type: z.literal('linear'),
-    stops: z.array(GradientStopSchema).min(2).max(8),
-    angle: z.number().finite(),
-  }),
-  /** From the box center out to its corners. */
-  z.object({ type: z.literal('radial'), stops: z.array(GradientStopSchema).min(2).max(8) }),
+  GradientFillSchema,
   /** An image tiled across the letters; `size` is the tile width in mm. */
   z.object({ type: z.literal('pattern'), assetId: AssetIdSchema, size: z.number().positive() }),
 ]);
@@ -561,6 +631,65 @@ export const SfxElementSchema = z.object({
 });
 export type SfxElement = z.infer<typeof SfxElementSchema>;
 
+export const TextureKindSchema = z.enum(['paper', 'grain', 'canvas', 'newsprint']);
+export type TextureKind = z.infer<typeof TextureKindSchema>;
+
+const fxCount = z.number().int().min(1).max(600);
+const fxSeed = z.number().int().nonnegative();
+
+/** Procedural comic effects drawn inside the element box. */
+export const FxEffectSchema = z.discriminatedUnion('kind', [
+  /** Radial lines pointing at a center, with a clear area around it. */
+  z.object({
+    kind: z.literal('focus'),
+    /** Center, normalized to the box. */
+    center: PointSchema,
+    count: fxCount,
+    /** Line width at the outer end, mm. */
+    thickness: z.number().positive().max(50),
+    variation: unitInterval,
+    /** Clear area around the center, as a share of the box half-size. */
+    innerRadius: z.number().min(0).max(2),
+    seed: fxSeed,
+  }),
+  /** Parallel lines along a direction of motion. */
+  z.object({
+    kind: z.literal('speed'),
+    /** Direction of motion in degrees (0 = right, clockwise). */
+    angle: z.number().finite(),
+    count: fxCount,
+    thickness: z.number().positive().max(50),
+    variation: unitInterval,
+    /** 0: even strips; 1: lines narrow to a point at their start. */
+    taper: unitInterval,
+    /** Share of the box each line spans, 0..1. */
+    length: z.number().min(0.05).max(1),
+    seed: fxSeed,
+  }),
+  /** A seamless procedural texture, usually multiplied over the page. */
+  z.object({
+    kind: z.literal('texture'),
+    texture: TextureKindSchema,
+    /** Size of one texture tile, mm. */
+    scale: z.number().min(5).max(500),
+    seed: fxSeed,
+  }),
+]);
+export type FxEffect = z.infer<typeof FxEffectSchema>;
+export type FxKind = FxEffect['kind'];
+
+export const FxElementSchema = z.object({
+  ...elementBase,
+  type: z.literal('fx'),
+  effect: FxEffectSchema,
+  /** Line color (textures are gray and ignore it). */
+  color: ColorSchema,
+  blendMode: BlendModeSchema,
+  /** The panel the effect is clipped to, or null to draw over its whole box. */
+  clipPanelId: PanelIdSchema.nullable(),
+});
+export type FxElement = z.infer<typeof FxElementSchema>;
+
 type ElementBase = z.infer<z.ZodObject<typeof elementBase>>;
 
 export interface GroupElement extends ElementBase {
@@ -568,7 +697,8 @@ export interface GroupElement extends ElementBase {
   children: Element[];
 }
 
-export type Element = ShapeElement | ImageElement | TextElement | BalloonElement | SfxElement | GroupElement;
+export type Element =
+  ShapeElement | ImageElement | TextElement | BalloonElement | SfxElement | FxElement | GroupElement;
 export type ElementType = Element['type'];
 
 export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
@@ -578,6 +708,7 @@ export const ElementSchema: z.ZodType<Element> = z.lazy(() =>
     TextElementSchema,
     BalloonElementSchema,
     SfxElementSchema,
+    FxElementSchema,
     GroupElementSchema,
   ]),
 );
@@ -750,6 +881,8 @@ export const ProjectSchema = z.object({
   fonts: z.array(FontRefSchema),
   /** Named text styles ("Dialogue", "Caption", "SFX"). */
   textStyles: z.array(TextStyleDefSchema),
+  /** Gradients saved by name, offered next to the built-in presets. */
+  gradients: z.array(SavedGradientSchema),
   /** Default look of new balloons, per kind. */
   balloonStyles: z.partialRecord(BalloonKindSchema, BalloonStyleSchema),
   /** How new balloons of each kind (and new text, as "text") are placed in panels. */

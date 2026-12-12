@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   import { PAGE_STATUSES, STATUS_LABELS, type PageStatus } from '@core/model';
 
   interface Props {
@@ -6,7 +7,8 @@
     label?: string;
     onchange: (status: PageStatus) => void;
   }
-  let { value, label = 'Status', onchange }: Props = $props();
+  let { value, label: labelText = 'Status', onchange }: Props = $props();
+  const label = $derived(tx(labelText));
   const id = $props.id();
 
   let buttons: HTMLButtonElement[] = $state([]);
@@ -43,7 +45,7 @@
         {onkeydown}
       >
         <span class="dot"></span>
-        {STATUS_LABELS[status]}
+        {tx(`${STATUS_LABELS[status]}||status`)}
       </button>
     {/each}
   </div>

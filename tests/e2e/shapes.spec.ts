@@ -40,7 +40,7 @@ test('draw rectangles and polygons, style them and edit points', async ({ page }
   expect(rect.height).toBeCloseTo(30, 0);
 
   // The inspector switches the fill to a gradient.
-  await page.getByLabel('Fill', { exact: true }).selectOption('gradient');
+  await page.getByRole('radiogroup', { name: 'Fill' }).getByRole('radio', { name: 'Gradient' }).click();
   await expect.poll(async () => (await shapes(page))[0]!.fill.type).toBe('gradient');
 
   // Y draws a polygon corner by corner; clicking the first corner closes it.

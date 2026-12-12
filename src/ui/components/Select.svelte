@@ -1,8 +1,11 @@
 <script lang="ts" generics="T extends string">
+  import { tx } from '@ui/i18n';
   interface Option {
     value: T;
     label: string;
     disabled?: boolean;
+    /** The label is a name the user typed: never translated. */
+    raw?: boolean;
   }
   interface Props {
     value: T;
@@ -16,12 +19,13 @@
   let {
     value = $bindable(),
     options,
-    label,
+    label: labelText,
     hideLabel = false,
     disabled = false,
     width = '100%',
     onchange,
   }: Props = $props();
+  const label = $derived(tx(labelText));
   const id = $props.id();
 </script>
 
@@ -29,7 +33,7 @@
   <label for={id} class:visually-hidden={hideLabel}>{label}</label>
   <select {id} bind:value {disabled} onchange={() => onchange?.(value)}>
     {#each options as opt (opt.value)}
-      <option value={opt.value} disabled={opt.disabled}>{opt.label}</option>
+      <option value={opt.value} disabled={opt.disabled}>{opt.raw ? opt.label : tx(opt.label)}</option>
     {/each}
   </select>
 </div>

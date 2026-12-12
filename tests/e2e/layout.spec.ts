@@ -233,7 +233,7 @@ test('panel styling from the inspector', async ({ page }) => {
   await clickAt(page, c.x, c.y);
   await page.getByLabel('Corner radius').fill('0.2');
   await page.getByLabel('Corner radius').press('Tab');
-  await page.getByText('Background color', { exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Fill' }).getByRole('radio', { name: 'Solid' }).click();
   const panel = () =>
     page.evaluate(() => {
       const w = window as unknown as LayoutWin;

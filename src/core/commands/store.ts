@@ -40,6 +40,8 @@ export interface ChangeEvent {
   origin: ChangeOrigin;
   source: CommandSource;
   label: string;
+  /** The command's type for a single dispatched command (not undo, redo or transactions). */
+  commandType?: string;
   affected: AffectedParts;
 }
 
@@ -122,6 +124,13 @@ export class DocumentStore {
     return { entries: [...this.past, ...[...this.future].reverse()], index: this.past.length };
   }
 
+  /** Undoes or redoes until `index` entries are applied (a click in the history list). */
+  jumpTo(index: number): void {
+    const target = Math.max(0, Math.min(index, this.past.length + this.future.length));
+    while (this.past.length > target && this.undo());
+    while (this.past.length < target && this.redo());
+  }
+
   subscribe(listener: ChangeListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -137,7 +146,7 @@ export class DocumentStore {
       (draft, ctx) => {
         result = def.apply(draft, payload, ctx);
       },
-      { label, source: options.source ?? 'ui', mergeKey: def.mergeKey?.(payload) },
+      { label, source: options.source ?? 'ui', mergeKey: def.mergeKey?.(payload), commandType: def.type },
     );
     return result as R;
   }
@@ -237,8 +246,9 @@ export class DocumentStore {
 
   private commit(
     recipe: (draft: Draft<Project>, ctx: CommandContext) => void,
-    meta: { label: string; source: CommandSource; mergeKey?: string },
+    meta: { label: string; source: CommandSource; mergeKey?: string; commandType?: string },
   ): void {
+    const { commandType, ...entryMeta } = meta;
     const time = this.clock();
     const ctx: CommandContext = { now: new Date(time).toISOString() };
     let [produced, changes, undoChanges] = immer.produceWithPatches(this.current, (draft) => {
@@ -266,16 +276,18 @@ export class DocumentStore {
     this.future = [];
 
     const last = this.past.at(-1);
-    if (meta.mergeKey && last && last.mergeKey === meta.mergeKey && time - last.time <= this.mergeWindowMs) {
+    // A "drag:" key names one pointer gesture: it merges however long the pointer rests.
+    const inWindow = !!last && (time - last.time <= this.mergeWindowMs || !!meta.mergeKey?.includes('drag:'));
+    if (meta.mergeKey && last && last.mergeKey === meta.mergeKey && inWindow) {
       last.patches = [...last.patches, ...patches];
       last.inverse = [...inverse, ...last.inverse];
       last.time = time;
     } else {
-      this.past.push({ id: this.nextEntryId++, time, patches, inverse, ...meta });
+      this.past.push({ id: this.nextEntryId++, time, patches, inverse, ...entryMeta });
       if (this.past.length > this.historyLimit) this.past.shift();
     }
 
-    this.emit({ previous, origin: 'dispatch', source: meta.source, label: meta.label, patches });
+    this.emit({ previous, origin: 'dispatch', source: meta.source, label: meta.label, patches, commandType });
   }
 
   private emit(e: {
@@ -284,6 +296,7 @@ export class DocumentStore {
     source: CommandSource;
     label: string;
     patches: Patch[];
+    commandType?: string;
   }) {
     const event: ChangeEvent = {
       project: this.current,
@@ -291,6 +304,7 @@ export class DocumentStore {
       origin: e.origin,
       source: e.source,
       label: e.label,
+      ...(e.commandType ? { commandType: e.commandType } : {}),
       affected: affectedBy(e.patches),
     };
     this.listeners.forEach((l) => l(event));

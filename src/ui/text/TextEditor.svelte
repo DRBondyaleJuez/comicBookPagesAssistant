@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { onMount } from 'svelte';
   import { worldToScreen, type View } from '@canvas/viewport';
   import { fontStack, PT_TO_MM, shrinkScale } from '@core/text';
@@ -143,7 +144,7 @@
     role="textbox"
     tabindex="0"
     aria-multiline="true"
-    aria-label={element.type === 'balloon' ? 'Balloon text' : 'Text'}
+    aria-label={element.type === 'balloon' ? tr('Balloon text') : tr('Text')}
     spellcheck="true"
     {onkeydown}
     {onpaste}

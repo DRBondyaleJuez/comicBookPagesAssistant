@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { burstPoints } from '@core/geometry';
+  import { tx } from '@ui/i18n';
+  import { fillSampleColor, linearGradientLine, radialGradientCircle } from '@core/fill';
+  import { boundingBox, burstPoints } from '@core/geometry';
   import { balloonBody, balloonTails, balloonTextArea, pathToSvg } from '@core/balloons';
   import { computePanels, polygonPath } from '@core/layout';
   import {
     bleedRect,
     type AutoFit,
+    type Fill,
     type Element,
+    type Gradient,
     type Page,
     type ProjectSettings,
     type Rect,
@@ -15,6 +19,7 @@
   import { sfxFace, sfxGeometry } from '@core/sfx';
   import { getFontOutlines } from '@services/fonts';
   import { getThumbnailContext } from '../stores/thumbnails.svelte';
+  import { nearView } from '../lib/inView';
 
   interface Props {
     page: Page;
@@ -23,14 +28,14 @@
     showBleed?: boolean;
     label?: string;
   }
-  let { page, settings, showBleed = false, label }: Props = $props();
+  let { page, settings, showBleed = false, label: labelText }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const box = $derived(
     showBleed ? bleedRect(settings) : { x: 0, y: 0, width: settings.width, height: settings.height },
   );
   const panels = $derived(computePanels(page.layout, settings));
   const panelData = $derived(new Map(page.layout.panels.map((p) => [p.id, p])));
-  const background = $derived(page.background.type === 'color' ? page.background.color : '#ffffff');
 
   function flatten(elements: Element[]): Element[] {
     return elements.flatMap((e) => (e.type === 'group' ? flatten(e.children) : [e]));
@@ -60,8 +65,8 @@
   }
   function sfxColor(e: Element): string {
     if (e.type !== 'sfx') return '#17161c';
-    if (e.fill.type === 'color') return e.fill.color;
-    return e.fill.type === 'pattern' ? '#b9b2a6' : e.fill.stops[0]!.color;
+    if (e.fill.type === 'gradient') return `url(#${uid}-fill-${e.id})`;
+    return fillSampleColor(e.fill) ?? '#b9b2a6';
   }
 
   const uid = $props.id();
@@ -69,9 +74,11 @@
   // In the editor, a raster thumbnail from the export renderer covers this
   // SVG sketch once it is ready (it shows real images and effects).
   const thumbnails = getThumbnailContext();
-  const raster = $derived(showBleed ? null : (thumbnails?.url(page, settings) ?? null));
+  /** Off-screen thumbnails draw nothing (and render no raster) until scrolled near. */
+  let near = $state(false);
+  const raster = $derived(showBleed || !near ? null : (thumbnails?.url(page, settings) ?? null));
   $effect(() => {
-    if (!showBleed) thumbnails?.request(page, settings);
+    if (!showBleed && near) thumbnails?.request(page, settings);
   });
   /** Balloons and text in "clip" mode are cut by their panel's outline. */
   function clipOf(e: Element): string | undefined {
@@ -80,15 +87,65 @@
     return panels.some((p) => p.id === e.containerPanelId) ? `url(#${uid}-${e.containerPanelId})` : undefined;
   }
 
+  /** An SVG paint for a fill; gradients point at their definition (see the gradientDef snippet). */
+  function paint(fill: Fill, key: string): string {
+    if (fill.type === 'none') return 'none';
+    if (fill.type === 'gradient') return `url(#${uid}-fill-${key})`;
+    return fill.type === 'color' ? fill.color : fill.type === 'image' ? '#b9b2a6' : '#ffffff';
+  }
+
+  /** Every gradient on the page with the box it covers. */
+  const gradients = $derived.by(() => {
+    const found: { key: string; box: Rect; gradient: Gradient }[] = [];
+    if (page.background.type === 'gradient')
+      found.push({ key: 'background', box: bleedRect(settings), gradient: page.background });
+    for (const shape of panels) {
+      const fill = panelData.get(shape.id)?.fill;
+      if (fill?.type === 'gradient')
+        found.push({ key: shape.id, box: boundingBox(shape.polygon), gradient: fill });
+    }
+    for (const e of [...below, ...above])
+      if ('fill' in e && e.fill.type === 'gradient') found.push({ key: e.id, box: e, gradient: e.fill });
+    return found;
+  });
+
   function fillOf(e: Element): string {
-    if (e.type === 'shape' && e.fill.type === 'color') return e.fill.color;
-    if (e.type === 'shape' && e.fill.type === 'gradient') return e.fill.from;
-    if (e.type === 'balloon')
-      return e.fill.type === 'color' ? e.fill.color : e.fill.type === 'none' ? 'none' : '#ffffff';
     if (e.type === 'image') return '#b9b2a6';
+    if (e.type === 'shape' || e.type === 'balloon' || e.type === 'text') return paint(e.fill, e.id);
     return 'none';
   }
 </script>
+
+{#snippet gradientStops(gradient: Gradient)}
+  {#each gradient.stops as s, i (i)}<stop offset={s.offset} stop-color={s.color} />{/each}
+{/snippet}
+
+{#snippet gradientDef(key: string, box: Rect, gradient: Gradient)}
+  {#if gradient.kind === 'linear'}
+    {@const line = linearGradientLine(box, gradient.angle)}
+    <linearGradient
+      id="{uid}-fill-{key}"
+      gradientUnits="userSpaceOnUse"
+      x1={line.from.x}
+      y1={line.from.y}
+      x2={line.to.x}
+      y2={line.to.y}
+    >
+      {@render gradientStops(gradient)}
+    </linearGradient>
+  {:else}
+    {@const circle = radialGradientCircle(box, gradient)}
+    <radialGradient
+      id="{uid}-fill-{key}"
+      gradientUnits="userSpaceOnUse"
+      cx={circle.center.x}
+      cy={circle.center.y}
+      r={circle.radius}
+    >
+      {@render gradientStops(gradient)}
+    </radialGradient>
+  {/if}
+{/snippet}
 
 {#snippet text(content: string, style: TextStyle, area: Rect, fit: AutoFit)}
   {@const layout = layoutBoxText(content, style, area, fit)}
@@ -147,6 +204,9 @@
         {:else if outline(e) && e.type === 'shape'}
           <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
         {:else if e.type === 'text'}
+          {#if e.fill.type !== 'none'}
+            <rect x={e.x} y={e.y} width={e.width} height={e.height} fill={fillOf(e)} />
+          {/if}
           {@render text(e.text, e.style, e, e.autoFit)}
         {:else if e.type === 'sfx'}
           {@const d = sfxPath(e)}
@@ -193,7 +253,7 @@
   {/if}
 {/snippet}
 
-<div class="thumb">
+<div class="thumb" use:nearView={() => (near = true)}>
   <svg
     class="sketch"
     viewBox="{box.x} {box.y} {box.width} {box.height}"
@@ -202,23 +262,37 @@
     aria-label={label}
     aria-hidden={label ? undefined : 'true'}
   >
-    <defs>
+    {#if near}
+      <defs>
+        {#each panels as shape (shape.id)}
+          <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+        {/each}
+        {#each gradients as g (g.key)}{@render gradientDef(g.key, g.box, g.gradient)}{/each}
+      </defs>
+      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill="#ffffff" />
+      {#if page.background.type === 'color' || page.background.type === 'gradient'}
+        <rect
+          x={box.x}
+          y={box.y}
+          width={box.width}
+          height={box.height}
+          fill={paint(page.background, 'background')}
+        />
+      {/if}
+      {#each below as e (e.id)}{@render element(e)}{/each}
       {#each panels as shape (shape.id)}
-        <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+        {@const panel = panelData.get(shape.id)}
+        <path
+          d={polygonPath(shape.polygon)}
+          fill={panel && (panel.fill.type === 'color' || panel.fill.type === 'gradient')
+            ? paint(panel.fill, panel.id)
+            : 'none'}
+          stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
+          stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
+        />
       {/each}
-    </defs>
-    <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
-    {#each below as e (e.id)}{@render element(e)}{/each}
-    {#each panels as shape (shape.id)}
-      {@const panel = panelData.get(shape.id)}
-      <path
-        d={polygonPath(shape.polygon)}
-        fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
-        stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
-        stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
-      />
-    {/each}
-    {#each above as e (e.id)}{@render element(e)}{/each}
+      {#each above as e (e.id)}{@render element(e)}{/each}
+    {/if}
   </svg>
   {#if raster}<img class="raster" src={raster} alt="" draggable="false" />{/if}
 </div>

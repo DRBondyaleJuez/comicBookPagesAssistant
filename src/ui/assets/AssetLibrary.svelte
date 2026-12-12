@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { tick } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import Upload from '@lucide/svelte/icons/upload';
@@ -147,8 +148,8 @@
   }
 
   function dpiLabel(row: Row) {
-    if (row.dpi === null) return 'Not used';
-    return `${Math.round(row.dpi)} DPI`;
+    if (row.dpi === null) return tr('Not used');
+    return tr('{0} DPI', Math.round(row.dpi));
   }
 
   function ondragstart(e: DragEvent, asset: AssetRef) {
@@ -157,40 +158,45 @@
   }
 </script>
 
-<aside class="drawer" aria-label="Asset library">
+<aside class="drawer" aria-label={tr('Asset library')}>
   <header>
-    <h2>Asset library</h2>
-    <IconButton icon={X} label="Close asset library" size="sm" onclick={() => (editor.assetsOpen = false)} />
+    <h2>{tr('Asset library')}</h2>
+    <IconButton
+      icon={X}
+      label={tr('Close asset library')}
+      size="sm"
+      onclick={() => (editor.assetsOpen = false)}
+    />
   </header>
-  <Button icon={Upload} size="sm" onclick={() => void pick()}>Import images…</Button>
+  <Button icon={Upload} size="sm" onclick={() => void pick()}>{tr('Import images…')}</Button>
   <input
     bind:this={input}
     class="file"
     type="file"
     accept={IMPORT_ACCEPT}
     multiple={replacing === null}
-    aria-label="Image files"
+    aria-label={tr('Image files')}
     onchange={onfiles}
   />
   <div class="row">
     <input
       class="search"
       type="search"
-      placeholder="Search images"
-      aria-label="Search images"
+      placeholder={tr('Search images')}
+      aria-label={tr('Search images')}
       bind:value={query}
     />
-    <Select label="Sort" hideLabel width="130px" bind:value={sort} options={SORTS} />
+    <Select label={tr('Sort')} hideLabel width="130px" bind:value={sort} options={SORTS} />
   </div>
-  <div class="chips" role="group" aria-label="Filter images">
+  <div class="chips" role="group" aria-label={tr('Filter images')}>
     {#each FILTERS as f (f.id)}
       <button type="button" class="chip" aria-pressed={filter === f.id} onclick={() => (filter = f.id)}>
-        {f.label}
+        {tx(f.label)}
       </button>
     {/each}
   </div>
   <p class="summary" role="status">
-    {rows.length === 1 ? '1 image' : `${rows.length} images`} · {formatBytes(totalBytes)}
+    {rows.length === 1 ? tr('1 image') : tr('{0} images', rows.length)} · {formatBytes(totalBytes)}
   </p>
 
   <ul class="grid">
@@ -204,7 +210,7 @@
         ondragend={() => (editor.dropTarget = null)}
         aria-label={a.name}
       >
-        <div class="thumb" class:alpha={a.hasAlpha} title={a.hasAlpha ? 'Has transparency' : undefined}>
+        <div class="thumb" class:alpha={a.hasAlpha} title={a.hasAlpha ? tr('Has transparency') : undefined}>
           {#if url}
             <img src={url} alt="" draggable="false" />
           {:else}
@@ -216,15 +222,15 @@
           <span class="meta">{a.width} × {a.height} px · {formatBytes(a.bytes)}</span>
           <span class="meta">
             <span class="dpi {row.dpi === null ? '' : dpiQuality(row.dpi, settings)}">{dpiLabel(row)}</span>
-            {#if row.uses.length}· Used {row.uses.length}×{/if}
-            {#if row.shrink}<span class="badge">Oversized</span>{/if}
+            {#if row.uses.length}{tr('· Used {0}×', row.uses.length)}{/if}
+            {#if row.shrink}<span class="badge">{tr('Oversized')}</span>{/if}
           </span>
         </div>
         <span class="more">
           <IconButton
             icon={Ellipsis}
             size="sm"
-            label="Actions for {a.name}"
+            label={tr('Actions for {0}', a.name)}
             onclick={(e) => openMenu(e, row)}
           />
         </span>
@@ -232,8 +238,8 @@
     {:else}
       <li class="empty">
         {rows.length
-          ? 'No images match.'
-          : 'Drop images anywhere, paste them, or use Import. PNG, JPG, WebP, GIF and SVG work.'}
+          ? tr('No images match.')
+          : tr('Drop images anywhere, paste them, or use Import. PNG, JPG, WebP, GIF and SVG work.')}
       </li>
     {/each}
   </ul>
@@ -250,7 +256,7 @@
             usage,
           )}
       >
-        Downscale {oversized.length} oversized
+        {tr('Downscale {0} oversized', oversized.length)}
       </Button>
     {/if}
     <Button
@@ -260,41 +266,46 @@
       disabled={!unused.length}
       onclick={() => (deleting = [...unused])}
     >
-      Remove unused assets
+      {tr('Remove unused assets')}
     </Button>
   </footer>
 </aside>
 
-<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menu.items} label="Image actions" />
+<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menu.items} label={tr('Image actions')} />
 
-<Modal open={renaming !== null} title="Rename image" onclose={() => (renaming = null)}>
+<Modal open={renaming !== null} title={tr('Rename image')} onclose={() => (renaming = null)}>
   <label class="field">
-    <span>Name</span>
+    <span>{tr('Name')}</span>
     <input bind:value={newName} maxlength="200" onkeydown={(e) => e.key === 'Enter' && rename()} />
   </label>
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (renaming = null)}>Cancel</Button>
-    <Button variant="primary" onclick={rename} disabled={!newName.trim()}>Rename</Button>
+    <Button variant="ghost" onclick={() => (renaming = null)}>{tr('Cancel')}</Button>
+    <Button variant="primary" onclick={rename} disabled={!newName.trim()}>{tr('Rename')}</Button>
   {/snippet}
 </Modal>
 
 <Modal
   open={deleting !== null}
-  title={deleting && deleting.length > 1 ? `Delete ${deleting.length} images?` : 'Delete image?'}
+  title={deleting && deleting.length > 1 ? tr('Delete {0} images?', deleting.length) : tr('Delete image?')}
   onclose={() => (deleting = null)}
 >
   <p class="copy">
     {#if deletingUses}
-      {deletingUses === 1 ? 'It is used once' : `They are used ${deletingUses} times`} in this project. Panels and
-      shapes showing it lose their image, and image objects are removed.
+      {tr(
+        '{0} in this project. Panels and shapes showing it lose their image, and image objects are removed.',
+        deletingUses === 1 ? tr('It is used once') : tr('They are used {0} times', deletingUses),
+      )}
     {:else}
-      {deleting && deleting.length > 1 ? 'None of them are used' : 'It is not used'} on any page.
+      {tr(
+        '{0} on any page.',
+        deleting && deleting.length > 1 ? tr('None of them are used') : tr('It is not used'),
+      )}
     {/if}
-    You can undo this.
+    {tr('You can undo this.')}
   </p>
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (deleting = null)}>Cancel</Button>
-    <Button variant="danger" onclick={remove}>Delete</Button>
+    <Button variant="ghost" onclick={() => (deleting = null)}>{tr('Cancel')}</Button>
+    <Button variant="danger" onclick={remove}>{tr('Delete')}</Button>
   {/snippet}
 </Modal>
 

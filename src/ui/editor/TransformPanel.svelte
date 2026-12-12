@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Link from '@lucide/svelte/icons/link';
   import Unlink from '@lucide/svelte/icons/unlink';
   import { moveElements, transformElements, updateImageElements } from '@core/commands';
@@ -66,10 +67,13 @@
   }
 </script>
 
-<Panel title="Transform">
+<Panel title={tr('Transform')}>
   <p class="summary">
-    {#if single}{single.name || (single.type === 'sfx' ? 'SFX' : single.type)}{:else}{elements.length} elements{/if}
-    {#if locked}<span class="locked">Locked</span>{/if}
+    {#if single}{single.name || (single.type === 'sfx' ? tr('SFX') : tx(single.type))}{:else}{tr(
+        '{0} elements',
+        elements.length,
+      )}{/if}
+    {#if locked}<span class="locked">{tr('Locked')}</span>{/if}
   </p>
   <div class="grid">
     <NumberField
@@ -107,7 +111,7 @@
       onchange={(v) => setSize('height', v)}
     />
     <NumberField
-      label="Rotation"
+      label={tr('Rotation')}
       unit="°"
       precision={1}
       value={single?.rotation ?? 0}
@@ -117,7 +121,7 @@
     <div class="ratio">
       <IconButton
         icon={lockRatio ? Link : Unlink}
-        label={lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+        label={lockRatio ? tr('Unlock aspect ratio') : tr('Lock aspect ratio')}
         active={lockRatio}
         aria-pressed={lockRatio}
         onclick={toggleRatio}
