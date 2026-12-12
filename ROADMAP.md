@@ -1178,6 +1178,8 @@ Set up releases.
 
 **Notes:** The app is used locally, so there is no GitHub Pages deployment or release workflow. The build can still be served from a folder of a site (`BASE_PATH`), and `npm run e2e:dist` tests that build: it loads, installs and works offline. The version lives in `package.json`; `src/core/version.ts` passes it to the About dialog, `.cbpm` manifests, error reports and the MCP server. `npm run release` (commit-and-tag-version, the maintained successor of standard-version) raises it in the three package files, writes `CHANGELOG.md` and tags; the first version has not been made yet (`docs/releasing.md`). `npm run pack:mcp` packs the MCP server for `npx`; it is not published to npm. The licenses of the bundled libraries and fonts travel with the app (`licenses.txt`) and the tools (`THIRD-PARTY-LICENSES.txt`).
 
+Added afterwards on request: 33 more fonts (44 in all, 24 for horror), grouped and searchable by mood in the font list.
+
 ---
 
 ## 7. Requirement coverage

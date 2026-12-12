@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { tr } from '@ui/i18n';
+  import { tr, tx } from '@ui/i18n';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Settings2 from '@lucide/svelte/icons/settings-2';
-  import { fontStack, projectFontFamilies, type FontFamilyInfo } from '@core/text';
+  import { FONT_GROUPS, fontStack, matchesFont, projectFontFamilies, type FontFamilyInfo } from '@core/text';
   import { getDocumentContext } from '../stores/document.svelte';
 
   interface Props {
@@ -25,11 +25,10 @@
   let search: HTMLInputElement | undefined = $state();
   const id = `font-picker-${Math.random().toString(36).slice(2, 8)}`;
 
-  const shown = $derived(
-    families.filter((f) => !query.trim() || f.label.toLowerCase().includes(query.trim().toLowerCase())),
-  );
+  // In the order of the groups, so the arrow keys follow what is on screen.
+  const shown = $derived(families.filter((f) => matchesFont(f, query, tx)));
   const groups = $derived([
-    { title: 'Bundled', fonts: shown.filter((f) => f.source === 'bundled') },
+    ...FONT_GROUPS.map((g) => ({ title: g.label, fonts: shown.filter((f) => f.group === g.id) })),
     { title: 'Uploaded', fonts: shown.filter((f) => f.source === 'user') },
   ]);
 
@@ -116,7 +115,7 @@
       <div class="list" id="{id}-list" role="listbox" aria-label={tr('Fonts')} tabindex="-1">
         {#each groups as group (group.title)}
           {#if group.fonts.length}
-            <div class="group" role="presentation">{group.title}</div>
+            <div class="group" role="presentation">{tx(group.title)}</div>
             {#each group.fonts as font (font.family)}
               {@const index = shown.indexOf(font)}
               <div
@@ -132,7 +131,7 @@
                 onkeydown={() => {}}
               >
                 <span class="name" style:font-family={fontStack(font.family)}>{font.label}</span>
-                {#if font.note}<span class="note">{font.note}</span>{/if}
+                {#if font.hint}<span class="note">{tx(font.hint)}</span>{/if}
               </div>
             {/each}
           {/if}

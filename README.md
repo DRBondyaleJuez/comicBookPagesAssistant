@@ -12,7 +12,7 @@ No account and no server: your comics stay on your computer.
 - **Whole comics, not only pages.** Chapters, page statuses, notes, tags, a storyboard, facing pages and a reader view.
 - **Art in place.** Drop images on panels and reframe them at any time, or let a character break out of the frame.
 - **An image editor that keeps the original.** Turn a background transparent, keep a single color in a gray scene, add halftones, and compare before and after.
-- **Real lettering.** Eight kinds of balloon with tails, text styles, warped and outlined sound effects, your own fonts, vertical text, and balloons that stay inside their panel.
+- **Real lettering.** Eight kinds of balloon with tails, text styles, warped and outlined sound effects, 44 fonts (24 of them for horror) and your own, vertical text, and balloons that stay inside their panel.
 - **Print and web export.** PNG, JPG, WebP, PDF with bleed and crop marks, CBZ, and `.cbpm` files with everything in them.
 - **Safe to experiment.** Undo for every change, saved versions, automatic saving and recovery after a crash.
 - **Works offline**, with the keyboard alone, in English and Spanish, right to left for manga.

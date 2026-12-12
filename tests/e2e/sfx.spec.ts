@@ -60,4 +60,11 @@ test('SFX lettering can use the horror fonts', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Search fonts' }).fill('butcher');
   await page.getByRole('option', { name: /Butcherman/ }).click();
   await expect.poll(async () => (await sfx(page))!.fontFamily).toBe('Butcherman');
+
+  // Searching for a mood lists the fonts that suit it.
+  await page.getByRole('button', { name: /^Font / }).click();
+  await page.getByRole('textbox', { name: 'Search fonts' }).fill('horror');
+  await expect(page.getByRole('listbox', { name: 'Fonts' }).getByRole('option')).toHaveCount(24);
+  await page.getByRole('option', { name: /Lacquer/ }).click();
+  await expect.poll(async () => (await sfx(page))!.fontFamily).toBe('Lacquer');
 });

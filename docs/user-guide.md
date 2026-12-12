@@ -207,7 +207,7 @@ There are eight kinds: speech, rounded speech, thought, shout, whisper, electron
 
 **Text** (**T**) is for plain lettering, and **SFX lettering** (**X**) for big drawn words, with outlines, depth, warps and jitter. To set sound effects along a curve, draw a path with the pen (**P**) and select both.
 
-Text can follow a **Text style**: change the style and everything that uses it changes. Add your own fonts (TTF, OTF, WOFF, WOFF2) from the font list; they are saved with the comic.
+Text can follow a **Text style**: change the style and everything that uses it changes. The font list has 44 fonts under four headings: dialogue and handwriting, action and titles, horror, and eras and machines. Search it by name or by mood, such as “horror”, “blood” or “handwriting”. Add your own fonts (TTF, OTF, WOFF, WOFF2) from the font list; they are saved with the comic.
 
 ### Placement
 

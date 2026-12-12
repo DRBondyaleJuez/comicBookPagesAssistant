@@ -1,5 +1,15 @@
 import type { FontRef, Project } from '../model';
 
+/** What a bundled font suits; the font lists are arranged by it. */
+export type FontGroup = 'speech' | 'action' | 'horror' | 'era';
+
+export const FONT_GROUPS: readonly { id: FontGroup; label: string }[] = [
+  { id: 'speech', label: 'Dialogue and handwriting' },
+  { id: 'action', label: 'Action and titles' },
+  { id: 'horror', label: 'Horror' },
+  { id: 'era', label: 'Eras and machines' },
+];
+
 export interface FontFamilyInfo {
   family: string;
   /** Label in menus. */
@@ -8,101 +18,95 @@ export interface FontFamilyInfo {
   /** Weights available (100–900). */
   weights: number[];
   italic: boolean;
-  /** What the font suits, for the picker. */
-  note?: string;
+  /** Bundled fonts only: where it is listed and what it suits. */
+  group?: FontGroup;
+  hint?: string;
 }
 
-/** Fonts that ship with the app (loaded from @fontsource packages). */
+const bundled = (
+  group: FontGroup,
+  family: string,
+  hint: string,
+  more: Partial<FontFamilyInfo> = {},
+): FontFamilyInfo => ({
+  family,
+  label: family,
+  source: 'bundled',
+  weights: [400],
+  italic: false,
+  group,
+  hint,
+  ...more,
+});
+
+/**
+ * Fonts that ship with the app (loaded from @fontsource packages), in the order
+ * of FONT_GROUPS. A new one also needs its styles in src/ui/theme/base.css and
+ * its outlines in src/services/fonts/outlines.ts.
+ */
 export const BUNDLED_FONTS: readonly FontFamilyInfo[] = [
-  {
-    family: 'Comic Neue',
-    label: 'Comic Neue',
-    source: 'bundled',
-    weights: [300, 400, 700],
-    italic: true,
-    note: 'Dialogue',
-  },
-  {
-    family: 'Bangers',
-    label: 'Bangers',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, titles',
-  },
-  {
-    family: 'Patrick Hand',
-    label: 'Patrick Hand',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'Hand lettering',
-  },
-  {
-    family: 'Luckiest Guy',
-    label: 'Luckiest Guy',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, logos',
-  },
-  {
-    family: 'Creepster',
-    label: 'Creepster',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, horror',
-  },
-  {
-    family: 'Nosifer',
-    label: 'Nosifer',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, blood',
-  },
-  {
-    family: 'Eater',
-    label: 'Eater',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, distorted',
-  },
-  {
-    family: 'Butcherman',
-    label: 'Butcherman',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, dripping',
-  },
-  {
-    family: 'Rubik Glitch',
-    label: 'Rubik Glitch',
-    source: 'bundled',
-    weights: [400],
-    italic: false,
-    note: 'SFX, glitch',
-  },
-  {
-    family: 'Kalam',
-    label: 'Kalam',
-    source: 'bundled',
-    weights: [300, 400, 700],
-    italic: false,
-    note: 'Notes',
-  },
-  {
-    family: 'Inter Variable',
+  bundled('speech', 'Comic Neue', 'Dialogue', { weights: [300, 400, 700], italic: true }),
+  bundled('speech', 'Patrick Hand', 'Hand lettering'),
+  bundled('speech', 'Kalam', 'Notes', { weights: [300, 400, 700] }),
+  bundled('speech', 'Inter Variable', 'Clean sans', {
     label: 'Inter',
-    source: 'bundled',
     weights: [100, 200, 300, 400, 500, 600, 700, 800, 900],
-    italic: false,
-    note: 'Clean sans',
-  },
+  }),
+  bundled('speech', 'Gloria Hallelujah', 'Schoolbook hand'),
+  bundled('speech', 'Shadows Into Light', 'Thin handwriting'),
+  bundled('action', 'Bangers', 'SFX, titles'),
+  bundled('action', 'Luckiest Guy', 'SFX, logos'),
+  bundled('action', 'Permanent Marker', 'Marker'),
+  bundled('action', 'Carter One', 'Titles'),
+  bundled('action', 'Boogaloo', 'Cartoon'),
+  bundled('action', 'Anton', 'Headlines, shouting'),
+  bundled('action', 'Bungee', 'Signs, impacts'),
+  bundled('action', 'Black Ops One', 'Military'),
+  bundled('action', 'Faster One', 'Speed'),
+  bundled('horror', 'Creepster', 'Classic horror'),
+  bundled('horror', 'Nosifer', 'Blood'),
+  bundled('horror', 'Eater', 'Infected'),
+  bundled('horror', 'Butcherman', 'Hacked, dripping'),
+  bundled('horror', 'Rubik Glitch', 'Glitch'),
+  bundled('horror', 'Lacquer', 'Dripping brush'),
+  bundled('horror', 'Rubik Wet Paint', 'Wet paint, blood'),
+  bundled('horror', 'Rubik Beastly', 'Fur, beasts'),
+  bundled('horror', 'Rubik Burned', 'Burnt'),
+  bundled('horror', 'Rubik Distressed', 'Worn, decayed'),
+  bundled('horror', 'Metal Mania', 'Heavy metal'),
+  bundled('horror', 'New Rocker', 'Gothic, sharp'),
+  bundled('horror', 'Jolly Lodger', 'Haunted house'),
+  bundled('horror', 'Griffy', 'Witches'),
+  bundled('horror', 'Mystery Quest', 'Curses, spells'),
+  bundled('horror', 'Frijole', 'Cracked'),
+  bundled('horror', 'Piedra', 'Carved stone'),
+  bundled('horror', 'Trade Winds', 'Pirates, ghosts'),
+  bundled('horror', 'Pirata One', 'Blackletter'),
+  bundled('horror', 'UnifrakturMaguntia', 'Old grimoire'),
+  bundled('horror', 'Caesar Dressing', 'Ancient ruins'),
+  bundled('horror', 'Rock Salt', 'Frantic scrawl'),
+  bundled('horror', 'Reenie Beanie', 'Diary of a victim'),
+  bundled('horror', 'Special Elite', 'Old typewriter'),
+  bundled('era', 'Press Start 2P', 'Video games'),
+  bundled('era', 'VT323', 'Computer terminal'),
+  bundled('era', 'Orbitron', 'Robots, science fiction'),
+  bundled('era', 'Rye', 'Western'),
+  bundled('era', 'MedievalSharp', 'Medieval'),
 ];
+
+/** Whether a font answers a search for its name, its group ("horror") or its use ("blood"). */
+export function matchesFont(
+  font: FontFamilyInfo,
+  query: string,
+  translate: (text: string) => string = (t) => t,
+): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const group = FONT_GROUPS.find((g) => g.id === font.group)?.label;
+  return [font.label, group, font.hint].some(
+    (t) => t && (t.toLowerCase().includes(q) || translate(t).toLowerCase().includes(q)),
+  );
+}
 
 /** Every family a project can use: bundled ones, then the project's uploaded fonts. */
 export function projectFontFamilies(project: Pick<Project, 'fonts'>): FontFamilyInfo[] {
@@ -121,11 +125,11 @@ export function projectFontFamilies(project: Pick<Project, 'fonts'>): FontFamily
     if (f.italic) info.italic = true;
     user.set(f.family, info);
   }
-  const bundled = new Set(BUNDLED_FONTS.map((f) => f.family));
+  const shipped = new Set(BUNDLED_FONTS.map((f) => f.family));
   return [
     ...BUNDLED_FONTS,
     ...[...user.values()]
-      .filter((f) => !bundled.has(f.family))
+      .filter((f) => !shipped.has(f.family))
       .map((f) => ({ ...f, weights: f.weights.sort((a, b) => a - b) })),
   ];
 }

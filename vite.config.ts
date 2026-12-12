@@ -46,6 +46,10 @@ export default defineConfig({
       workbox: {
         // The app shell, workers and the bundled fonts: everything works offline.
         globPatterns: ['**/*.{js,css,html,svg,png,txt,woff,woff2,wasm}'],
+        // Browsers read the WOFF2 files. Only the Latin WOFF files are used too, for SFX outlines.
+        globIgnores: [
+          '**/*-{latin-ext,cyrillic,cyrillic-ext,greek,greek-ext,hebrew,vietnamese,devanagari,math,symbols}-*.woff',
+        ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
