@@ -8,6 +8,7 @@
   import HomeScreen from '@ui/home/HomeScreen.svelte';
   import { router } from '@ui/router.svelte';
   import { handleLaunchFiles, registerServiceWorker } from '@ui/pwa';
+  import { installAppApi } from '@ui/api/appApi';
 
   const showGallery = new URLSearchParams(location.search).has('gallery');
   const repo = new ProjectRepository(getDatabase());
@@ -16,6 +17,7 @@
   if (!showGallery) {
     registerServiceWorker();
     handleLaunchFiles(repo);
+    installAppApi(repo);
   }
 </script>
 

@@ -23,6 +23,7 @@ import Scale from '@lucide/svelte/icons/scale';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
 import Signpost from '@lucide/svelte/icons/signpost';
+import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 import Undo2 from '@lucide/svelte/icons/undo-2';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
 import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -405,6 +406,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
       editor.assetsOpen = true;
       editor.templatesOpen = editor.fxOpen = false;
     },
+  });
+  add({
+    id: 'console.toggle',
+    label: 'Automation console',
+    group: 'View',
+    icon: SquareTerminal,
+    keywords: 'api script javascript agent developer',
+    run: () => (editor.consoleOpen = !editor.consoleOpen),
   });
   add({
     id: 'view.weight',

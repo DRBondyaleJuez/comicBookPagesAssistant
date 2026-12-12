@@ -16,6 +16,7 @@
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Settings from '@lucide/svelte/icons/settings';
   import BookText from '@lucide/svelte/icons/book-text';
+  import SquareTerminal from '@lucide/svelte/icons/square-terminal';
   import Sun from '@lucide/svelte/icons/sun';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { clearGuides, renameProject } from '@core/commands';
@@ -156,6 +157,13 @@
       icon: Keyboard,
       shortcut: keymap.label('help.shortcuts'),
       run: () => (editor.shortcutsOpen = true),
+    },
+    {
+      label: 'Automation console',
+      icon: SquareTerminal,
+      shortcut: keymap.label('console.toggle'),
+      checked: editor.consoleOpen,
+      run: () => (editor.consoleOpen = !editor.consoleOpen),
     },
     {
       label: 'Take the tour',

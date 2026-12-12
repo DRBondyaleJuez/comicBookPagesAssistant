@@ -188,29 +188,32 @@ export const mergePanels = defineCommand({
   },
 });
 
+/** What can be restyled on a panel. Fields left out keep their value. */
+export const PanelPatchSchema = z.object({
+  border: StrokeSchema.partial().optional(),
+  borderEffect: BorderEffectSchema.partial().optional(),
+  /** Outer sides that reach past the live area, to the trim or the bleed. */
+  extent: z
+    .object({
+      top: PanelSideExtentSchema,
+      right: PanelSideExtentSchema,
+      bottom: PanelSideExtentSchema,
+      left: PanelSideExtentSchema,
+    })
+    .partial()
+    .optional(),
+  cornerRadius: z.number().finite().nonnegative().optional(),
+  fill: FillSchema.optional(),
+  shadow: ShadowSchema.nullable().optional(),
+  notes: z.string().optional(),
+});
+
 export const updatePanels = defineCommand({
   type: 'layout.updatePanels',
   payload: z.object({
     pageId: PageIdSchema,
     panelIds: z.array(PanelIdSchema).min(1),
-    patch: z.object({
-      border: StrokeSchema.partial().optional(),
-      borderEffect: BorderEffectSchema.partial().optional(),
-      /** Outer sides that reach past the live area, to the trim or the bleed. */
-      extent: z
-        .object({
-          top: PanelSideExtentSchema,
-          right: PanelSideExtentSchema,
-          bottom: PanelSideExtentSchema,
-          left: PanelSideExtentSchema,
-        })
-        .partial()
-        .optional(),
-      cornerRadius: z.number().finite().nonnegative().optional(),
-      fill: FillSchema.optional(),
-      shadow: ShadowSchema.nullable().optional(),
-      notes: z.string().optional(),
-    }),
+    patch: PanelPatchSchema,
     merge: z.string().optional(),
   }),
   label: (p) => (p.panelIds.length > 1 ? 'Style panels' : 'Style panel'),

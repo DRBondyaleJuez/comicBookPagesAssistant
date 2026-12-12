@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is next. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is in progress: 9.1 is done. The document schema is at version 15.
 
 ---
 
@@ -1036,7 +1036,7 @@ Add a transparency mask to image fills.
 > Because every action is already a command (0.4), this phase only exposes what exists. An agent works on the same document you see, its changes appear live, and you can undo them like any other edit.
 
 ### 9.1 Typed automation API and scripting console
-- [ ] **What it does:** A documented `window.cbpm` API (queries and actions) over the command engine, JSON Schema of the document, and an in-app scripting console.
+- [x] **What it does:** A documented `window.cbpm` API (queries and actions) over the command engine, JSON Schema of the document, and an in-app scripting console.
 
 **Prompt**
 ```
@@ -1049,6 +1049,8 @@ Build src/core/api: a typed facade used by the UI, a console, and the MCP bridge
 - Docs: docs/agent/README.md with concepts (mm units, live area, panels vs elements, containment) and examples.
 ```
 **Commit:** `feat(api): add typed automation API with JSON Schema docs and in-app scripting console`
+
+**Notes:** The API is one registry of methods (`src/core/api/methods`): each has a Zod input, a summary and a `query`, `action` or `app` kind. `createApi(host)` turns it into typed calls, and the host supplies what depends on where it runs (the open document, storing images, drawing, exporting), so the console, CLI, MCP server and assistant share the same methods. Actions run in a transaction, so each is one undo step; `api.batch` runs several as one step, and a step can use an earlier one's result as `"$name.path"`. Ids are enough to find things: no method asks for both a page and a panel. Beyond the list above there are `updatePanels`, `setFill`, `addSfx`, `addShape`, `addImage`, `updateElement`, `updateSettings`, undo/redo, and `runCommand` + `describeCommand` for any low-level command. Balloons and text given a panel are placed in the next free spot in reading order (`@core/lettering/place.ts`). `npm run docs:api` (part of the build) writes `docs/agent/REFERENCE.md`, `api.schema.json` and `document.schema.json` with Zod's own JSON Schema export; a unit test fails when they are out of date and runs every example in the guide and the console. The console opens with Ctrl+` (the key above Tab on any layout), Help or the palette; variables and `_` (the last result) stay between runs.
 
 ### 9.2 Headless CLI
 - [ ] **What it does:** A Node command-line tool that uses the same core to inspect, validate and modify `.cbpm` files without opening the browser.

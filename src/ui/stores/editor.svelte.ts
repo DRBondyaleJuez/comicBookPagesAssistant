@@ -207,6 +207,8 @@ export class EditorState {
   exportNative = $state(false);
   /** The weight dashboard drawer (status bar size chip). */
   weightOpen = $state(false);
+  /** The automation console under the canvas (Ctrl+`). */
+  consoleOpen = $state(false);
   /** The command palette (Ctrl+K). */
   paletteOpen = $state(false);
   /** Bumped to show or hide the pointer moved with the arrow keys (C). */

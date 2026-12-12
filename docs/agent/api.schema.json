@@ -1,0 +1,3230 @@
+{
+ "title": "Comic Book Panel Manager automation API",
+ "methods": [
+  {
+   "name": "getProject",
+   "kind": "query",
+   "summary": "The open project’s outline: chapters and pages in order with ids, titles, status and counts. Start here.",
+   "returns": "{ id, name, pageSize, readingDirection, images, chapters: [{ id, title, pages: [{ id, number, … }] }] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getSettings",
+   "kind": "query",
+   "summary": "Page size, bleed, padding, gutter, resolution and reading direction. Lengths are mm.",
+   "returns": "The project settings plus liveArea, the rectangle panels live in.",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getPage",
+   "kind": "query",
+   "summary": "One page: its story notes, tags, panels, dividers and elements. \"full\" returns the raw document data with every style.",
+   "returns": "A page description, or the raw page with detail \"full\".",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "detail": {
+      "default": "summary",
+      "type": "string",
+      "enum": [
+       "summary",
+       "full"
+      ]
+     }
+    },
+    "required": [
+     "pageId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "describeLayout",
+   "kind": "query",
+   "summary": "A page’s panels in reading order (id, polygon in mm, what they show, their balloons) and the dividers between them.",
+   "returns": "{ trim, liveArea, gutter, panels: [{ id, number, bounds, polygon, fill, lettering }], dividers: [{ id, from, to }] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     }
+    },
+    "required": [
+     "pageId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "findElements",
+   "kind": "query",
+   "summary": "Finds elements (balloons, text, shapes, images, SFX, effects, groups) by type, words or place.",
+   "returns": "{ total, elements: [{ pageId, page, id, type, text, x, y, width, height, … }] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "description": "Only this page; otherwise the whole project.",
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$"
+     },
+     "panelId": {
+      "description": "Only lettering read in this panel.",
+      "type": "string",
+      "pattern": "^pnl_[\\s\\S]{1,}$"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "shape",
+       "image",
+       "text",
+       "balloon",
+       "sfx",
+       "fx",
+       "group"
+      ]
+     },
+     "kind": {
+      "description": "Only balloons of this kind.",
+      "type": "string",
+      "enum": [
+       "speech",
+       "speechRect",
+       "thought",
+       "caption",
+       "narration",
+       "shout",
+       "whisper",
+       "electronic"
+      ]
+     },
+     "text": {
+      "description": "Words the text contains (upper and lower case match).",
+      "type": "string"
+     },
+     "speaker": {
+      "type": "string"
+     },
+     "limit": {
+      "default": 100,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getSelection",
+   "kind": "query",
+   "summary": "What the person has selected in the editor, and the page they are looking at.",
+   "returns": "{ pageId, panelIds, dividerIds, elementIds }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listAssets",
+   "kind": "query",
+   "summary": "The images in the project’s library and how often each is used.",
+   "returns": "[{ id, name, width, height, mime, bytes, hasAlpha, uses }]",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listTemplates",
+   "kind": "query",
+   "summary": "Every layout template: the built-in ones and those saved in the project.",
+   "returns": "[{ id, name, category, panels }]",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listAdjustments",
+   "kind": "query",
+   "summary": "The image adjustments addAdjustment takes, with their parameters and ranges.",
+   "returns": "[{ type, label, params: [{ key, kind, default, min, max, options }] }]",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "getAsset",
+   "kind": "query",
+   "summary": "One library image’s details, including its content hash.",
+   "returns": "{ id, hash, name, mime, bytes, width, height, hasAlpha, createdAt }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "assetId": {
+      "type": "string",
+      "pattern": "^ast_[\\s\\S]{1,}$"
+     }
+    },
+    "required": [
+     "assetId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "describeCommand",
+   "kind": "query",
+   "summary": "The low-level commands runCommand takes. Without a type it lists them; with one it returns the JSON Schema of its payload.",
+   "returns": "{ types } or { type, payload }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addChapter",
+   "kind": "action",
+   "summary": "Adds a chapter at the end, with empty pages.",
+   "returns": "{ chapterId, pages: [{ pageId, number, panelIds }] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "synopsis": {
+      "type": "string"
+     },
+     "pages": {
+      "default": 1,
+      "description": "How many pages to start with.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 500
+     },
+     "template": {
+      "description": "A layout for the new pages: a template’s id or name (see listTemplates).",
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addPages",
+   "kind": "action",
+   "summary": "Adds pages to a chapter (the last one unless you name another).",
+   "returns": "{ chapterId, pages: [{ pageId, number, panelIds }] }, panel ids in reading order",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "chapterId": {
+      "type": "string",
+      "pattern": "^chp_[\\s\\S]{1,}$",
+      "description": "A chapter id (chp_…), from getProject."
+     },
+     "count": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+     },
+     "index": {
+      "description": "Position in the chapter, from 0; default: the end.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "template": {
+      "description": "A layout for the new pages: a template’s id or name (see listTemplates).",
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "removePages",
+   "kind": "action",
+   "summary": "Deletes pages with everything on them. It can be undone.",
+   "returns": "{ removed }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^pg_[\\s\\S]{1,}$",
+       "description": "A page id (pg_…), from getProject."
+      }
+     }
+    },
+    "required": [
+     "pageIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "setPageNotes",
+   "kind": "action",
+   "summary": "Writes a page’s title, notes (Markdown) or status. Fields left out keep their value.",
+   "returns": "{ pageId }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "notes": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "idea",
+       "draft",
+       "inked",
+       "lettered",
+       "done"
+      ]
+     }
+    },
+    "required": [
+     "pageId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "setPageTags",
+   "kind": "action",
+   "summary": "Sets who and what is on a page. Each list given replaces the old one.",
+   "returns": "{ pageId, tags }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "characters": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "locations": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "events": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "pageId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "updateSettings",
+   "kind": "action",
+   "summary": "Changes the page format of the whole project: size, bleed, padding, gutter, DPI, reading direction. Pages adapt.",
+   "returns": "{ changed }, the names of the settings given",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "unit": {
+      "type": "string",
+      "enum": [
+       "mm",
+       "in",
+       "px"
+      ]
+     },
+     "dpi": {
+      "type": "integer",
+      "minimum": 36,
+      "maximum": 1200
+     },
+     "width": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "height": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "bleed": {
+      "type": "number",
+      "minimum": 0
+     },
+     "padding": {
+      "type": "object",
+      "properties": {
+       "top": {
+        "type": "number",
+        "minimum": 0
+       },
+       "bottom": {
+        "type": "number",
+        "minimum": 0
+       },
+       "left": {
+        "type": "number",
+        "minimum": 0
+       },
+       "right": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "top",
+       "bottom",
+       "left",
+       "right"
+      ]
+     },
+     "defaultGutter": {
+      "type": "number",
+      "minimum": 0
+     },
+     "readingDirection": {
+      "type": "string",
+      "enum": [
+       "ltr",
+       "rtl"
+      ]
+     },
+     "firstPageAlone": {
+      "type": "boolean"
+     },
+     "presetId": {
+      "type": "string"
+     },
+     "adapt": {
+      "description": "What happens to the pages’ contents: scale with the page, keep sizes, or refit the layout.",
+      "type": "string",
+      "enum": [
+       "scale",
+       "keep",
+       "refit"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "applyTemplate",
+   "kind": "action",
+   "summary": "Lays pages out with a template. Images, notes and balloons move to the new panels in reading order; panel ids change.",
+   "returns": "{ template, pages: [{ pageId, panelIds }] }, panel ids in reading order",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^pg_[\\s\\S]{1,}$",
+       "description": "A page id (pg_…), from getProject."
+      }
+     },
+     "template": {
+      "type": "string",
+      "description": "A template’s id or name (see listTemplates)."
+     }
+    },
+    "required": [
+     "pageIds",
+     "template"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "splitPanel",
+   "kind": "action",
+   "summary": "Cuts a panel in two, or into several even or uneven parts. The original panel keeps its id and one of the parts.",
+   "returns": "{ pageId, created } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "panelId": {
+      "type": "string",
+      "pattern": "^pnl_[\\s\\S]{1,}$",
+      "description": "A panel id (pnl_…), from describeLayout."
+     },
+     "direction": {
+      "default": "horizontal",
+      "description": "The direction of the cut: \"horizontal\" stacks the parts, \"vertical\" puts them side by side.",
+      "type": "string",
+      "enum": [
+       "horizontal",
+       "vertical"
+      ]
+     },
+     "ratio": {
+      "description": "The first part’s share (top or left), 0 to 1. Default 0.5.",
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 0.98
+     },
+     "ratios": {
+      "description": "Cut into several parts of these relative sizes, such as [1, 2, 1].",
+      "minItems": 2,
+      "maxItems": 24,
+      "type": "array",
+      "items": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "angle": {
+      "description": "A slanted cut: degrees clockwise from horizontal. Replaces direction.",
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     }
+    },
+    "required": [
+     "panelId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addDivider",
+   "kind": "action",
+   "summary": "Draws a divider through points in mm. Its ends should touch the live area’s edge or another divider, or it will not split anything.",
+   "returns": "{ pageId, dividerIds, nodeIds, created } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "points": {
+      "minItems": 2,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number"
+        },
+        "y": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "x",
+        "y"
+       ],
+       "description": "A point in mm from the trim’s top-left corner."
+      }
+     },
+     "snap": {
+      "default": 3,
+      "description": "How near (mm) an end must be to an edge to attach to it.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+     }
+    },
+    "required": [
+     "pageId",
+     "points"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "moveNode",
+   "kind": "action",
+   "summary": "Moves a divider’s end or corner. Ends on the live area’s edge or on another divider slide along it.",
+   "returns": "{ pageId } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "nodeId": {
+      "type": "string",
+      "pattern": "^nd_[\\s\\S]{1,}$",
+      "description": "A node id (nd_…): a divider’s end, from describeLayout."
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nodeId",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "moveDivider",
+   "kind": "action",
+   "summary": "Slides a divider sideways by some mm, keeping its angle.",
+   "returns": "{ pageId } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "dividerId": {
+      "type": "string",
+      "pattern": "^ed_[\\s\\S]{1,}$",
+      "description": "A divider id (ed_…), from describeLayout."
+     },
+     "dx": {
+      "default": 0,
+      "type": "number"
+     },
+     "dy": {
+      "default": 0,
+      "type": "number"
+     }
+    },
+    "required": [
+     "dividerId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "mergePanels",
+   "kind": "action",
+   "summary": "Joins panels that touch by removing the dividers between them.",
+   "returns": "{ pageId, removedDividers } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "panelIds": {
+      "minItems": 2,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^pnl_[\\s\\S]{1,}$",
+       "description": "A panel id (pnl_…), from describeLayout."
+      }
+     }
+    },
+    "required": [
+     "panelIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "removeDividers",
+   "kind": "action",
+   "summary": "Deletes dividers; the panels on both sides join.",
+   "returns": "{ pageId, removedDividers } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "dividerIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^ed_[\\s\\S]{1,}$",
+       "description": "A divider id (ed_…), from describeLayout."
+      }
+     }
+    },
+    "required": [
+     "dividerIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "setGutter",
+   "kind": "action",
+   "summary": "Sets the space between a page’s panels, in mm.",
+   "returns": "{ pageId } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "gutter": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "rowRatio": {
+      "description": "Space between rows as a multiple of the space between columns.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+     }
+    },
+    "required": [
+     "pageId",
+     "gutter"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "updatePanels",
+   "kind": "action",
+   "summary": "Styles panels: border, corner radius, shadow, how far outer sides extend (live area, trim or bleed), and their notes.",
+   "returns": "{ pageId, panelIds }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "panelIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^pnl_[\\s\\S]{1,}$",
+       "description": "A panel id (pnl_…), from describeLayout."
+      }
+     },
+     "notes": {
+      "description": "What happens in the panel.",
+      "type": "string"
+     },
+     "border": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+       },
+       "width": {
+        "type": "number",
+        "minimum": 0
+       },
+       "dash": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "borderEffect": {
+      "type": "object",
+      "properties": {
+       "rough": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "double": {
+        "type": "boolean"
+       }
+      }
+     },
+     "extent": {
+      "type": "object",
+      "properties": {
+       "top": {
+        "type": "string",
+        "enum": [
+         "live",
+         "trim",
+         "bleed"
+        ]
+       },
+       "right": {
+        "type": "string",
+        "enum": [
+         "live",
+         "trim",
+         "bleed"
+        ]
+       },
+       "bottom": {
+        "type": "string",
+        "enum": [
+         "live",
+         "trim",
+         "bleed"
+        ]
+       },
+       "left": {
+        "type": "string",
+        "enum": [
+         "live",
+         "trim",
+         "bleed"
+        ]
+       }
+      }
+     },
+     "cornerRadius": {
+      "type": "number",
+      "minimum": 0
+     },
+     "shadow": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "color": {
+          "type": "string",
+          "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+         },
+         "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "blur": {
+          "type": "number",
+          "minimum": 0
+         },
+         "offsetX": {
+          "type": "number"
+         },
+         "offsetY": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "color",
+         "opacity",
+         "blur",
+         "offsetX",
+         "offsetY"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "panelIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addAsset",
+   "kind": "action",
+   "summary": "Adds an image to the library without placing it. The same file is never stored twice.",
+   "returns": "{ assetId, name, width, height }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "image": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An image already in the library (ast_…), a data: URL, a web address or, in the CLI and the MCP server, a file path. New images are added to the library."
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "image"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "setPanelImage",
+   "kind": "action",
+   "summary": "Puts an image in a panel, filling it, or takes it out with image: null.",
+   "returns": "{ panelId, assetId }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "panelId": {
+      "type": "string",
+      "pattern": "^pnl_[\\s\\S]{1,}$",
+      "description": "A panel id (pnl_…), from describeLayout."
+     },
+     "image": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "description": "An image already in the library (ast_…), a data: URL, a web address or, in the CLI and the MCP server, a file path. New images are added to the library."
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fit": {
+      "description": "Start again from filling the frame (\"cover\") or from showing the whole image (\"contain\").",
+      "type": "string",
+      "enum": [
+       "cover",
+       "contain"
+      ]
+     },
+     "offsetX": {
+      "description": "Shift right, as a share of the frame’s width (0.5 = half the frame).",
+      "type": "number"
+     },
+     "offsetY": {
+      "description": "Shift down, as a share of the frame’s height.",
+      "type": "number"
+     },
+     "scale": {
+      "description": "1 just fills the frame; 2 is twice as close.",
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 40
+     },
+     "rotation": {
+      "description": "Degrees, clockwise.",
+      "type": "number"
+     },
+     "flipX": {
+      "type": "boolean"
+     },
+     "flipY": {
+      "type": "boolean"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "luminosity"
+      ]
+     },
+     "fade": {
+      "description": "A transparency gradient over the frame (alpha 1 shows the image, 0 hides it); null removes it.",
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "linear",
+           "radial"
+          ]
+         },
+         "stops": {
+          "minItems": 2,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offset": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "alpha": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            }
+           },
+           "required": [
+            "offset",
+            "alpha"
+           ]
+          }
+         },
+         "angle": {
+          "type": "number"
+         },
+         "center": {
+          "type": "object",
+          "properties": {
+           "x": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           },
+           "y": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ]
+         },
+         "radius": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 4
+         }
+        },
+        "required": [
+         "kind",
+         "stops",
+         "angle",
+         "center",
+         "radius"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "panelId",
+     "image"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "setImageFill",
+   "kind": "action",
+   "summary": "Moves, zooms, rotates, flips or fades the image in a panel, shape, floating image or page background, and can place a new image there first.",
+   "returns": "{ target, image }, the framing now in use",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "target": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^pnl_[\\s\\S]{1,}$"
+       },
+       {
+        "type": "string",
+        "pattern": "^el_[\\s\\S]{1,}$"
+       },
+       {
+        "type": "string",
+        "pattern": "^pg_[\\s\\S]{1,}$"
+       }
+      ],
+      "description": "The id of a panel, an element, or a page (meaning its background)."
+     },
+     "image": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An image already in the library (ast_…), a data: URL, a web address or, in the CLI and the MCP server, a file path. New images are added to the library."
+     },
+     "fit": {
+      "description": "Start again from filling the frame (\"cover\") or from showing the whole image (\"contain\").",
+      "type": "string",
+      "enum": [
+       "cover",
+       "contain"
+      ]
+     },
+     "offsetX": {
+      "description": "Shift right, as a share of the frame’s width (0.5 = half the frame).",
+      "type": "number"
+     },
+     "offsetY": {
+      "description": "Shift down, as a share of the frame’s height.",
+      "type": "number"
+     },
+     "scale": {
+      "description": "1 just fills the frame; 2 is twice as close.",
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 40
+     },
+     "rotation": {
+      "description": "Degrees, clockwise.",
+      "type": "number"
+     },
+     "flipX": {
+      "type": "boolean"
+     },
+     "flipY": {
+      "type": "boolean"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "luminosity"
+      ]
+     },
+     "fade": {
+      "description": "A transparency gradient over the frame (alpha 1 shows the image, 0 hides it); null removes it.",
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "linear",
+           "radial"
+          ]
+         },
+         "stops": {
+          "minItems": 2,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offset": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "alpha": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            }
+           },
+           "required": [
+            "offset",
+            "alpha"
+           ]
+          }
+         },
+         "angle": {
+          "type": "number"
+         },
+         "center": {
+          "type": "object",
+          "properties": {
+           "x": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           },
+           "y": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ]
+         },
+         "radius": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 4
+         }
+        },
+        "required": [
+         "kind",
+         "stops",
+         "angle",
+         "center",
+         "radius"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "target"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addAdjustment",
+   "kind": "action",
+   "summary": "Adds a non-destructive adjustment (brightness, grayscale, halftone, color to transparent…) to a placed image. listAdjustments shows the types.",
+   "returns": "{ target, adjustments: [{ id, type, params }] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "target": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^pnl_[\\s\\S]{1,}$"
+       },
+       {
+        "type": "string",
+        "pattern": "^el_[\\s\\S]{1,}$"
+       },
+       {
+        "type": "string",
+        "pattern": "^pg_[\\s\\S]{1,}$"
+       }
+      ],
+      "description": "The id of a panel, an element, or a page (meaning its background)."
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "brightness",
+       "contrast",
+       "exposure",
+       "saturation",
+       "vibrance",
+       "hue",
+       "temperature",
+       "colorize",
+       "grayscale",
+       "invert",
+       "threshold",
+       "posterize",
+       "blur",
+       "sharpen",
+       "levels",
+       "colorToTransparent",
+       "selectiveColor",
+       "halftone"
+      ]
+     },
+     "params": {
+      "default": {},
+      "description": "Parameters by key; the rest use their defaults.",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {}
+     },
+     "replace": {
+      "default": false,
+      "description": "Remove the image’s other adjustments first.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "target",
+     "type"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "removeAdjustments",
+   "kind": "action",
+   "summary": "Removes adjustments from an image: the ones named, or all of them.",
+   "returns": "{ target, left }, how many are left",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "target": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^pnl_[\\s\\S]{1,}$"
+       },
+       {
+        "type": "string",
+        "pattern": "^el_[\\s\\S]{1,}$"
+       },
+       {
+        "type": "string",
+        "pattern": "^pg_[\\s\\S]{1,}$"
+       }
+      ],
+      "description": "The id of a panel, an element, or a page (meaning its background)."
+     },
+     "adjustmentIds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "target"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "setFill",
+   "kind": "action",
+   "summary": "Fills panels, elements or page backgrounds with a color, a gradient, a screentone or nothing. For images use setImageFill.",
+   "returns": "{ targets }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targets": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^pnl_[\\s\\S]{1,}$"
+        },
+        {
+         "type": "string",
+         "pattern": "^el_[\\s\\S]{1,}$"
+        },
+        {
+         "type": "string",
+         "pattern": "^pg_[\\s\\S]{1,}$"
+        }
+       ],
+       "description": "The id of a panel, an element, or a page (meaning its background)."
+      }
+     },
+     "fill": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "none"
+         }
+        },
+        "required": [
+         "type"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "color"
+         },
+         "color": {
+          "type": "string",
+          "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+         }
+        },
+        "required": [
+         "type",
+         "color"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "gradient"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "linear",
+           "radial"
+          ]
+         },
+         "stops": {
+          "minItems": 2,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offset": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "color": {
+             "type": "string",
+             "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+            }
+           },
+           "required": [
+            "offset",
+            "color"
+           ]
+          }
+         },
+         "angle": {
+          "type": "number"
+         },
+         "center": {
+          "type": "object",
+          "properties": {
+           "x": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           },
+           "y": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ]
+         },
+         "radius": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 4
+         }
+        },
+        "required": [
+         "type",
+         "kind",
+         "stops",
+         "angle",
+         "center",
+         "radius"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "image"
+         },
+         "image": {
+          "type": "object",
+          "properties": {
+           "assetId": {
+            "type": "string",
+            "pattern": "^ast_[\\s\\S]{1,}$"
+           },
+           "offsetX": {
+            "type": "number"
+           },
+           "offsetY": {
+            "type": "number"
+           },
+           "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+           },
+           "rotation": {
+            "type": "number"
+           },
+           "flipX": {
+            "type": "boolean"
+           },
+           "flipY": {
+            "type": "boolean"
+           },
+           "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+           },
+           "blendMode": {
+            "type": "string",
+            "enum": [
+             "normal",
+             "multiply",
+             "screen",
+             "overlay",
+             "darken",
+             "lighten",
+             "color-dodge",
+             "color-burn",
+             "hard-light",
+             "soft-light",
+             "difference",
+             "luminosity"
+            ]
+           },
+           "adjustments": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "pattern": "^adj_[\\s\\S]{1,}$"
+              },
+              "type": {
+               "type": "string",
+               "enum": [
+                "brightness",
+                "contrast",
+                "exposure",
+                "saturation",
+                "vibrance",
+                "hue",
+                "temperature",
+                "colorize",
+                "grayscale",
+                "invert",
+                "threshold",
+                "posterize",
+                "blur",
+                "sharpen",
+                "levels",
+                "colorToTransparent",
+                "selectiveColor",
+                "halftone"
+               ]
+              },
+              "enabled": {
+               "type": "boolean"
+              },
+              "params": {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {
+                "anyOf": [
+                 {
+                  "anyOf": [
+                   {
+                    "type": "number"
+                   },
+                   {
+                    "type": "string"
+                   },
+                   {
+                    "type": "boolean"
+                   },
+                   {
+                    "type": "array",
+                    "items": {
+                     "type": "number"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "propertyNames": {
+                    "type": "string"
+                   },
+                   "additionalProperties": {
+                    "anyOf": [
+                     {
+                      "type": "number"
+                     },
+                     {
+                      "type": "string"
+                     },
+                     {
+                      "type": "boolean"
+                     },
+                     {
+                      "type": "array",
+                      "items": {
+                       "type": "number"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ]
+               }
+              }
+             },
+             "required": [
+              "id",
+              "type",
+              "enabled",
+              "params"
+             ]
+            }
+           },
+           "fade": {
+            "type": "object",
+            "properties": {
+             "kind": {
+              "type": "string",
+              "enum": [
+               "linear",
+               "radial"
+              ]
+             },
+             "stops": {
+              "minItems": 2,
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "offset": {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                },
+                "alpha": {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                }
+               },
+               "required": [
+                "offset",
+                "alpha"
+               ]
+              }
+             },
+             "angle": {
+              "type": "number"
+             },
+             "center": {
+              "type": "object",
+              "properties": {
+               "x": {
+                "type": "number",
+                "minimum": -2,
+                "maximum": 3
+               },
+               "y": {
+                "type": "number",
+                "minimum": -2,
+                "maximum": 3
+               }
+              },
+              "required": [
+               "x",
+               "y"
+              ]
+             },
+             "radius": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 4
+             }
+            },
+            "required": [
+             "kind",
+             "stops",
+             "angle",
+             "center",
+             "radius"
+            ]
+           }
+          },
+          "required": [
+           "assetId",
+           "offsetX",
+           "offsetY",
+           "scale",
+           "rotation",
+           "flipX",
+           "flipY",
+           "opacity",
+           "blendMode",
+           "adjustments"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "image"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "tone"
+         },
+         "tone": {
+          "type": "object",
+          "properties": {
+           "pattern": {
+            "type": "string",
+            "enum": [
+             "dots",
+             "lines",
+             "noise"
+            ]
+           },
+           "lpi": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 150
+           },
+           "angle": {
+            "type": "number"
+           },
+           "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+           },
+           "color": {
+            "type": "string",
+            "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+           },
+           "background": {
+            "anyOf": [
+             {
+              "type": "string",
+              "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "pattern",
+           "lpi",
+           "angle",
+           "value",
+           "color",
+           "background"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "tone"
+        ]
+       }
+      ]
+     }
+    },
+    "required": [
+     "targets",
+     "fill"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addText",
+   "kind": "action",
+   "summary": "Adds a text box to a panel or at a point on the page. With no width the box fits the text; with one the text wraps.",
+   "returns": "{ pageId, elementId, element }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "style": {
+      "description": "A project text style by name, such as \"Dialogue\", \"Caption\" or \"SFX\".",
+      "type": "string"
+     },
+     "panelId": {
+      "description": "The panel it belongs to. Give this, or pageId with x and y.",
+      "type": "string",
+      "pattern": "^pnl_[\\s\\S]{1,}$"
+     },
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "position": {
+      "default": "auto",
+      "description": "Where in the panel. \"auto\" takes the next free spot in reading order.",
+      "type": "string",
+      "enum": [
+       "auto",
+       "top-left",
+       "top",
+       "top-right",
+       "left",
+       "center",
+       "right",
+       "bottom-left",
+       "bottom",
+       "bottom-right"
+      ]
+     },
+     "x": {
+      "description": "Left edge in mm; with y, replaces position.",
+      "type": "number"
+     },
+     "y": {
+      "description": "Top edge in mm.",
+      "type": "number"
+     },
+     "width": {
+      "description": "Wrap the text at this width, in mm.",
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "containment": {
+      "description": "\"float\" sits above the panels, \"contain\" stays inside its panel, \"clip\" is cut by the panel’s edge.",
+      "type": "string",
+      "enum": [
+       "float",
+       "contain",
+       "clip"
+      ]
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addBalloon",
+   "kind": "action",
+   "summary": "Adds a balloon or caption sized around its text, in a panel (at a named position, or the next free spot) or at a point on the page.",
+   "returns": "{ pageId, elementId, element }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "kind": {
+      "default": "speech",
+      "type": "string",
+      "enum": [
+       "speech",
+       "speechRect",
+       "thought",
+       "caption",
+       "narration",
+       "shout",
+       "whisper",
+       "electronic"
+      ]
+     },
+     "speaker": {
+      "description": "Who says it; used by the script tools, not drawn.",
+      "type": "string",
+      "maxLength": 200
+     },
+     "panelId": {
+      "description": "The panel it belongs to. Give this, or pageId with x and y.",
+      "type": "string",
+      "pattern": "^pnl_[\\s\\S]{1,}$"
+     },
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "position": {
+      "default": "auto",
+      "description": "Where in the panel. \"auto\" takes the next free spot in reading order.",
+      "type": "string",
+      "enum": [
+       "auto",
+       "top-left",
+       "top",
+       "top-right",
+       "left",
+       "center",
+       "right",
+       "bottom-left",
+       "bottom",
+       "bottom-right"
+      ]
+     },
+     "x": {
+      "description": "Left edge in mm; with y, replaces position.",
+      "type": "number"
+     },
+     "y": {
+      "description": "Top edge in mm.",
+      "type": "number"
+     },
+     "containment": {
+      "description": "\"float\" sits above the panels, \"contain\" stays inside its panel, \"clip\" is cut by the panel’s edge. Default: the project’s choice for this kind.",
+      "type": "string",
+      "enum": [
+       "float",
+       "contain",
+       "clip"
+      ]
+     },
+     "tailTarget": {
+      "description": "What the tail points at (the speaker’s mouth), in mm; null for no tail.",
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number"
+         },
+         "y": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ],
+        "description": "A point in mm from the trim’s top-left corner."
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "linkTo": {
+      "description": "Another balloon to join with a bridge, for continued speech.",
+      "type": "string",
+      "pattern": "^el_[\\s\\S]{1,}$"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addSfx",
+   "kind": "action",
+   "summary": "Adds a sound effect in big drawn letters.",
+   "returns": "{ pageId, elementId, element }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "panelId": {
+      "description": "The panel it belongs to. Give this, or pageId with x and y.",
+      "type": "string",
+      "pattern": "^pnl_[\\s\\S]{1,}$"
+     },
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "position": {
+      "default": "center",
+      "description": "Where in the panel. \"auto\" takes the next free spot in reading order.",
+      "type": "string",
+      "enum": [
+       "auto",
+       "top-left",
+       "top",
+       "top-right",
+       "left",
+       "center",
+       "right",
+       "bottom-left",
+       "bottom",
+       "bottom-right"
+      ]
+     },
+     "x": {
+      "description": "Left edge in mm; with y, replaces position.",
+      "type": "number"
+     },
+     "y": {
+      "description": "Top edge in mm.",
+      "type": "number"
+     },
+     "height": {
+      "description": "Letter height in mm. Default: about a third of the panel.",
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "rotation": {
+      "default": 0,
+      "type": "number"
+     },
+     "color": {
+      "description": "Letter color as #rrggbb; setFill can give them a gradient.",
+      "type": "string",
+      "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addShape",
+   "kind": "action",
+   "summary": "Adds a rectangle, ellipse, regular polygon or burst. With actsAsPanel it is an image frame over the layout.",
+   "returns": "{ pageId, elementId, element }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "shape": {
+      "default": "rect",
+      "type": "string",
+      "enum": [
+       "rect",
+       "ellipse",
+       "polygon",
+       "star"
+      ]
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "height": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "rotation": {
+      "default": 0,
+      "type": "number"
+     },
+     "sides": {
+      "default": 6,
+      "description": "Corners of a polygon.",
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 24
+     },
+     "burst": {
+      "description": "Spikes of a star.",
+      "type": "object",
+      "properties": {
+       "points": {
+        "type": "integer",
+        "minimum": 3,
+        "maximum": 64
+       },
+       "innerRadius": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 1
+       },
+       "jitter": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       }
+      },
+      "required": [
+       "points",
+       "innerRadius",
+       "jitter"
+      ]
+     },
+     "fill": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "none"
+         }
+        },
+        "required": [
+         "type"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "color"
+         },
+         "color": {
+          "type": "string",
+          "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+         }
+        },
+        "required": [
+         "type",
+         "color"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "gradient"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "linear",
+           "radial"
+          ]
+         },
+         "stops": {
+          "minItems": 2,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offset": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "color": {
+             "type": "string",
+             "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+            }
+           },
+           "required": [
+            "offset",
+            "color"
+           ]
+          }
+         },
+         "angle": {
+          "type": "number"
+         },
+         "center": {
+          "type": "object",
+          "properties": {
+           "x": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           },
+           "y": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 3
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ]
+         },
+         "radius": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 4
+         }
+        },
+        "required": [
+         "type",
+         "kind",
+         "stops",
+         "angle",
+         "center",
+         "radius"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "image"
+         },
+         "image": {
+          "type": "object",
+          "properties": {
+           "assetId": {
+            "type": "string",
+            "pattern": "^ast_[\\s\\S]{1,}$"
+           },
+           "offsetX": {
+            "type": "number"
+           },
+           "offsetY": {
+            "type": "number"
+           },
+           "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+           },
+           "rotation": {
+            "type": "number"
+           },
+           "flipX": {
+            "type": "boolean"
+           },
+           "flipY": {
+            "type": "boolean"
+           },
+           "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+           },
+           "blendMode": {
+            "type": "string",
+            "enum": [
+             "normal",
+             "multiply",
+             "screen",
+             "overlay",
+             "darken",
+             "lighten",
+             "color-dodge",
+             "color-burn",
+             "hard-light",
+             "soft-light",
+             "difference",
+             "luminosity"
+            ]
+           },
+           "adjustments": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "pattern": "^adj_[\\s\\S]{1,}$"
+              },
+              "type": {
+               "type": "string",
+               "enum": [
+                "brightness",
+                "contrast",
+                "exposure",
+                "saturation",
+                "vibrance",
+                "hue",
+                "temperature",
+                "colorize",
+                "grayscale",
+                "invert",
+                "threshold",
+                "posterize",
+                "blur",
+                "sharpen",
+                "levels",
+                "colorToTransparent",
+                "selectiveColor",
+                "halftone"
+               ]
+              },
+              "enabled": {
+               "type": "boolean"
+              },
+              "params": {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {
+                "anyOf": [
+                 {
+                  "anyOf": [
+                   {
+                    "type": "number"
+                   },
+                   {
+                    "type": "string"
+                   },
+                   {
+                    "type": "boolean"
+                   },
+                   {
+                    "type": "array",
+                    "items": {
+                     "type": "number"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "propertyNames": {
+                    "type": "string"
+                   },
+                   "additionalProperties": {
+                    "anyOf": [
+                     {
+                      "type": "number"
+                     },
+                     {
+                      "type": "string"
+                     },
+                     {
+                      "type": "boolean"
+                     },
+                     {
+                      "type": "array",
+                      "items": {
+                       "type": "number"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ]
+               }
+              }
+             },
+             "required": [
+              "id",
+              "type",
+              "enabled",
+              "params"
+             ]
+            }
+           },
+           "fade": {
+            "type": "object",
+            "properties": {
+             "kind": {
+              "type": "string",
+              "enum": [
+               "linear",
+               "radial"
+              ]
+             },
+             "stops": {
+              "minItems": 2,
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "offset": {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                },
+                "alpha": {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                }
+               },
+               "required": [
+                "offset",
+                "alpha"
+               ]
+              }
+             },
+             "angle": {
+              "type": "number"
+             },
+             "center": {
+              "type": "object",
+              "properties": {
+               "x": {
+                "type": "number",
+                "minimum": -2,
+                "maximum": 3
+               },
+               "y": {
+                "type": "number",
+                "minimum": -2,
+                "maximum": 3
+               }
+              },
+              "required": [
+               "x",
+               "y"
+              ]
+             },
+             "radius": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 4
+             }
+            },
+            "required": [
+             "kind",
+             "stops",
+             "angle",
+             "center",
+             "radius"
+            ]
+           }
+          },
+          "required": [
+           "assetId",
+           "offsetX",
+           "offsetY",
+           "scale",
+           "rotation",
+           "flipX",
+           "flipY",
+           "opacity",
+           "blendMode",
+           "adjustments"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "image"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "tone"
+         },
+         "tone": {
+          "type": "object",
+          "properties": {
+           "pattern": {
+            "type": "string",
+            "enum": [
+             "dots",
+             "lines",
+             "noise"
+            ]
+           },
+           "lpi": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 150
+           },
+           "angle": {
+            "type": "number"
+           },
+           "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+           },
+           "color": {
+            "type": "string",
+            "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+           },
+           "background": {
+            "anyOf": [
+             {
+              "type": "string",
+              "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "pattern",
+           "lpi",
+           "angle",
+           "value",
+           "color",
+           "background"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "tone"
+        ]
+       }
+      ]
+     },
+     "stroke": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "pattern": "^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$"
+       },
+       "width": {
+        "type": "number",
+        "minimum": 0
+       },
+       "dash": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "cornerRadius": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0
+     },
+     "actsAsPanel": {
+      "default": false,
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "pageId",
+     "x",
+     "y",
+     "width",
+     "height"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "addImage",
+   "kind": "action",
+   "summary": "Adds a floating image on top of the panels. Give one side and the other keeps its proportions.",
+   "returns": "{ pageId, elementId, element }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "image": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An image already in the library (ast_…), a data: URL, a web address or, in the CLI and the MCP server, a file path. New images are added to the library."
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "height": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "rotation": {
+      "default": 0,
+      "type": "number"
+     }
+    },
+    "required": [
+     "pageId",
+     "image",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "updateElement",
+   "kind": "action",
+   "summary": "Changes an element: its box, rotation, opacity, name, visibility, and for lettering its text, style, speaker, kind, tail and containment.",
+   "returns": "{ pageId, elementId, element }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "elementId": {
+      "type": "string",
+      "pattern": "^el_[\\s\\S]{1,}$",
+      "description": "An element id (el_…), from getPage or findElements."
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     },
+     "width": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "height": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "rotation": {
+      "type": "number"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "visible": {
+      "type": "boolean"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "order": {
+      "type": "string",
+      "enum": [
+       "forward",
+       "backward",
+       "front",
+       "back"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "style": {
+      "description": "A project text style by name, such as \"Dialogue\", \"Caption\" or \"SFX\".",
+      "type": "string"
+     },
+     "fontSize": {
+      "description": "Points.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "speech",
+       "speechRect",
+       "thought",
+       "caption",
+       "narration",
+       "shout",
+       "whisper",
+       "electronic"
+      ]
+     },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tailTarget": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number"
+         },
+         "y": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ],
+        "description": "A point in mm from the trim’s top-left corner."
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "containment": {
+      "type": "string",
+      "enum": [
+       "float",
+       "contain",
+       "clip"
+      ]
+     }
+    },
+    "required": [
+     "elementId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "removeElements",
+   "kind": "action",
+   "summary": "Deletes elements (balloons, text, shapes, floating images…). They must be on one page.",
+   "returns": "{ pageId, removed }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "elementIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^el_[\\s\\S]{1,}$",
+       "description": "An element id (el_…), from getPage or findElements."
+      }
+     }
+    },
+    "required": [
+     "elementIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "groupElements",
+   "kind": "action",
+   "summary": "Groups elements so they move together. They must be on one page.",
+   "returns": "{ pageId, groupId }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "elementIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^el_[\\s\\S]{1,}$",
+       "description": "An element id (el_…), from getPage or findElements."
+      }
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "elementIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "ungroupElements",
+   "kind": "action",
+   "summary": "Takes groups apart; their elements stay where they are.",
+   "returns": "{ pageId, elementIds }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "groupIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^el_[\\s\\S]{1,}$",
+       "description": "An element id (el_…), from getPage or findElements."
+      }
+     }
+    },
+    "required": [
+     "groupIds"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "runCommand",
+   "kind": "action",
+   "summary": "Runs any low-level document command, for what the other methods do not cover. describeCommand lists them and their payloads.",
+   "returns": "{ result }, whatever the command returns",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string"
+     },
+     "payload": {}
+    },
+    "required": [
+     "type",
+     "payload"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "listProjects",
+   "kind": "app",
+   "summary": "The comics saved in this browser, newest first.",
+   "returns": "[{ id, name, pages, chapters, updatedAt }]",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "openProject",
+   "kind": "app",
+   "summary": "Opens a saved comic in the editor.",
+   "returns": "The project’s outline, as getProject gives it.",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "projectId": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "projectId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "createProject",
+   "kind": "app",
+   "summary": "Creates a comic from a page preset and opens it (unless open is false).",
+   "returns": "The new project’s outline, as getProject gives it.",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "preset": {
+      "default": "us-comic",
+      "description": "The page size: us-comic (US comic), us-comic-magazine (US magazine / graphic novel), euro-album (European album), manga-tankobon (Manga tankōbon (B6)), manga-b5 (Manga magazine (B5)), a4 (A4), a5 (A5), letter (US Letter), webtoon (Webtoon strip), square (Square).",
+      "type": "string",
+      "enum": [
+       "us-comic",
+       "us-comic-magazine",
+       "euro-album",
+       "manga-tankobon",
+       "manga-b5",
+       "a4",
+       "a5",
+       "letter",
+       "webtoon",
+       "square"
+      ]
+     },
+     "settings": {
+      "description": "Page settings that differ from the preset; lengths in mm.",
+      "type": "object",
+      "properties": {
+       "unit": {
+        "type": "string",
+        "enum": [
+         "mm",
+         "in",
+         "px"
+        ]
+       },
+       "dpi": {
+        "type": "integer",
+        "minimum": 36,
+        "maximum": 1200
+       },
+       "width": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "height": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "bleed": {
+        "type": "number",
+        "minimum": 0
+       },
+       "padding": {
+        "type": "object",
+        "properties": {
+         "top": {
+          "type": "number",
+          "minimum": 0
+         },
+         "bottom": {
+          "type": "number",
+          "minimum": 0
+         },
+         "left": {
+          "type": "number",
+          "minimum": 0
+         },
+         "right": {
+          "type": "number",
+          "minimum": 0
+         }
+        },
+        "required": [
+         "top",
+         "bottom",
+         "left",
+         "right"
+        ]
+       },
+       "defaultGutter": {
+        "type": "number",
+        "minimum": 0
+       },
+       "readingDirection": {
+        "type": "string",
+        "enum": [
+         "ltr",
+         "rtl"
+        ]
+       },
+       "firstPageAlone": {
+        "type": "boolean"
+       },
+       "presetId": {
+        "type": "string"
+       }
+      }
+     },
+     "chapters": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "pagesPerChapter": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 500
+     },
+     "open": {
+      "default": true,
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "undo",
+   "kind": "app",
+   "summary": "Undoes the last steps, whoever made them. Each call that changes something is one step.",
+   "returns": "{ undone: [label, …] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "steps": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "redo",
+   "kind": "app",
+   "summary": "Does undone steps again.",
+   "returns": "{ redone: [label, …] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "steps": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "renderPagePreview",
+   "kind": "app",
+   "summary": "Draws a page exactly as it exports, to look at the result. 96 DPI is enough to judge a layout.",
+   "returns": "{ pageId, dataUrl, mime, width, height }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "dpi": {
+      "default": 96,
+      "type": "integer",
+      "minimum": 36,
+      "maximum": 600
+     },
+     "includeBleed": {
+      "default": false,
+      "type": "boolean"
+     },
+     "format": {
+      "default": "png",
+      "type": "string",
+      "enum": [
+       "png",
+       "jpeg"
+      ]
+     }
+    },
+    "required": [
+     "pageId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "exportPages",
+   "kind": "app",
+   "summary": "Exports pages as images, a print PDF or a CBZ. \"download\" saves them from the browser (several images come as a ZIP); \"data\" returns them.",
+   "returns": "{ files: [{ path, mime, bytes, dataUrl? }] }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageIds": {
+      "description": "Only these pages. Default: the whole comic.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^pg_[\\s\\S]{1,}$",
+       "description": "A page id (pg_…), from getProject."
+      }
+     },
+     "chapterIds": {
+      "description": "Only these chapters.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^chp_[\\s\\S]{1,}$",
+       "description": "A chapter id (chp_…), from getProject."
+      }
+     },
+     "settings": {
+      "default": {},
+      "description": "Format, resolution and file names; the rest use the export dialog’s defaults.",
+      "type": "object",
+      "properties": {
+       "format": {
+        "type": "string",
+        "enum": [
+         "png",
+         "jpeg",
+         "webp",
+         "pdf",
+         "cbz"
+        ]
+       },
+       "quality": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 1
+       },
+       "dpi": {
+        "type": "integer",
+        "minimum": 36,
+        "maximum": 2400
+       },
+       "includeBleed": {
+        "type": "boolean"
+       },
+       "transparent": {
+        "type": "boolean"
+       },
+       "nameTemplate": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "zeroPad": {
+        "type": "boolean"
+       },
+       "chapterFolders": {
+        "type": "boolean"
+       },
+       "pageImage": {
+        "type": "string",
+        "enum": [
+         "jpeg",
+         "png"
+        ]
+       },
+       "cropMarks": {
+        "type": "boolean"
+       },
+       "spreads": {
+        "type": "boolean"
+       },
+       "author": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "documentName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       }
+      }
+     },
+     "destination": {
+      "default": "download",
+      "type": "string",
+      "enum": [
+       "download",
+       "data"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ ]
+}

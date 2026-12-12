@@ -32,6 +32,8 @@
   import CommandPalette from '../palette/CommandPalette.svelte';
   import ShortcutSheet from '../palette/ShortcutSheet.svelte';
   import Tour from '../tour/Tour.svelte';
+  import Console from '../console/Console.svelte';
+  import { attachEditor } from '../api/appApi';
   import { tour } from '../tour/tourState.svelte';
 
   let { session }: { session: ProjectSession } = $props();
@@ -46,6 +48,10 @@
   setWeightContext(new WeightState(doc));
   // Tests read the view and selection through this hook.
   if (import.meta.env.DEV) (window as unknown as { cbpmEditor?: EditorState }).cbpmEditor = editor;
+  // The automation API (window.cbpm, the console) works on this editor while it is open.
+  // svelte-ignore state_referenced_locally
+  const detach = attachEditor({ store: session.store, editor });
+  $effect(() => detach);
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());
@@ -263,6 +269,7 @@
       <Inspector />
     </div>
   </div>
+  {#if editor.consoleOpen}<Console />{/if}
   <StatusBar />
   {#if editor.readerOpen}<Reader />{/if}
   <CommandPalette />

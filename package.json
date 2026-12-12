@@ -6,7 +6,8 @@
   "description": "Browser tool to plan, lay out and letter comic book pages, usable by people and AI agents.",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run docs:api && vite build",
+    "docs:api": "node tools/api-docs.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint .",

@@ -76,6 +76,22 @@ export class AssetManager {
     return this.service.getUrl(hash);
   }
 
+  /** Stores an image file's bytes and thumbnail, without adding it to a project. Throws if it can't be read. */
+  async store(file: File, settings: ProjectSettings): Promise<Omit<AssetRef, 'id' | 'createdAt'>> {
+    const prepared = await prepareImage(file, this.processor, pageLongSidePx(settings));
+    const info = await this.service.put(prepared.blob, prepared);
+    await this.service.putThumbnail(info.hash, prepared.thumbnail);
+    return {
+      hash: info.hash,
+      name: prepared.name,
+      mime: info.mime,
+      bytes: info.bytes,
+      width: info.width,
+      height: info.height,
+      hasAlpha: info.hasAlpha ?? prepared.hasAlpha,
+    };
+  }
+
   /**
    * Imports image files into the project's library as one undo step, with a
    * progress toast. Images already in the project are reused, not duplicated.
@@ -99,25 +115,17 @@ export class AssetManager {
       for (const [i, file] of images.entries()) {
         if (progress) toasts.update(progress, `Importing ${i + 1} of ${images.length} images…`);
         try {
-          const prepared = await prepareImage(file, this.processor, pageLongSidePx(settings));
-          const info = await this.service.put(prepared.blob, prepared);
-          await this.service.putThumbnail(info.hash, prepared.thumbnail);
+          const stored = await this.store(file, settings);
           const existing =
-            Object.values(doc.project.assets).find((a) => a.hash === info.hash) ??
-            added.find((a) => a.hash === info.hash);
+            Object.values(doc.project.assets).find((a) => a.hash === stored.hash) ??
+            added.find((a) => a.hash === stored.hash);
           if (existing) {
             result.push(existing);
             continue;
           }
           const ref: AssetRef = {
+            ...stored,
             id: newId('asset'),
-            hash: info.hash,
-            name: prepared.name,
-            mime: info.mime,
-            bytes: info.bytes,
-            width: info.width,
-            height: info.height,
-            hasAlpha: info.hasAlpha ?? prepared.hasAlpha,
             // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a timestamp, not state
             createdAt: new Date().toISOString(),
           };

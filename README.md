@@ -15,6 +15,10 @@ npm run dev
 
 Then open the URL Vite prints. Add `?gallery` to see the UI component gallery.
 
+## Automation
+
+Scripts and AI agents can do what the interface does: open the automation console in the editor (Ctrl+`) or use `window.cbpm`. See the [automation guide](docs/agent/README.md).
+
 ## Scripts
 
 | Script                            | What it does                         |

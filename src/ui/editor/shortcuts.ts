@@ -177,6 +177,9 @@ export function handleShortcut(
     case 'find.open':
       editor.findOpen = true;
       return true;
+    case 'console.toggle':
+      editor.consoleOpen = !editor.consoleOpen;
+      return true;
     case 'export.open':
       editor.exportOpen = true;
       return true;
