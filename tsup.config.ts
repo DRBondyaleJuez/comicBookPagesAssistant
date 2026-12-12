@@ -10,6 +10,8 @@ const tool = (name: string) => ({
   tsconfig: 'tools/tsconfig.json',
   noExternal: [/.*/],
   splitting: false,
+  // The agent guide is served as an MCP resource.
+  loader: { '.md': 'text' as const },
   clean: true,
   // CommonJS dependencies ask for Node's modules with require().
   banner: {
@@ -17,4 +19,4 @@ const tool = (name: string) => ({
   },
 });
 
-export default defineConfig([tool('cli')]);
+export default defineConfig([tool('cli'), tool('mcp-server')]);

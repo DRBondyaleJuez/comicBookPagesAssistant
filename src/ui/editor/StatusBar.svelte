@@ -12,6 +12,7 @@
   import { getWeightContext } from '../stores/weight.svelte';
   import { fromMm, pageCount } from '@core/model';
   import { pageWords } from '@core/lettering';
+  import AgentChip from '../agent/AgentChip.svelte';
   import { Kbd, tooltip } from '../components';
   import { isMac } from '../stores/keymap.svelte';
   import { TOOL_HINTS } from './tools';
@@ -112,6 +113,7 @@
     </span>
   {/if}
   <span class="spacer"></span>
+  <AgentChip />
   <button
     type="button"
     class="chip"

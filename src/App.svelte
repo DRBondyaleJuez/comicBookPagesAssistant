@@ -9,6 +9,8 @@
   import { router } from '@ui/router.svelte';
   import { handleLaunchFiles, registerServiceWorker } from '@ui/pwa';
   import { installAppApi } from '@ui/api/appApi';
+  import AgentDialog from '@ui/agent/AgentDialog.svelte';
+  import { agentLink } from '@ui/agent/agentLink.svelte';
 
   const showGallery = new URLSearchParams(location.search).has('gallery');
   const repo = new ProjectRepository(getDatabase());
@@ -18,6 +20,7 @@
     registerServiceWorker();
     handleLaunchFiles(repo);
     installAppApi(repo);
+    agentLink.install(repo);
   }
 </script>
 
@@ -32,6 +35,7 @@
 {/if}
 {#if !showGallery}
   <AppSettingsDialog />
+  <AgentDialog />
   <Toaster />
 {/if}
 <LiveRegion />

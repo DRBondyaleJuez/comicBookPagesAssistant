@@ -1,5 +1,6 @@
 <script lang="ts">
   import { localizeDecimals, tr, tx } from '@ui/i18n';
+  import AgentHighlight from '../agent/AgentHighlight.svelte';
   import { untrack } from 'svelte';
   import {
     Renderer,
@@ -1285,6 +1286,7 @@
     </div>
   {/if}
   <div class="page-overlays">
+    <AgentHighlight />
     {#if onionUrl}
       {@const r = pageScreenRect(0)}
       <img

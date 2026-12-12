@@ -1832,4 +1832,36 @@ export const labels = {
   'Add text': 'Añadir texto',
   'Add balloon': 'Añadir globo',
   'Apply layout template': 'Aplicar plantilla de diseño',
+  '{0} can change this comic. Click for details.': '{0} puede cambiar este cómic. Haz clic para ver más.',
+  'Agent paused': 'Agente en pausa',
+  'Agent connected': 'Agente conectado',
+  'Resume agent': 'Reanudar el agente',
+  'Pause agent': 'Pausar el agente',
+  'AI agent': 'Agente de IA',
+  'Connect AI agent': 'Conectar un agente de IA',
+  'Connect to my comic with the code {0}': 'Conéctate a mi cómic con el código {0}',
+  Disconnect: 'Desconectar',
+  'Paused: its requests are refused.': 'En pausa: se rechazan sus peticiones.',
+  'Connected. It can read and change your comics.': 'Conectado. Puede leer y cambiar tus cómics.',
+  'Changes: {0}. Last: {1}': 'Cambios: {0}. El último: {1}',
+  'Go to page {0}': 'Ir a la página {0}',
+  'It has not changed anything yet.': 'Todavía no ha cambiado nada.',
+  'Follow its changes from page to page': 'Seguir sus cambios de página en página',
+  'Every change can be undone. A version is saved before its first one: see History → Versions.':
+    'Todos los cambios se pueden deshacer. Antes del primero se guarda una versión: mira Historial → Versiones.',
+  'An AI agent that has this app’s MCP server can read and change your comics while you watch. Give it this code:':
+    'Un agente de IA que tenga el servidor MCP de esta aplicación puede leer y cambiar tus cómics mientras miras. Dale este código:',
+  'Pairing code': 'Código de emparejamiento',
+  'Copy a message with the code': 'Copiar un mensaje con el código',
+  'Waiting for the agent… The code works once, while this window is open.':
+    'Esperando al agente… El código sirve una vez, mientras esta ventana esté abierta.',
+  'Not set up yet? tools/mcp-server/README.md explains how to add the server to Claude Code and other agents.':
+    '¿Aún sin configurar? tools/mcp-server/README.md explica cómo añadir el servidor a Claude Code y a otros agentes.',
+  '{0} disconnected': '{0} se ha desconectado',
+  '{0} connected': '{0} se ha conectado',
+  'The agent’s server is a different version. Build it again and restart the agent.':
+    'El servidor del agente es de otra versión. Compílalo otra vez y reinicia el agente.',
+  'Too many wrong codes: here is a new one.': 'Demasiados códigos erróneos: aquí tienes uno nuevo.',
+  Copied: 'Copiado',
+  'The browser did not allow copying': 'El navegador no permitió copiar',
 } as const;

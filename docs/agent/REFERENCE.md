@@ -584,13 +584,14 @@ Returns: The new project’s outline, as getProject gives it.
 
 ### undo
 
-Undoes the last steps, whoever made them. Each call that changes something is one step.
+Undoes the last steps. Each call that changed something is one step. With onlyMine it stops at a step somebody else made.
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `steps` | integer | Default: `1`. |
+| `onlyMine` | boolean | Default: `false`. |
 
-Returns: { undone: [label, …] }
+Returns: { undone: [label, …], stoppedAt? }, stoppedAt being a step left alone by onlyMine
 
 ### redo
 

@@ -13,6 +13,9 @@ export interface ImageInfo {
 
 const ascii = (b: Buffer, at: number, length: number) => b.toString('latin1', at, at + length);
 
+const isSvg = (b: Buffer) =>
+  /^\s*(?:\ufeff|\u00ef\u00bb\u00bf)?\s*</.test(ascii(b, 0, 100)) && /<svg[\s>]/i.test(ascii(b, 0, 2000));
+
 function png(b: Buffer): ImageInfo {
   const colorType = b[25]!;
   let hasAlpha = colorType === 4 || colorType === 6;
@@ -109,21 +112,18 @@ export function imageInfo(data: Uint8Array): ImageInfo {
   else if (b.length > 10 && b.readUInt16BE(0) === 0xffd8) info = jpeg(b);
   else if (b.length > 10 && /^GIF8[79]a$/.test(ascii(b, 0, 6))) info = gif(b);
   else if (b.length > 30 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') info = webp(b);
-  else if (/<svg[\s>]/i.test(ascii(b, 0, 2000))) {
+  else if (isSvg(b)) {
     throw new Error('SVG files need the app to turn them into pixels; save it as PNG first');
   }
   if (!info?.width || !info.height) throw new Error('it is not a PNG, JPG, WebP or GIF image');
   return info;
 }
 
-export interface LoadedImage extends ImageInfo {
-  data: Uint8Array<ArrayBuffer>;
-  /** The file's name without its extension. */
-  name: string;
-}
-
-/** Loads an image from a file path (relative to `folder`), a file: or web address, or a data: URL. */
-export async function loadImage(source: string, folder = process.cwd()): Promise<LoadedImage> {
+/** A source's bytes and its file name. */
+async function readSource(
+  source: string,
+  folder: string,
+): Promise<{ data: Uint8Array<ArrayBuffer>; name: string }> {
   let data: Uint8Array<ArrayBuffer>;
   let fileName = 'image';
   if (/^(data:|https?:)/i.test(source)) {
@@ -145,5 +145,28 @@ export async function loadImage(source: string, folder = process.cwd()): Promise
     }
     fileName = basename(path);
   }
-  return { ...imageInfo(data), data, name: basename(fileName, extname(fileName)) || 'image' };
+  return { data, name: basename(fileName, extname(fileName)) || 'image' };
+}
+
+export interface LoadedImage extends ImageInfo {
+  data: Uint8Array<ArrayBuffer>;
+  /** The file's name without its extension. */
+  name: string;
+}
+
+/** Loads an image from a file path (relative to `folder`), a file: or web address, or a data: URL. */
+export async function loadImage(source: string, folder = process.cwd()): Promise<LoadedImage> {
+  const { data, name } = await readSource(source, folder);
+  return { ...imageInfo(data), data, name };
+}
+
+/** An image as a data: URL for the app, which can also use SVG. Anything else is refused. */
+export async function imageDataUrl(
+  source: string,
+  folder = process.cwd(),
+): Promise<{ dataUrl: string; name: string }> {
+  const { data, name } = await readSource(source, folder);
+  const bytes = Buffer.from(data.buffer);
+  const mime = isSvg(bytes) ? 'image/svg+xml' : imageInfo(data).mime;
+  return { dataUrl: `data:${mime};base64,${bytes.toString('base64')}`, name };
 }

@@ -1,3 +1,4 @@
+import type { PageChange } from '@core/bridge';
 import type { CbpmContents } from '@services/files';
 import { getContext, setContext } from 'svelte';
 import type { FillTarget } from '@core/commands';
@@ -209,6 +210,8 @@ export class EditorState {
   weightOpen = $state(false);
   /** The automation console under the canvas (Ctrl+`). */
   consoleOpen = $state(false);
+  /** What an AI agent just changed, outlined on the canvas for a moment. */
+  agentFlash = $state.raw<{ key: number; changes: PageChange[] } | null>(null);
   /** The command palette (Ctrl+K). */
   paletteOpen = $state(false);
   /** Bumped to show or hide the pointer moved with the arrow keys (C). */

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, tx } from '@ui/i18n';
+  import Bot from '@lucide/svelte/icons/bot';
   import Download from '@lucide/svelte/icons/download';
   import FileStack from '@lucide/svelte/icons/file-stack';
   import FileDown from '@lucide/svelte/icons/file-down';
@@ -28,6 +29,7 @@
   import { getSessionContext } from '../stores/session.svelte';
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
+  import { agentLink } from '../agent/agentLink.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
   import ExportDialog from '../export/ExportDialog.svelte';
@@ -562,6 +564,12 @@
         onclick={() => editor.zoomBy(1.25)}
       />
     </div>
+    <IconButton
+      icon={Bot}
+      label={agentLink.status === 'connected' ? tr('AI agent') : tr('Connect AI agent')}
+      active={agentLink.status === 'connected'}
+      onclick={() => (agentLink.dialogOpen = true)}
+    />
     <IconButton
       icon={theme.current === 'light' ? Moon : Sun}
       label={theme.current === 'light' ? tr('Dark theme') : tr('Light theme')}

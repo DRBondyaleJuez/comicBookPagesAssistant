@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Bot from '@lucide/svelte/icons/bot';
+  import { agentLink } from '../agent/agentLink.svelte';
   import { tr } from '@ui/i18n';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Moon from '@lucide/svelte/icons/moon';
@@ -164,6 +166,12 @@
       </svg>
       <span>{tr('Comic Book Panel Manager')}</span>
     </div>
+    <IconButton
+      icon={Bot}
+      label={agentLink.status === 'connected' ? tr('AI agent') : tr('Connect AI agent')}
+      active={agentLink.status === 'connected'}
+      onclick={() => (agentLink.dialogOpen = true)}
+    />
     <IconButton icon={Settings} label={tr('App settings')} onclick={() => (appSettings.open = true)} />
     <IconButton
       icon={theme.current === 'light' ? Moon : Sun}

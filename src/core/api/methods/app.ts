@@ -83,16 +83,23 @@ export const appMethods = {
   }),
 
   undo: appMethod({
-    summary: 'Undoes the last steps, whoever made them. Each call that changes something is one step.',
-    returns: '{ undone: [label, …] }',
-    input: z.strictObject({ steps: z.number().int().min(1).max(200).default(1) }),
-    run: ({ store }, { steps }) => {
+    summary:
+      'Undoes the last steps. Each call that changed something is one step. With onlyMine it stops at a step somebody else made.',
+    returns: '{ undone: [label, …], stoppedAt? }, stoppedAt being a step left alone by onlyMine',
+    input: z.strictObject({
+      steps: z.number().int().min(1).max(200).default(1),
+      onlyMine: z.boolean().default(false),
+    }),
+    run: ({ host, store }, { steps, onlyMine }) => {
       const s = requireStore(store);
       const undone: string[] = [];
       for (let i = 0; i < steps; i++) {
         const { entries, index } = s.history;
-        if (!s.undo()) break;
-        undone.push(entries[index - 1]!.label);
+        const last = entries[index - 1];
+        if (!last) break;
+        if (onlyMine && last.source !== host.source) return { undone, stoppedAt: last.label };
+        s.undo();
+        undone.push(last.label);
       }
       return { undone };
     },

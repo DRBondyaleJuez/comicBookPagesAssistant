@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ApiError, METHODS, METHOD_NAMES, apiSchema, createApi, documentSchema, type Api } from '@core/api';
-import { DocumentStore } from '@core/commands';
+import { DocumentStore, setPageNotes } from '@core/commands';
 import { polygonContains } from '@core/geometry/vec';
 import { checkIntegrity, createProject, loadProject, type PageId } from '@core/model';
 import { computePanels } from '@core/layout';
@@ -241,6 +241,14 @@ describe('automation API', () => {
     await api.addPages({ count: 2 });
     expect(await api.undo({ steps: 5 })).toEqual({ undone: ['Add 2 pages'] });
     expect(await api.redo()).toEqual({ redone: ['Add 2 pages'] });
+    // Somebody else's step stays when undoing only one's own.
+    store().run(setPageNotes, { pageId, notes: 'Mine' });
+    await api.setPageNotes({ pageId, notes: 'Theirs' });
+    expect(await api.undo({ steps: 9, onlyMine: true })).toEqual({
+      undone: ['Edit page notes'],
+      stoppedAt: 'Edit page notes',
+    });
+    expect(store().project.pages[pageId]!.notes).toBe('Mine');
   });
 
   it('reaches every command through runCommand', async () => {

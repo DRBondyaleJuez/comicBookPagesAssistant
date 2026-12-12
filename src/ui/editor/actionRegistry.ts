@@ -23,6 +23,8 @@ import Scale from '@lucide/svelte/icons/scale';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
 import Signpost from '@lucide/svelte/icons/signpost';
+import Bot from '@lucide/svelte/icons/bot';
+import { agentLink } from '../agent/agentLink.svelte';
 import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 import Undo2 from '@lucide/svelte/icons/undo-2';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
@@ -414,6 +416,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     icon: SquareTerminal,
     keywords: 'api script javascript agent developer',
     run: () => (editor.consoleOpen = !editor.consoleOpen),
+  });
+  add({
+    id: 'agent.connect',
+    label: agentLink.status === 'connected' ? 'AI agent' : 'Connect AI agent',
+    group: 'View',
+    icon: Bot,
+    keywords: 'mcp claude assistant pair code',
+    run: () => (agentLink.dialogOpen = true),
   });
   add({
     id: 'view.weight',

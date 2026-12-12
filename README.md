@@ -17,7 +17,7 @@ Then open the URL Vite prints. Add `?gallery` to see the UI component gallery.
 
 ## Automation
 
-Scripts and AI agents can do what the interface does: open the automation console in the editor (Ctrl+`) or use `window.cbpm`. See the [automation guide](docs/agent/README.md). The [command line tool](tools/cli/README.md) edits `.cbpm` files without the app.
+Scripts and AI agents can do what the interface does: open the automation console in the editor (Ctrl+`) or use `window.cbpm`. See the [automation guide](docs/agent/README.md). The [command line tool](tools/cli/README.md) edits `.cbpm` files without the app. The [MCP server](tools/mcp-server/README.md) lets agents such as Claude Code work in the open app while you watch (press **Connect AI agent**), or on a file.
 
 ## Scripts
 

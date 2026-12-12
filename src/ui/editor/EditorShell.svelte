@@ -34,6 +34,7 @@
   import Tour from '../tour/Tour.svelte';
   import Console from '../console/Console.svelte';
   import { attachEditor } from '../api/appApi';
+  import { agentLink } from '../agent/agentLink.svelte';
   import { tour } from '../tour/tourState.svelte';
 
   let { session }: { session: ProjectSession } = $props();
@@ -52,6 +53,7 @@
   // svelte-ignore state_referenced_locally
   const detach = attachEditor({ store: session.store, editor });
   $effect(() => detach);
+  $effect(() => session.store.subscribe((event) => agentLink.note(event)));
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());

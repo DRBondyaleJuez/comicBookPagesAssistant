@@ -3045,8 +3045,8 @@
   {
    "name": "undo",
    "kind": "app",
-   "summary": "Undoes the last steps, whoever made them. Each call that changes something is one step.",
-   "returns": "{ undone: [label, …] }",
+   "summary": "Undoes the last steps. Each call that changed something is one step. With onlyMine it stops at a step somebody else made.",
+   "returns": "{ undone: [label, …], stoppedAt? }, stoppedAt being a step left alone by onlyMine",
    "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -3056,6 +3056,10 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 200
+     },
+     "onlyMine": {
+      "default": false,
+      "type": "boolean"
      }
     },
     "additionalProperties": false
