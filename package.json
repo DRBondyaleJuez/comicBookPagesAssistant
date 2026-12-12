@@ -3,13 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "bin": {
+    "comic": "tools/cli/dist/index.js"
+  },
   "description": "Browser tool to plan, lay out and letter comic book pages, usable by people and AI agents.",
   "scripts": {
     "dev": "vite",
     "build": "npm run docs:api && vite build",
     "docs:api": "node tools/api-docs.mjs",
+    "build:tools": "tsup",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p tools",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -35,6 +39,7 @@
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.60.1",
     "svelte-check": "^4.7.9",
+    "tsup": "^8.5.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",

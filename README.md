@@ -17,7 +17,7 @@ Then open the URL Vite prints. Add `?gallery` to see the UI component gallery.
 
 ## Automation
 
-Scripts and AI agents can do what the interface does: open the automation console in the editor (Ctrl+`) or use `window.cbpm`. See the [automation guide](docs/agent/README.md).
+Scripts and AI agents can do what the interface does: open the automation console in the editor (Ctrl+`) or use `window.cbpm`. See the [automation guide](docs/agent/README.md). The [command line tool](tools/cli/README.md) edits `.cbpm` files without the app.
 
 ## Scripts
 
@@ -25,6 +25,7 @@ Scripts and AI agents can do what the interface does: open the automation consol
 | --------------------------------- | ------------------------------------ |
 | `npm run dev`                     | Start the dev server with hot reload |
 | `npm run build`                   | Build the static site into `dist/`   |
+| `npm run build:tools`             | Build the command line tool          |
 | `npm run check`                   | Type-check TypeScript and Svelte     |
 | `npm run lint` / `npm run format` | ESLint / Prettier                    |
 | `npm test`                        | Unit tests (Vitest)                  |

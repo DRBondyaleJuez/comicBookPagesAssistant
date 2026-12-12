@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is in progress: 9.1 is done. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is in progress: 9.1 and 9.2 are done. The document schema is at version 15.
 
 ---
 
@@ -1053,7 +1053,7 @@ Build src/core/api: a typed facade used by the UI, a console, and the MCP bridge
 **Notes:** The API is one registry of methods (`src/core/api/methods`): each has a Zod input, a summary and a `query`, `action` or `app` kind. `createApi(host)` turns it into typed calls, and the host supplies what depends on where it runs (the open document, storing images, drawing, exporting), so the console, CLI, MCP server and assistant share the same methods. Actions run in a transaction, so each is one undo step; `api.batch` runs several as one step, and a step can use an earlier one's result as `"$name.path"`. Ids are enough to find things: no method asks for both a page and a panel. Beyond the list above there are `updatePanels`, `setFill`, `addSfx`, `addShape`, `addImage`, `updateElement`, `updateSettings`, undo/redo, and `runCommand` + `describeCommand` for any low-level command. Balloons and text given a panel are placed in the next free spot in reading order (`@core/lettering/place.ts`). `npm run docs:api` (part of the build) writes `docs/agent/REFERENCE.md`, `api.schema.json` and `document.schema.json` with Zod's own JSON Schema export; a unit test fails when they are out of date and runs every example in the guide and the console. The console opens with Ctrl+` (the key above Tab on any layout), Help or the palette; variables and `_` (the last result) stay between runs.
 
 ### 9.2 Headless CLI
-- [ ] **What it does:** A Node command-line tool that uses the same core to inspect, validate and modify `.cbpm` files without opening the browser.
+- [x] **What it does:** A Node command-line tool that uses the same core to inspect, validate and modify `.cbpm` files without opening the browser.
 
 **Prompt**
 ```
@@ -1063,6 +1063,8 @@ Create tools/cli (Node, TypeScript, built with tsup), reusing src/core (no DOM).
 - Tests run the CLI against fixture files.
 ```
 **Commit:** `feat(cli): add headless CLI to inspect, validate and modify .cbpm files using the shared core`
+
+**Notes:** The program is `comic` (`npm run build:tools`, then `node tools/cli/dist/index.js` or `npm link`): `info`, `validate`, `apply`, `query`, `new`, `add-asset`, `templates`, `methods`, and `render`, which only explains that drawing needs the browser. `apply` runs the list through `api.batch`, so it is all or nothing, and writes `<name>-edited.cbpm` unless told otherwise; files are written beside the target and renamed when complete. `validate` checks references, layouts, and that every stored file is there and matches its hash. `tools/shared` holds what the MCP server's file mode also needs: `CbpmDocument` (a `.cbpm` opened in Node with the API on top) and an image header reader for PNG, JPG, GIF and WebP (no SVG: it has to be drawn). Node has no font metrics, so text is measured with the approximate widths; with Comic Neue that comes out a few percent wide, up to about 15 % for bold capitals. Tests run the commands on `tests/fixtures/sample.cbpm` and once as the bundled program. tsup bundles everything into one file per tool; `npm run check` also type-checks `tools/`.
 
 ### 9.3 MCP server and live bridge
 - [ ] **What it does:** A local MCP server that any MCP-capable AI agent can connect to. In **live mode** it drives the open app through a paired WebSocket, so you watch changes happen and can undo them. In **file mode** it edits `.cbpm` files on disk.
