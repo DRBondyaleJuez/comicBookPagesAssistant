@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is in progress: 9.1–9.3 are done. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is in progress: 9.1–9.4 are done. The document schema is at version 15.
 
 ---
 
@@ -1085,7 +1085,7 @@ Create tools/mcp-server with @modelcontextprotocol/sdk (stdio transport) in Type
 **Notes:** `tools/mcp-server` offers 52 tools: one per API method under a snake_case name (`tools.ts` maps them, and renames methods inside descriptions and errors), plus `connect_app`, `connection_status`, `open_project`, `create_project`, `run_batch` and `export`. Input schemas are the API's own JSON Schemas. `src/core/bridge` has what both sides share: the message schemas, the pairing and `pageChanges` (which panels and elements a change touched). **Pairing:** the server listens on the first free port of 17870–17874 and the app tries them all while its dialog is open; each side proves it knows the code with an HMAC over both nonces, so the code is never sent, and five wrong tries make a new one. Only `localhost` origins (or `--origin`) are accepted. After a reload the app comes back with a key from `sessionStorage`. **App:** `src/ui/agent` (`AgentLink`, dialog, status bar chip with Pause, outlines that fade), and it opens the page the agent changes unless you turn that off or are typing or cropping. The agent's `undo` stops at a step somebody else made (`undo({ onlyMine })` in the API). Images given as paths are sent as `data:` URLs. **File mode** saves after every change, keeps a copy from before the session beside the file, and refuses to overwrite a file another program changed. There, a "version" is that copy, because versions live in the browser and not in `.cbpm` files. Tests: the built server over stdio in file mode, a fake app for the protocol, and an e2e test that pairs the real server with the real app.
 
 ### 9.4 Declarative page spec (page DSL)
-- [ ] **What it does:** A compact JSON format describing a page (rows, columns, ratios, panel contents, balloons with speakers) that compiles into a real layout. Agents and power users can produce whole pages in one call.
+- [x] **What it does:** A compact JSON format describing a page (rows, columns, ratios, panel contents, balloons with speakers) that compiles into a real layout. Agents and power users can produce whole pages in one call.
 
 **Prompt**
 ```
@@ -1097,6 +1097,8 @@ Add a declarative page spec.
 - Tests: compile → decompile round-trip for all built-in templates.
 ```
 **Commit:** `feat(api): add declarative page spec that compiles to layouts, balloons and panel notes`
+
+**Notes:** The format lives in `src/core/spec` and compiles to one command (`page.applySpec`), so a whole page is one undo step. A page is described by `rows` with height and width ratios, a `template`, or `dividers` for slanted layouts; a spec with only `panels` keeps the layout. Whatever an entry leaves out stays as the panel in that place had it, and `image: null` empties a panel. Decompiling picks rows when the layout is a grid of rows and dividers otherwise; all 20 templates and random layouts come back the same in both reading directions. Divider ends are matched exactly first and loosely (up to 2% of the page) only when nothing fits, so lines written by eye still join. Descriptions are the panels' notes, editable in the panel inspector and shown in empty panels on the canvas, never in exports. Styling and exact balloon positions are not part of a spec. MCP tools: `get_page_spec` and `apply_page_spec`. In the app: Lettering tools → Paste page spec…
 
 ### 9.5 Optional: in-app AI assistant
 - [ ] **What it does:** A chat panel inside the app ("lay out page 3 as a five-panel action sequence", "letter this script"). It runs through the local bridge so your API key never reaches the browser.

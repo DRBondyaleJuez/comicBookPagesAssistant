@@ -76,6 +76,44 @@ Or start from a template (`listTemplates` shows them all):
 const { pages } = await api.addPages({ count: 2, template: 'grid-2x3' });
 ```
 
+### Make a whole page at once
+
+A page spec describes a page by its rows, without ids or coordinates. `applyPageSpec` lays it out, letters it and stores what each panel should show, as one undo step:
+
+```js
+const { pages } = await api.addPages({ count: 1 });
+await api.applyPageSpec({
+  pageId: pages[0].pageId,
+  spec: {
+    rows: [
+      {
+        height: 2,
+        panels: [
+          {
+            description: 'The harbour at night, rain. Ana small on the pier.',
+            balloons: [{ kind: 'caption', text: 'Midnight.', position: 'top-left' }],
+          },
+        ],
+      },
+      {
+        panels: [
+          { width: 2, balloons: [{ speaker: 'ANA', text: 'You came back.' }] },
+          { balloons: [{ kind: 'sfx', text: 'CLICK', position: 'bottom' }] },
+        ],
+      },
+    ],
+    bleedPanels: [1],
+  },
+});
+```
+
+- Heights and widths are ratios: a row of height 2 is twice as tall as one of height 1. In manga order the first panel of a row is the one on the right.
+- Instead of `rows`, give a `template`, or `dividers` for slanted and other free layouts: lines of `[x, y]` points as shares of the live area, such as `{ points: [[0, 0.4], [1, 0.55]] }`. The contents then go in `panels`, in reading order. With `panels` alone the page keeps its layout.
+- Descriptions are the panels' notes. The canvas shows them in empty panels, never in exports.
+- What a panel's entry leaves out stays as the panel in that place had it: leave out `image` to keep the art, or give `null` to remove it.
+
+`getPageSpec` reads a page in the same form, so you can change it and apply it again. It leaves out styling and the exact places of balloons; for small corrections use the methods below.
+
 ### Write dialogue
 
 Name the panel and the balloons are sized around their text and placed in reading order. `position` (`top-left`, `bottom`…) or exact `x` and `y` put one somewhere in particular, and `tailTarget` points the tail at the speaker:
@@ -136,4 +174,4 @@ const { payload } = await api.describeCommand({ type: 'page.setStatus' });
 - Start with `getProject`, then `describeLayout` for the page you work on. `getPage` with `detail: "full"` is large; use it only for exact styles.
 - Keep balloons short: about 25 words each and under 200 on a page. `describeLayout` and `findElements` return the words.
 - Re-read the layout after you change it instead of guessing coordinates.
-- Put what a panel should show in its notes (`updatePanels`), so the artist and other agents can read it.
+- Put what a panel should show in its notes (`description` in a page spec, or `updatePanels`), so the artist and other agents can read it.

@@ -19,16 +19,20 @@ import {
 import {
   BorderEffectSchema,
   EdgeIdSchema,
+  ElementSchema,
   FillSchema,
   ShadowSchema,
+  LayoutGraphSchema,
   NodeIdSchema,
   PageIdSchema,
   PanelIdSchema,
   PanelSideExtentSchema,
   PointSchema,
   StrokeSchema,
+  allElementIds,
   liveArea,
   type EdgeId,
+  type Element,
   type LayoutGraph,
   type NodeId,
   type PanelId,
@@ -234,6 +238,28 @@ export const updatePanels = defineCommand({
   },
 });
 
+export const replacePageContent = defineCommand({
+  type: 'page.applySpec',
+  payload: z.object({
+    pageId: PageIdSchema,
+    /** The whole new layout, in page mm. */
+    layout: LayoutGraphSchema,
+    /** Every element the page keeps or gets, bottom to top. */
+    elements: z.array(ElementSchema),
+  }),
+  label: () => 'Apply page spec',
+  apply: (draft, { pageId, layout, elements }) => {
+    const page = requirePage(draft, pageId);
+    const ids = allElementIds(elements);
+    if (new Set(ids).size < ids.length) {
+      throw new CommandError('duplicate-id', 'Two elements have the same id');
+    }
+    ensureValid(layout, liveArea(draft.settings));
+    page.layout = layout;
+    page.elements = elements as Draft<Element>[];
+  },
+});
+
 export const setDividerGutter = defineCommand({
   type: 'layout.setEdgeGutter',
   payload: z.object({
@@ -344,6 +370,7 @@ export const deleteLayoutNode = defineCommand({
 });
 
 export const layoutCommands = [
+  replacePageContent,
   addDividerPath,
   setNodeLock,
   detachLayoutNode,

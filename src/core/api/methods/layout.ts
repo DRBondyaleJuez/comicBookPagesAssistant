@@ -8,6 +8,7 @@ import {
   moveDivider as moveDividerCommand,
   moveLayoutNodes,
   removeDividers as removeDividersCommand,
+  replacePageContent,
   setLayoutGutter,
   splitPanel as splitCommand,
   splitPanelGrid,
@@ -16,6 +17,7 @@ import {
 import { panelFace } from '../../layout';
 import { dot, lineCrossings, perp } from '../../geometry/vec';
 import { pageReading } from '../../lettering';
+import { PageSpecSchema, SPEC_IMAGES, compilePageSpec } from '../../spec';
 import { liveArea, type LayoutGraph, type PageId, type PanelId, type Point, type Project } from '../../model';
 import { panelList } from '../describe';
 import { ApiError } from '../errors';
@@ -63,6 +65,22 @@ function cutLine(project: Project, page: PageId, panel: PanelId, angle: number, 
 }
 
 export const layoutActions = {
+  applyPageSpec: action({
+    summary:
+      'Makes a whole page from a short description: rows, a template or dividers, with each panel’s description, image and balloons. What the spec leaves out of a panel stays as the panel in that place had it. The best way to lay out and letter a page in one call.',
+    returns: `{ pageId, created: [elementId, …] } ${PANELS}`,
+    input: z.strictObject({ pageId, spec: PageSpecSchema }),
+    images: SPEC_IMAGES.map((path) => `spec.${path}`),
+    label: 'Apply page spec',
+    run: (ctx, { pageId, spec }) => {
+      const page = requirePage(ctx.project, pageId);
+      const { layout, elements, created } = compilePageSpec(spec, ctx.project, page, (s) => ctx.image(s));
+      ctx.tx.run(replacePageContent, { pageId, layout, elements });
+      return { pageId, created };
+    },
+    report,
+  }),
+
   applyTemplate: action({
     summary:
       'Lays pages out with a template. Images, notes and balloons move to the new panels in reading order; panel ids change.',

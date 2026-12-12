@@ -11,7 +11,7 @@ import {
   type PanelId,
   type Project,
 } from '../model';
-import { builtinTemplates } from '../layout';
+import { findTemplate } from '../layout';
 import { ApiError } from './errors';
 
 export function requirePage(project: Project, id: PageId): Page {
@@ -87,12 +87,7 @@ export function imageTargetOf(project: Project, id: string): { pageId: PageId; t
 
 /** A template by id, by its short id ("grid-2x3") or by name. */
 export function resolveTemplate(project: Project, ref: string): LayoutTemplate {
-  const all = [...builtinTemplates(), ...project.templates];
-  const wanted = ref.trim().toLowerCase();
-  const found =
-    all.find((t) => t.id === ref) ??
-    all.find((t) => t.id.toLowerCase() === `tpl_builtin-${wanted}`) ??
-    all.find((t) => t.name.toLowerCase() === wanted);
+  const found = findTemplate(project.templates, ref);
   if (found) return found;
   throw new ApiError(
     'not-found',

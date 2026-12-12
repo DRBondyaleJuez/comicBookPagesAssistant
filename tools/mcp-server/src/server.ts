@@ -13,6 +13,7 @@ import {
   ApiError,
   apiDocs,
   documentSchema,
+  imageSlots,
   toApiError,
   type BatchStep,
   type ExportedFile,
@@ -27,7 +28,7 @@ import {
   METHOD_TOOLS,
   SERVER_TOOLS,
   forTools,
-  imageFields,
+  imagePaths,
   methodOf,
   toolList,
   type MethodTool,
@@ -40,7 +41,7 @@ Two ways to work:
 - Live: the person has the app open. Ask them to press "Connect AI agent" and tell you the code, then call connect_app. They see every change, can undo it, and can pause you.
 - File: call open_project with the path of a .cbpm file. There is no preview or export in this mode.
 
-Start with get_project_outline, then describe_layout for the page you work on. Lengths are millimetres from the page's top-left corner. Panels come from dividing the page: split, move dividers or merge; never place them. Use run_batch for several changes at once. In live mode, look at your work with render_page_preview after changing a page. Read the resource comic://guide for the concepts and recipes.`;
+Start with get_project_outline, then describe_layout for the page you work on. Lengths are millimetres from the page's top-left corner. Panels come from dividing the page: split, move dividers or merge; never place them. To plan or rebuild a whole page use apply_page_spec; to correct one use the single tools, with run_batch for several changes at once. In live mode, look at your work with render_page_preview after changing a page. Read the resource comic://guide for the concepts and recipes.`;
 
 const RESOURCES = [
   { uri: 'comic://guide', name: 'Agent guide', mimeType: 'text/markdown', read: () => forTools(guide) },
@@ -141,13 +142,12 @@ export class ComicServer {
 
   /** The app can't read files, so images named by path or address are sent along. */
   private async withImages(method: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const out = { ...input };
-    for (const field of imageFields(method)) {
-      const source = out[field];
-      if (typeof source !== 'string' || /^(ast_|data:|\$)/.test(source)) continue;
+    const out = structuredClone(input);
+    for (const { holder, key, source } of imageSlots(imagePaths(method), out)) {
+      if (/^(ast_|data:|\$)/.test(source)) continue;
       try {
         const { dataUrl, name } = await imageDataUrl(source, this.cwd);
-        out[field] = dataUrl;
+        holder[key] = dataUrl;
         if (method === 'addAsset') out.name ??= name;
       } catch (err) {
         throw new ApiError('bad-image', `The image could not be read: ${(err as Error).message}`);

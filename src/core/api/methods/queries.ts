@@ -4,6 +4,7 @@ import { assetUsage } from '../../assets';
 import { ADJUSTMENT_DEFS } from '../../imaging';
 import { builtinTemplates } from '../../layout';
 import { pageReading } from '../../lettering';
+import { decompilePage } from '../../spec';
 import {
   AssetIdSchema,
   BalloonKindSchema,
@@ -58,6 +59,17 @@ export const queries = {
       '{ trim, liveArea, gutter, panels: [{ id, number, bounds, polygon, fill, lettering }], dividers: [{ id, from, to }] }',
     input: z.strictObject({ pageId }),
     run: ({ project }, input) => describeLayout(project, input.pageId),
+  }),
+
+  getPageSpec: query({
+    summary:
+      'A page as a short spec: its panels, descriptions, images and lettering without ids or coordinates. Change it and give it to applyPageSpec. It leaves out styling, exact places of lettering and other elements.',
+    returns: '{ pageId, spec }',
+    input: z.strictObject({ pageId }),
+    run: ({ project }, input) => ({
+      pageId: input.pageId,
+      spec: decompilePage(requirePage(project, input.pageId), project),
+    }),
   }),
 
   findElements: query({

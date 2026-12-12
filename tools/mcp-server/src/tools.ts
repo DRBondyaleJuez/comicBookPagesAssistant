@@ -22,6 +22,8 @@ export const METHOD_TOOLS = {
   create_pages: 'addPages',
   delete_pages: 'removePages',
   list_layout_templates: 'listTemplates',
+  get_page_spec: 'getPageSpec',
+  apply_page_spec: 'applyPageSpec',
   apply_layout_template: 'applyTemplate',
   split_panel: 'splitPanel',
   add_divider: 'addDivider',
@@ -214,8 +216,8 @@ export function toolList(): ToolDefinition[] {
   ];
 }
 
-/** Which input fields of a method hold an image. */
-export function imageFields(method: string): readonly string[] {
+/** Where a method's input holds images (see imageSlots). */
+export function imagePaths(method: string): readonly string[] {
   if (!Object.hasOwn(METHODS, method)) return [];
   const m = METHODS[method as MethodName];
   return m.kind === 'action' ? ((m as { images?: readonly string[] }).images ?? []) : [];

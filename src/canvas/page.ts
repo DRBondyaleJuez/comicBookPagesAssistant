@@ -7,6 +7,7 @@ import Konva from 'konva';
 import { fillSampleColor, opaqueColor } from '@core/fill';
 import { boundingBox, pageToShapeFrame } from '@core/geometry';
 import { computePanels, panelOutlines } from '@core/layout';
+import { letteringArea } from '@core/lettering';
 import {
   bleedRect,
   type BalloonElement,
@@ -152,6 +153,37 @@ export function panelNodes(
     }
   }
   return [...shadows, ...nodes];
+}
+
+/** The descriptions of empty panels, as a reminder while planning. The editor shows them; exports don't. */
+export function panelNoteNodes(layout: LayoutGraph, settings: ProjectSettings, color: string): Konva.Text[] {
+  const notes = new Map(
+    layout.panels.filter((p) => p.fill.type === 'none' && p.notes.trim()).map((p) => [p.id, p.notes.trim()]),
+  );
+  if (!notes.size) return [];
+  return computePanels(layout, settings).flatMap((shape) => {
+    const text = notes.get(shape.id);
+    if (!text) return [];
+    const area = letteringArea(shape.polygon);
+    return [
+      new Konva.Text({
+        ...area,
+        name: 'panel-note',
+        listening: false,
+        text,
+        fill: color,
+        opacity: 0.5,
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontStyle: 'italic',
+        fontSize: Math.min(4, Math.max(2, Math.min(area.width, area.height) / 10)),
+        lineHeight: 1.3,
+        align: 'center',
+        verticalAlign: 'middle',
+        wrap: 'word',
+        ellipsis: true,
+      }),
+    ];
+  });
 }
 
 /** The look elements are built with: gutter and paper for knockouts, images for fills. */

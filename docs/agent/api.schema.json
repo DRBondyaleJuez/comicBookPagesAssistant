@@ -76,6 +76,27 @@
    }
   },
   {
+   "name": "getPageSpec",
+   "kind": "query",
+   "summary": "A page as a short spec: its panels, descriptions, images and lettering without ids or coordinates. Change it and give it to applyPageSpec. It leaves out styling, exact places of lettering and other elements.",
+   "returns": "{ pageId, spec }",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     }
+    },
+    "required": [
+     "pageId"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
    "name": "findElements",
    "kind": "query",
    "summary": "Finds elements (balloons, text, shapes, images, SFX, effects, groups) by type, words or place.",
@@ -476,6 +497,325 @@
       ]
      }
     },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "applyPageSpec",
+   "kind": "action",
+   "summary": "Makes a whole page from a short description: rows, a template or dividers, with each panel’s description, image and balloons. What the spec leaves out of a panel stays as the panel in that place had it. The best way to lay out and letter a page in one call.",
+   "returns": "{ pageId, created: [elementId, …] } and panels: the page’s panels in reading order with their bounds",
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pageId": {
+      "type": "string",
+      "pattern": "^pg_[\\s\\S]{1,}$",
+      "description": "A page id (pg_…), from getProject."
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "rows": {
+        "description": "The simple way: rows of panels.",
+        "minItems": 1,
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "height": {
+           "default": 1,
+           "description": "Height compared with the other rows: 2 is twice as tall as 1.",
+           "type": "number",
+           "exclusiveMinimum": 0,
+           "maximum": 1000
+          },
+          "panels": {
+           "minItems": 1,
+           "maxItems": 12,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "width": {
+              "default": 1,
+              "description": "Width compared with the other panels in the row.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+             },
+             "description": {
+              "description": "What the panel should show. Empty panels display it on the canvas; \"\" removes it.",
+              "type": "string",
+              "maxLength": 5000
+             },
+             "image": {
+              "description": "An image to fill the panel: an id (ast_…), a data: URL, a web address or, in the CLI and the MCP server, a file path. null empties it.",
+              "anyOf": [
+               {
+                "type": "string",
+                "minLength": 1
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "balloons": {
+              "description": "Its balloons, text and sound effects in reading order; [] removes them.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "text": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 20000
+                },
+                "kind": {
+                 "default": "speech",
+                 "description": "A kind of balloon, \"text\" for plain text or \"sfx\" for a sound effect in drawn letters.",
+                 "type": "string",
+                 "enum": [
+                  "speech",
+                  "speechRect",
+                  "thought",
+                  "caption",
+                  "narration",
+                  "shout",
+                  "whisper",
+                  "electronic",
+                  "text",
+                  "sfx"
+                 ]
+                },
+                "speaker": {
+                 "description": "Who says it (balloons only; not drawn).",
+                 "type": "string",
+                 "maxLength": 200
+                },
+                "containment": {
+                 "description": "\"float\" sits above the panels, \"contain\" stays inside its panel, \"clip\" is cut by the panel’s edge.",
+                 "type": "string",
+                 "enum": [
+                  "float",
+                  "contain",
+                  "clip"
+                 ]
+                },
+                "position": {
+                 "default": "auto",
+                 "description": "Where in the panel; \"auto\" takes the next free spot in reading order.",
+                 "type": "string",
+                 "enum": [
+                  "auto",
+                  "top-left",
+                  "top",
+                  "top-right",
+                  "left",
+                  "center",
+                  "right",
+                  "bottom-left",
+                  "bottom",
+                  "bottom-right"
+                 ]
+                }
+               },
+               "required": [
+                "text"
+               ],
+               "additionalProperties": false
+              }
+             }
+            },
+            "additionalProperties": false
+           },
+           "description": "In reading order: from left to right, or from right to left in manga order."
+          }
+         },
+         "required": [
+          "panels"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "template": {
+        "description": "Or a layout template by id or name, with the contents in \"panels\".",
+        "type": "string",
+        "minLength": 1
+       },
+       "dividers": {
+        "description": "Or the lines that divide the page, in any order, for slanted and other free layouts; with the contents in \"panels\".",
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "points": {
+           "minItems": 2,
+           "maxItems": 50,
+           "type": "array",
+           "items": {
+            "type": "array",
+            "prefixItems": [
+             {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+           },
+           "description": "Corners of the line as [x, y] shares of the live area: [0, 0] is its top-left corner and [1, 1] its bottom-right. Both ends must be on the border or on another divider."
+          },
+          "gutter": {
+           "description": "Its own gutter in mm, if not the page’s.",
+           "type": "number",
+           "minimum": 0,
+           "maximum": 100
+          }
+         },
+         "required": [
+          "points"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "panels": {
+        "description": "Contents in reading order for a template, for dividers or, with none of these, for the panels the page already has.",
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "description": {
+           "description": "What the panel should show. Empty panels display it on the canvas; \"\" removes it.",
+           "type": "string",
+           "maxLength": 5000
+          },
+          "image": {
+           "description": "An image to fill the panel: an id (ast_…), a data: URL, a web address or, in the CLI and the MCP server, a file path. null empties it.",
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 1
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "balloons": {
+           "description": "Its balloons, text and sound effects in reading order; [] removes them.",
+           "maxItems": 100,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+             },
+             "kind": {
+              "default": "speech",
+              "description": "A kind of balloon, \"text\" for plain text or \"sfx\" for a sound effect in drawn letters.",
+              "type": "string",
+              "enum": [
+               "speech",
+               "speechRect",
+               "thought",
+               "caption",
+               "narration",
+               "shout",
+               "whisper",
+               "electronic",
+               "text",
+               "sfx"
+              ]
+             },
+             "speaker": {
+              "description": "Who says it (balloons only; not drawn).",
+              "type": "string",
+              "maxLength": 200
+             },
+             "containment": {
+              "description": "\"float\" sits above the panels, \"contain\" stays inside its panel, \"clip\" is cut by the panel’s edge.",
+              "type": "string",
+              "enum": [
+               "float",
+               "contain",
+               "clip"
+              ]
+             },
+             "position": {
+              "default": "auto",
+              "description": "Where in the panel; \"auto\" takes the next free spot in reading order.",
+              "type": "string",
+              "enum": [
+               "auto",
+               "top-left",
+               "top",
+               "top-right",
+               "left",
+               "center",
+               "right",
+               "bottom-left",
+               "bottom",
+               "bottom-right"
+              ]
+             }
+            },
+            "required": [
+             "text"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "gutter": {
+        "description": "Space between panels in mm. Default: the page’s.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "bleedPanels": {
+        "description": "Panels whose outer sides run off the page: true for all, or their numbers in reading order.",
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "exclusiveMinimum": 0,
+           "maximum": 9007199254740991
+          }
+         }
+        ]
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "pageId",
+     "spec"
+    ],
     "additionalProperties": false
    }
   },

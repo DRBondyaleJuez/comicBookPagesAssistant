@@ -130,6 +130,21 @@ describe('file mode', () => {
     expect(page.elements).toHaveLength(1);
     expect(page.notes).toBe('');
 
+    // A whole page at once, with art from a file in the same folder.
+    const made = await call<{ panels: unknown[] }>('apply_page_spec', {
+      pageId,
+      spec: {
+        rows: [{ panels: [{ image: 'dot.png', description: 'The pier' }, {}] }, { panels: [{}] }],
+      },
+    });
+    expect(made.panels).toHaveLength(3);
+    const back = await call<{ spec: { rows: { panels: object[] }[] } }>('get_page_spec', { pageId });
+    expect(back.spec.rows.map((r) => r.panels.length)).toEqual([2, 1]);
+    expect(back.spec.rows[0]!.panels[0]).toMatchObject({
+      description: 'The pier',
+      image: expect.stringMatching(/^ast_/) as string,
+    });
+
     const copies = (await readdir(dir)).filter((n) => n.includes('before-agent'));
     expect(copies).toHaveLength(1);
     expect((await readFile(join(dir, copies[0]!))).equals(original)).toBe(true);

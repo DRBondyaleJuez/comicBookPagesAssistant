@@ -1,6 +1,5 @@
 /** What goes in panels and on the page: images, lettering, shapes. */
 import { z } from 'zod';
-import { newBalloon } from '../../balloons';
 import {
   addElements,
   createGroup,
@@ -23,7 +22,14 @@ import { boundingBox } from '../../geometry/vec';
 import { containImage, coverImage, regularPolygon } from '../../geometry';
 import { createAdjustment } from '../../imaging';
 import { computePanels } from '../../layout';
-import { PANEL_POSITIONS, letteringArea, pageReading, placeInPanel } from '../../lettering';
+import {
+  PANEL_POSITIONS,
+  buildBalloon,
+  buildSfx,
+  buildText,
+  pageReading,
+  type LetteringSite,
+} from '../../lettering';
 import {
   AdjustmentTypeSchema,
   BalloonKindSchema,
@@ -33,11 +39,9 @@ import {
   FillSchema,
   StrokeSchema,
   balloonHasTails,
-  cloneTextStyle,
   createImageElement,
   createImageFill,
   createShapeElement,
-  createTextElement,
   findElement,
   getPage,
   type Element,
@@ -45,12 +49,9 @@ import {
   type ImageFill,
   type PageId,
   type PanelId,
-  type Point,
   type Project,
   type Rect,
 } from '../../model';
-import { newSfx } from '../../sfx';
-import { fitText } from '../../text';
 import { describeElement } from '../describe';
 import { ApiError } from '../errors';
 import { elementId, fillTarget, framing, imageSource, mm, pageId, panelId, point, size } from '../fields';
@@ -86,7 +87,7 @@ interface Placement {
 }
 
 /** The page and panel for new lettering, with the panel's outline. */
-function siteOf(project: Project, at: Placement) {
+function siteOf(project: Project, at: Placement): LetteringSite & { pageId: PageId } {
   if (!at.panelId && !at.pageId) {
     throw new ApiError('invalid-input', 'Say where it goes', 'Give a panelId, or a pageId with x and y.');
   }
@@ -95,27 +96,16 @@ function siteOf(project: Project, at: Placement) {
   }
   const id = at.panelId ? pageOfPanel(project, at.panelId) : requirePage(project, at.pageId!).id;
   const page = project.pages[id]!;
-  const shape = at.panelId
-    ? computePanels(page.layout, project.settings).find((p) => p.id === at.panelId)
-    : undefined;
-  return { pageId: id, page, polygon: shape?.polygon ?? null };
-}
-
-function spotFor(
-  project: Project,
-  at: Placement,
-  site: ReturnType<typeof siteOf>,
-  box: { width: number; height: number },
-): Point {
-  let spot: Point = { x: 0, y: 0 };
-  if (site.polygon) {
-    const reading = pageReading(site.page, project.settings);
-    const taken: Rect[] = reading.lettering
-      .filter((id) => reading.panelOf.get(id) === at.panelId)
-      .map((id) => findElement(site.page.elements as Element[], id)!.element);
-    spot = placeInPanel(site.polygon, box, at.position, project.settings.readingDirection, taken);
-  }
-  return { x: at.x ?? spot.x, y: at.y ?? spot.y };
+  if (!at.panelId) return { pageId: id, polygon: null, taken: [] };
+  const shape = computePanels(page.layout, project.settings).find((p) => p.id === at.panelId);
+  const reading = pageReading(page, project.settings);
+  return {
+    pageId: id,
+    polygon: shape?.polygon ?? null,
+    taken: reading.lettering
+      .filter((e) => reading.panelOf.get(e) === at.panelId)
+      .map((e): Rect => findElement(page.elements as Element[], e)!.element),
+  };
 }
 
 const added = (project: Project, r: { pageId: PageId; elementId: ElementId }) => {
@@ -322,19 +312,8 @@ export const contentActions = {
     run: (ctx, input) => {
       const { project } = ctx;
       const site = siteOf(project, input);
-      const def = input.style
-        ? styleNamed(project, input.style)
-        : (project.textStyles.find((s) => s.name.toLowerCase() === 'dialogue') ?? project.textStyles[0]);
-      const e = createTextElement({ x: 0, y: 0, width: 1, height: 1 }, input.text, {
-        ...(def ? { style: cloneTextStyle(def.style), styleId: def.id } : {}),
-        containment: input.containment ?? project.containmentDefaults.text ?? 'float',
-      });
-      const line = fitText(e.text, e.style, { width: 1, height: 1 }, 'autoWidth');
-      const room = site.polygon ? letteringArea(site.polygon).width : Infinity;
-      const width = input.width ?? (line.width > room ? room : undefined);
-      e.autoFit = width === undefined ? 'autoWidth' : 'growBox';
-      const box = width === undefined ? line : fitText(e.text, e.style, { width, height: 1 }, 'growBox');
-      Object.assign(e, { width: box.width, height: box.height }, spotFor(project, input, site, box));
+      const style = input.style ? styleNamed(project, input.style) : undefined;
+      const e = buildText(project, site, { ...input, style });
       ctx.tx.run(addElements, { pageId: site.pageId, elements: [e] });
       return { pageId: site.pageId, elementId: e.id };
     },
@@ -363,21 +342,8 @@ export const contentActions = {
     run: (ctx, input) => {
       const { project } = ctx;
       const site = siteOf(project, input);
-      const e = newBalloon(project, input.kind, { x: 0, y: 0 }, input.text);
-      Object.assign(e, spotFor(project, input, site, e));
-      if (input.containment) e.containment = input.containment;
-      if (input.speaker) e.speaker = input.speaker;
-      if (input.tailTarget === null) e.tails = [];
-      else if (e.tails.length) {
-        const bottom = e.y + e.height;
-        const floor = site.polygon ? letteringArea(site.polygon) : null;
-        const rtl = project.settings.readingDirection === 'rtl';
-        const tip = input.tailTarget ?? {
-          x: e.x + e.width / 2 + (rtl ? 6 : -6),
-          y: Math.max(bottom + 3, Math.min(bottom + 12, floor ? floor.y + floor.height : Infinity)),
-        };
-        e.tails = e.tails.map((t, i) => (i === 0 ? { ...t, tip } : t));
-      } else if (input.tailTarget && !balloonHasTails(e.kind)) {
+      const e = buildBalloon(project, site, input);
+      if (input.tailTarget && !balloonHasTails(e.kind)) {
         throw new ApiError('no-tails', `${e.kind} balloons have no tail`, 'Leave out tailTarget.');
       }
       ctx.tx.run(addElements, { pageId: site.pageId, elements: [e] });
@@ -404,20 +370,7 @@ export const contentActions = {
     run: (ctx, input) => {
       const { project } = ctx;
       const site = siteOf(project, input);
-      const area = site.polygon ? letteringArea(site.polygon) : null;
-      const e = newSfx(
-        { x: 0, y: 0 },
-        input.text,
-        input.height ?? (area ? Math.min(22, area.height / 3) : 22),
-      );
-      if (area && input.height === undefined && e.width > area.width * 0.9) {
-        const k = (area.width * 0.9) / e.width;
-        e.width *= k;
-        e.height *= k;
-      }
-      Object.assign(e, spotFor(project, input, site, e));
-      e.rotation = input.rotation;
-      if (input.color) e.fill = { type: 'color', color: input.color };
+      const e = buildSfx(project, site, input);
       ctx.tx.run(addElements, { pageId: site.pageId, elements: [e] });
       return { pageId: site.pageId, elementId: e.id };
     },

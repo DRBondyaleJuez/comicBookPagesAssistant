@@ -33,6 +33,7 @@
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
   import ExportDialog from '../export/ExportDialog.svelte';
+  import PageSpecDialog from '../spec/PageSpecDialog.svelte';
   import ScriptImportDialog from '../lettering/ScriptImportDialog.svelte';
   import ImportFileDialog from '../files/ImportFileDialog.svelte';
   import { openCbpmForImport, pickCbpmFile } from '../files/open';
@@ -230,6 +231,7 @@
   const letteringItems = $derived.by((): MenuItem[] => [
     { label: 'Find and replace…', shortcut: keymap.label('find.open'), run: () => (editor.findOpen = true) },
     { label: 'Import script…', run: () => (editor.scriptOpen = true) },
+    { label: 'Paste page spec…', run: () => (editor.specOpen = true) },
     { kind: 'separator' },
     overlayItem('Reading order numbers', 'readingOrder'),
   ]);
@@ -601,6 +603,7 @@
 <FindReplaceDialog bind:open={editor.findOpen} />
 <ExportDialog bind:open={editor.exportOpen} />
 <ScriptImportDialog bind:open={editor.scriptOpen} />
+<PageSpecDialog bind:open={editor.specOpen} />
 <ImportFileDialog />
 <ContextMenu bind:open={fileMenu.open} x={fileMenu.x} y={fileMenu.y} items={fileItems} label={tr('File')} />
 <ContextMenu

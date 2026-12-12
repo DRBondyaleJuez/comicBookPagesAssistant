@@ -536,6 +536,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     keywords: 'dialogue',
     run: () => (editor.scriptOpen = true),
   });
+  add({
+    id: 'page.spec',
+    label: 'Paste page spec…',
+    group: 'Lettering',
+    icon: BookText,
+    keywords: 'json layout agent describe copy',
+    run: () => (editor.specOpen = true),
+  });
 
   add({
     id: 'export.open',

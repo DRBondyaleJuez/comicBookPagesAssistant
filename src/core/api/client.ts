@@ -74,16 +74,37 @@ function fillIn(value: unknown, results: ReadonlyMap<string, unknown>): unknown 
   return value;
 }
 
+export interface ImageSlot {
+  holder: Record<string, unknown>;
+  key: string;
+  source: string;
+}
+
+/** The images in a call's input, at paths such as "image" or "rows.*.image". */
+export function imageSlots(paths: readonly string[], input: unknown): ImageSlot[] {
+  const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
+  return paths.flatMap((path) => {
+    const keys = path.split('.');
+    const last = keys.pop()!;
+    let at = [input];
+    for (const key of keys) {
+      at = at.flatMap((v) => (!isObject(v) ? [] : key === '*' ? Object.values(v) : [v[key]]));
+    }
+    return at.flatMap((holder) => {
+      const source = isObject(holder) ? holder[last] : undefined;
+      return typeof source === 'string' ? [{ holder: holder as ImageSlot['holder'], key: last, source }] : [];
+    });
+  });
+}
+
 type Images = Map<string, StoredImage>;
 
 /** Stores the images a call brings along; the document changes only later, in the undo step. */
 async function loadImages(host: ApiHost, method: AnyMethod, input: unknown, images: Images) {
   if (method.kind !== 'action' || !input || typeof input !== 'object') return;
   const name = (input as { name?: unknown }).name;
-  for (const field of method.images ?? []) {
-    const source = (input as Record<string, unknown>)[field];
-    if (typeof source !== 'string' || images.has(source) || isAssetId(source) || source.startsWith('$'))
-      continue;
+  for (const { source } of imageSlots(method.images ?? [], input)) {
+    if (images.has(source) || isAssetId(source) || source.startsWith('$')) continue;
     if (!host.storeImage) throw new ApiError('unavailable', 'Images cannot be added here');
     try {
       images.set(source, await host.storeImage(source, typeof name === 'string' ? name : undefined));

@@ -41,6 +41,16 @@ A page’s panels in reading order (id, polygon in mm, what they show, their bal
 
 Returns: { trim, liveArea, gutter, panels: [{ id, number, bounds, polygon, fill, lettering }], dividers: [{ id, from, to }] }
 
+### getPageSpec
+
+A page as a short spec: its panels, descriptions, images and lettering without ids or coordinates. Change it and give it to applyPageSpec. It leaves out styling, exact places of lettering and other elements.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `pageId` * | string | A page id (pg_…), from getProject. |
+
+Returns: { pageId, spec }
+
 ### findElements
 
 Finds elements (balloons, text, shapes, images, SFX, effects, groups) by type, words or place.
@@ -186,6 +196,17 @@ Changes the page format of the whole project: size, bleed, padding, gutter, DPI,
 | `adapt` | "scale" \| "keep" \| "refit" | What happens to the pages’ contents: scale with the page, keep sizes, or refit the layout. |
 
 Returns: { changed }, the names of the settings given
+
+### applyPageSpec
+
+Makes a whole page from a short description: rows, a template or dividers, with each panel’s description, image and balloons. What the spec leaves out of a panel stays as the panel in that place had it. The best way to lay out and letter a page in one call.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `pageId` * | string | A page id (pg_…), from getProject. |
+| `spec` * | { rows, template, dividers, panels, gutter, bleedPanels } |  |
+
+Returns: { pageId, created: [elementId, …] } and panels: the page’s panels in reading order with their bounds
 
 ### applyTemplate
 

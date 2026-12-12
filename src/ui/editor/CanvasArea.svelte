@@ -129,6 +129,7 @@
       guide: v('--color-guide', '#19d3ff'),
       projectGuide: v('--color-guide-project', '#d066ff'),
       shadow: 'rgba(0,0,0,0.5)',
+      note: v('--color-ink', '#17161c'),
       selection: v('--color-selection', '#ff6a45'),
       smartGuide: v('--color-smart-guide', '#ff3d8b'),
     };

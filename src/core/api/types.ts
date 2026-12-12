@@ -109,7 +109,7 @@ export interface ActionMethod<S extends z.ZodType, R, E extends object = object>
   kind: 'action';
   /** The undo step's name. */
   label: string | ((input: z.output<S>) => string);
-  /** Names of the input fields that hold an image, loaded before the action runs. */
+  /** Where the input holds images, loaded before the action runs: field names, or paths with * for "each". */
   images?: readonly string[];
   run(ctx: ActionContext, input: z.output<S>): R;
   /** Adds what only shows once the change is complete (such as positions after balloons settle in their panel). */

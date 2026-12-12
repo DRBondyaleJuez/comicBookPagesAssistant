@@ -1864,4 +1864,34 @@ export const labels = {
   'Too many wrong codes: here is a new one.': 'Demasiados códigos erróneos: aquí tienes uno nuevo.',
   Copied: 'Copiado',
   'The browser did not allow copying': 'El navegador no permitió copiar',
+  'Paste page spec…': 'Pegar especificación de página…',
+  'Page spec': 'Especificación de página',
+  'Spec (JSON)': 'Especificación (JSON)',
+  'Write this page as a spec': 'Escribir esta página como especificación',
+  'Page {0} becomes': 'La página {0} queda así',
+  'Preview: {0} panels': 'Vista previa: {0} viñetas',
+  'No preview yet': 'Aún no hay vista previa',
+  'A spec gives rows of panels, a template or dividers, and what each panel holds. Anything it leaves out of a panel stays. docs/agent/README.md explains the format.':
+    'Una especificación indica filas de viñetas, una plantilla o divisores, y qué contiene cada viñeta. Lo que no menciona de una viñeta se queda como está. docs/agent/README.md explica el formato.',
+  'Apply to page {0}': 'Aplicar a la página {0}',
+  'Apply page spec': 'Aplicar especificación de página',
+  'What should this panel show?': '¿Qué debe mostrar esta viñeta?',
+  Description: 'Descripción',
+  'Two elements have the same id': 'Dos elementos tienen el mismo id',
+  'There is no template called "{0}"': 'No hay ninguna plantilla llamada «{0}»',
+  'The spec describes {0} panels, but the page has only {1}':
+    'La especificación describe {0} viñetas, pero la página solo tiene {1}',
+  'bleedPanels names panel {0}, but the page has only {1}':
+    'bleedPanels nombra la viñeta {0}, pero la página solo tiene {1}',
+  'Panels are numbered in reading order, from 1.': 'Las viñetas se numeran en orden de lectura, desde 1.',
+  'Both ends must have x or y at 0 or 1, or lie on another divider.':
+    'Los dos extremos deben tener x o y en 0 o 1, o estar sobre otro divisor.',
+  'Use only one of {0}': 'Usa solo uno de {0}',
+  'Dividers {0} do not reach the border or another divider':
+    'Los divisores {0} no llegan al borde ni a otro divisor',
+  'Divider {0} does not reach the border or another divider':
+    'El divisor {0} no llega al borde ni a otro divisor',
+  'With rows, the contents go in the panels of each row':
+    'Con filas, el contenido va en las viñetas de cada fila',
+  'This is not valid JSON: {0}': 'Esto no es JSON válido: {0}',
 } as const;

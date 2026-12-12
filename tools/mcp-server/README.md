@@ -66,8 +66,9 @@ Don't edit a file this way while the app is linked to it (File → Link to a fol
 | For                 | Tools                                                                                                                                                                         |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connecting          | `connect_app`, `connection_status`, `list_projects`, `open_project`, `create_project`                                                                                         |
-| Reading             | `get_project_outline`, `get_page`, `describe_layout`, `find_elements`, `get_selection`, `get_settings`                                                                        |
+| Reading             | `get_project_outline`, `get_page`, `describe_layout`, `get_page_spec`, `find_elements`, `get_selection`, `get_settings`                                                       |
 | Pages               | `create_chapter`, `create_pages`, `delete_pages`, `set_page_notes`, `set_page_tags`, `update_settings`                                                                        |
+| Whole pages         | `apply_page_spec` (layout, lettering and panel descriptions from one description)                                                                                             |
 | Layout              | `list_layout_templates`, `apply_layout_template`, `split_panel`, `add_divider`, `move_node`, `move_divider`, `merge_panels`, `remove_dividers`, `set_gutter`, `update_panels` |
 | Images              | `import_image`, `set_panel_image`, `adjust_image`, `list_images`, `get_image_details`, `list_image_adjustments`, `add_image_adjustment`, `remove_image_adjustments`           |
 | Lettering and more  | `add_balloon`, `add_text`, `add_sfx`, `add_shape`, `place_floating_image`, `set_fill`, `update_element`, `delete_elements`, `group_elements`, `ungroup_elements`              |

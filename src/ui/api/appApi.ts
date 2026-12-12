@@ -242,9 +242,12 @@ export const createAppApi = (repo: ProjectRepository, source: CommandSource): Ap
 
 /** The API scripts and the console use, also on `window.cbpm`. */
 let shared: Api | null = null;
+/** The same API for the interface's own use: its changes are the person's. */
+let own: Api | null = null;
 
 export function installAppApi(repo: ProjectRepository): Api {
   shared = createAppApi(repo, 'api');
+  own = createAppApi(repo, 'ui');
   (window as unknown as { cbpm?: Api }).cbpm = shared;
   return shared;
 }
@@ -252,4 +255,9 @@ export function installAppApi(repo: ProjectRepository): Api {
 export function getAppApi(): Api {
   if (!shared) throw new Error('installAppApi() has not run');
   return shared;
+}
+
+export function getUiApi(): Api {
+  if (!own) throw new Error('installAppApi() has not run');
+  return own;
 }

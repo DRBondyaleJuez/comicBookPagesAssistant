@@ -202,6 +202,8 @@ export class EditorState {
   findOpen = $state(false);
   /** The script import dialog. */
   scriptOpen = $state(false);
+  /** The page spec dialog. */
+  specOpen = $state(false);
   /** The Export dialog. */
   exportOpen = $state(false);
   /** Open the Export dialog on its .cbpm tab (File > Save a copy). */
