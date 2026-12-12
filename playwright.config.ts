@@ -37,6 +37,13 @@ export default defineConfig({
       timeout: 120_000,
       use: { ...devices['Desktop Chrome'], channel: 'msedge' },
     },
+    {
+      // Not tests: they take the pictures in docs/images (npm run docs:images).
+      name: 'docs',
+      testDir: './tests/docs',
+      timeout: 60_000,
+      use: { ...devices['Desktop Chrome'], channel: process.env.CI ? undefined : 'msedge' },
+    },
   ],
   webServer: {
     command: `npm run dev -- --port ${PORT} --strictPort`,

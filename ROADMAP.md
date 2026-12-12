@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 (quality and release) is in progress: 10.1 and 10.2 are done. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 (quality and release) is in progress: 10.1 to 10.3 are done. The document schema is at version 15.
 
 ---
 
@@ -1150,7 +1150,7 @@ Do a robustness pass.
 **Notes:** `npm run perf` now also measures editing once per frame, saves and loads; `docs/perf.md` has the results and what changed. Recovery copies no longer queue up (1.7 s of blocking in 3 s of slider movement down to 0.2 s) and a save no longer reads the old copy back. Every part of the editor and every dialog has an error boundary (`src/ui/errors`) with Try again, undo or save-a-copy buttons, and report details to copy; failures in the background show a message with the same details. When the browser refuses to store more, the weight dashboard opens with a notice, a one-click `.cbpm` copy that does not touch storage, and the suggestions; leaving the page asks first. Files nothing uses are now deleted from the home screen (before, deleting a comic freed no space). The layout fuzz test makes 10,000 random edits and found one bug, fixed. A failing view no longer stops autosave from hearing about a change.
 
 ### 10.3 Documentation
-- [ ] **What it does:** User guide, agent guide and a polished README with screenshots and GIFs.
+- [x] **What it does:** User guide, agent guide and a polished README with screenshots and GIFs.
 
 **Prompt**
 ```
@@ -1161,6 +1161,8 @@ Write documentation.
 - Capture screenshots/GIFs with Playwright scripts so they can be regenerated.
 ```
 **Commit:** `docs: add user guide, agent guide and README with screenshots`
+
+**Notes:** `docs/user-guide.md` and `README.md` use 14 pictures that `npm run docs:images` takes from the app (`tests/docs`, with art drawn for this project in `art.ts`, so it can be published). The moving one is an animated PNG rather than a GIF: it keeps the colors, and every current browser and GitHub play it. `tests/unit/docs.test.ts` checks that links, headings and pictures exist, that every picture is used, and that the guide's shortcut tables match the keymap; the examples in the agent guide were already run by a test. The license is GPL-3.0 (`LICENSE`). Only Chrome and Edge are marked as tested in the README, because Firefox and Safari have not been tried. Writing the guide turned up three menu entries still marked as coming in a later phase (starting a comic from a layout template, exporting a chapter from its menu, saving a comic as `.cbpm` from its card); they work now, in a commit of their own.
 
 ### 10.4 Deployment and release
 - [ ] **What it does:** Publishes the static app (for example on GitHub Pages), versions releases and adds a changelog.

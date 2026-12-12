@@ -2,6 +2,7 @@
   "name": "comic-book-panel-manager",
   "private": true,
   "version": "0.0.0",
+  "license": "GPL-3.0-only",
   "type": "module",
   "bin": {
     "comic": "tools/cli/dist/index.js"
@@ -11,6 +12,7 @@
     "dev": "vite",
     "build": "npm run docs:api && vite build",
     "docs:api": "node tools/api-docs.mjs",
+    "docs:images": "playwright test --project=docs",
     "build:tools": "tsup",
     "assistant": "tsup --silent && node tools/mcp-server/dist/index.js --assistant",
     "preview": "vite preview",
@@ -31,6 +33,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@pdf-lib/upng": "^1.0.1",
     "@playwright/test": "^1.65.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",

@@ -31,6 +31,7 @@ tests/        unit (Vitest) · e2e (Playwright) · visual (picture comparisons)
 - `npm run check`: svelte-check + TypeScript. `npm run lint`, `npm run format`.
 - `npm run build:tools`: bundles the Node tools into `tools/*/dist` (tsup). Code they share is in `tools/shared`.
 - `npm run visual`: compares rendered pages with `tests/visual/baselines` (Edge on Windows). After a change that is meant to look different, run `npm run visual:update` and look at the new pictures before committing them.
+- `npm run docs:images`: takes the pictures in `docs/images` again (Playwright, `tests/docs`). Run it when the interface in them changes, and update `docs/user-guide.md` with the feature.
 - `npm test`: unit tests. `npm run e2e`: Playwright (uses the installed Microsoft Edge locally; CI installs Chromium). Vite allows only one dev server per project, so stop any running `npm run dev` before `npm run e2e`.
 
 Before committing: `npm run check && npm run lint && npm test && npm run e2e && npm run visual`. `.github/workflows/ci.yml` runs the same.

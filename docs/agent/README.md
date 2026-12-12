@@ -8,6 +8,20 @@ Comic Book Panel Manager can be driven by scripts and AI agents with the same po
 
 The full list of methods is in [REFERENCE.md](REFERENCE.md). [api.schema.json](api.schema.json) and [document.schema.json](document.schema.json) hold the JSON Schemas of every input and of the document itself.
 
+## Connect an agent
+
+The MCP server is the quickest way. In this project's folder, build it once and add it to your agent, here Claude Code:
+
+```sh
+npm install
+npm run build:tools
+claude mcp add comic-panels -- node tools/mcp-server/dist/index.js
+```
+
+Then open the app, press **Connect AI agent** and give the agent the code it shows. Without the app, ask it to open a `.cbpm` file instead. [The server's README](../../tools/mcp-server/README.md) has the other clients, the options and how the connection is protected.
+
+The MCP tools are the methods below with their names in snake_case. The server also gives agents this guide and the reference, as the resources `comic://guide` and `comic://reference`.
+
 ## How a comic is built
 
 **Project → chapters → pages.** Pages belong to a chapter and are numbered through the whole comic. A page has a title, notes in Markdown, tags (characters, locations, events) and a status.
@@ -112,6 +126,36 @@ await api.applyPageSpec({
 - Descriptions are the panels' notes. The canvas shows them in empty panels, never in exports.
 - What a panel's entry leaves out stays as the panel in that place had it: leave out `image` to keep the art, or give `null` to remove it.
 
+A slanted page, with its contents by panel in reading order:
+
+```js
+const { pages } = await api.addPages({ count: 1 });
+await api.applyPageSpec({
+  pageId: pages[0].pageId,
+  spec: {
+    dividers: [
+      {
+        points: [
+          [0, 0.35],
+          [1, 0.5],
+        ],
+      },
+      {
+        points: [
+          [0.5, 0.425],
+          [0.4, 1],
+        ],
+      },
+    ],
+    panels: [
+      { description: 'Leo runs along the roof.', balloons: [{ kind: 'sfx', text: 'TAP TAP' }] },
+      { description: 'He looks back.', balloons: [{ speaker: 'LEO', text: 'Still there?' }] },
+      { description: 'An empty roof.' },
+    ],
+  },
+});
+```
+
 `getPageSpec` reads a page in the same form, so you can change it and apply it again. It leaves out styling and the exact places of balloons; for small corrections use the methods below.
 
 ### Write dialogue
@@ -171,7 +215,13 @@ const { payload } = await api.describeCommand({ type: 'page.setStatus' });
 
 ## Good habits
 
+A page usually goes well in this order: read the project, write what each panel shows, lay it out with a page spec, look at a preview, then fix details one by one.
+
 - Start with `getProject`, then `describeLayout` for the page you work on. `getPage` with `detail: "full"` is large; use it only for exact styles.
 - Keep balloons short: about 25 words each and under 200 on a page. `describeLayout` and `findElements` return the words.
 - Re-read the layout after you change it instead of guessing coordinates.
+- Look at `renderPagePreview` before you say a page is finished. Check that balloons don't cover faces and that tails point at the right speaker.
+- Change only what you were asked to. Somebody may be working on the next page, or on this one.
+- Use `batch` for changes that belong together, so one undo takes them all back.
+- Ask before replacing a layout that already has art: panels beyond the new count lose theirs.
 - Put what a panel should show in its notes (`description` in a page spec, or `updatePanels`), so the artist and other agents can read it.
