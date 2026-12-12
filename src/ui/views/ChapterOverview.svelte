@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
   import { spreadsOf } from '@core/layout';
   import { getChapterOfPage, orderedPageIds, type PageId } from '@core/model';
@@ -61,25 +62,25 @@
 
 <svelte:window {onkeydowncapture} />
 
-<section class="overview" aria-label="Chapter overview">
+<section class="overview" aria-label={tr('Chapter overview')}>
   <header>
-    <h2>Overview</h2>
+    <h2>{tr('Overview')}</h2>
     <Select
-      label="Chapter"
+      label={tr('Chapter')}
       hideLabel
       width="220px"
       bind:value={chapterId}
       options={[
-        { value: ALL, label: 'All pages' },
+        { value: ALL, label: tr('All pages') },
         ...project.chapters.map((c) => ({ value: c.id as string, label: c.title })),
       ]}
     />
     <div class="size">
-      <Slider label="Page size" bind:value={size} min={90} max={480} step={10} unit="px" />
+      <Slider label={tr('Page size')} bind:value={size} min={90} max={480} step={10} unit="px" />
     </div>
-    <Toggle label="Spreads" bind:checked={asSpreads} />
+    <Toggle label={tr('Spreads')} bind:checked={asSpreads} />
     <span class="spacer"></span>
-    <IconButton icon={X} label="Close overview" onclick={() => (editor.overviewOpen = false)} />
+    <IconButton icon={X} label={tr('Close overview')} onclick={() => (editor.overviewOpen = false)} />
   </header>
   <div class="grid" {onwheel} style:--w="{size}px" style:--h="{height}px">
     {#each rows as row, r (r)}
@@ -93,7 +94,7 @@
               type="button"
               class="page"
               class:current={id === editor.currentPageId}
-              aria-label="Open page {n}{page?.title ? `, ${page.title}` : ''}"
+              aria-label={tr('Open page {0}{1}', n, page?.title ? `, ${page.title}` : '')}
               aria-current={id === editor.currentPageId ? 'page' : undefined}
               onclick={() => open(id)}
             >

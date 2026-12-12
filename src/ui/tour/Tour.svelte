@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { Button, Kbd } from '../components';
   import { keymap } from '../stores/keymap.svelte';
   import { TOUR_STEPS, tour } from './tourState.svelte';
@@ -113,8 +114,8 @@
       style:left="{position.left}px"
       style:top="{position.top}px"
     >
-      <p class="count">{tour.step + 1} of {TOUR_STEPS.length}</p>
-      <h2 id="tour-title">{step.title}</h2>
+      <p class="count">{tr('{0} of {1}', tour.step + 1, TOUR_STEPS.length)}</p>
+      <h2 id="tour-title">{tx(step.title)}</h2>
       <p id="tour-body">{step.body}</p>
       {#if step.shortcuts?.length}
         <p class="keys">
@@ -126,15 +127,15 @@
       {/if}
       <div class="buttons">
         {#if !last}
-          <Button variant="ghost" size="sm" onclick={() => tour.finish()}>Skip tour</Button>
+          <Button variant="ghost" size="sm" onclick={() => tour.finish()}>{tr('Skip tour')}</Button>
         {/if}
         <span class="spacer"></span>
         {#if tour.step > 0}
-          <Button variant="secondary" size="sm" onclick={() => tour.back()}>Back</Button>
+          <Button variant="secondary" size="sm" onclick={() => tour.back()}>{tr('Back')}</Button>
         {/if}
         <span bind:this={nextButton}>
           <Button variant="primary" size="sm" onclick={() => tour.next()}>
-            {last ? 'Start editing' : 'Next'}
+            {last ? tr('Start editing') : tr('Next')}
           </Button>
         </span>
       </div>

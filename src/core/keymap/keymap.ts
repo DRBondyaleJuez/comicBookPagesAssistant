@@ -45,6 +45,7 @@ export const DEFAULT_SHORTCUTS: readonly ShortcutDef[] = [
   def('tool.text', 'Text', 'Tools', 't'),
   def('tool.balloon', 'Balloons', 'Tools', 'b'),
   def('tool.sfx', 'SFX lettering', 'Tools', 'x'),
+  def('canvas.pointer', 'Keyboard pointer on the canvas', 'Tools', 'c'),
   def('image.edit', 'Edit the selected image', 'Tools', 'i'),
   def('fx.gallery', 'Comic effects', 'Tools', 'Shift+f'),
 
@@ -86,9 +87,17 @@ export const FIXED_SHORTCUTS: readonly { group: ShortcutGroup | 'Canvas'; label:
   [
     {
       group: 'Canvas',
-      label: 'Nudge the selection (Shift: 10 steps)',
+      label: 'Nudge the selection or move a divider (Shift: 10 steps)',
       keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'],
     },
+    { group: 'Canvas', label: 'Select the next panel, element or divider (Shift: previous)', keys: ['Tab'] },
+    {
+      group: 'Canvas',
+      label: 'With a drawing tool: move the keyboard pointer (Shift: 10 steps)',
+      keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'],
+    },
+    { group: 'Canvas', label: 'Click with the keyboard pointer', keys: ['Enter'] },
+    { group: 'Canvas', label: 'Start or end a drag with the keyboard pointer', keys: ['Space'] },
     { group: 'Canvas', label: 'Delete the selection', keys: ['Delete', 'Backspace'] },
     { group: 'Canvas', label: 'Deselect, leave a group or finish editing', keys: ['Escape'] },
     { group: 'Canvas', label: 'Edit the selected text, or reframe the selected image', keys: ['Enter'] },

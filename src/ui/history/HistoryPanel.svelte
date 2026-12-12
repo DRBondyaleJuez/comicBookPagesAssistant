@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate, tr, tx } from '@ui/i18n';
   import Bot from '@lucide/svelte/icons/bot';
   import Code from '@lucide/svelte/icons/code';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
@@ -22,11 +23,11 @@
   const rows = $derived(doc.history.entries.map((entry, i) => ({ entry, steps: i + 1 })).reverse());
   const index = $derived(doc.history.index);
 
-  const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = (t: number) => formatDate(t, { hour: '2-digit', minute: '2-digit' });
 </script>
 
-<Panel title="History">
-  <ol class="list" aria-label="Undo history">
+<Panel title={tr('History')}>
+  <ol class="list" aria-label={tr('Undo history')}>
     {#each rows as { entry, steps } (entry.id)}
       {@const Icon = ICONS[entry.source]}
       <li>
@@ -35,13 +36,13 @@
           class="row"
           class:undone={steps > index}
           aria-current={steps === index ? 'step' : undefined}
-          title="{SOURCES[entry.source]} · {time(entry.time)}{steps > index
-            ? ' · undone (click to redo)'
+          title="{tx(SOURCES[entry.source])} · {time(entry.time)}{steps > index
+            ? ` ${tr('· undone (click to redo)')}`
             : ''}"
           onclick={() => doc.jumpTo(steps)}
         >
-          <Icon size={14} aria-label={SOURCES[entry.source]} />
-          <span class="label">{entry.label}</span>
+          <Icon size={14} aria-label={tx(SOURCES[entry.source])} />
+          <span class="label">{tx(entry.label)}</span>
           <span class="time">{time(entry.time)}</span>
         </button>
       </li>
@@ -54,12 +55,12 @@
         onclick={() => doc.jumpTo(0)}
       >
         <FolderOpen size={14} aria-hidden="true" />
-        <span class="label">Opened</span>
+        <span class="label">{tr('Opened')}</span>
       </button>
     </li>
   </ol>
   {#if !rows.length}
-    <p class="empty">Changes you make show up here. Click one to go back to it.</p>
+    <p class="empty">{tr('Changes you make show up here. Click one to go back to it.')}</p>
   {/if}
 </Panel>
 

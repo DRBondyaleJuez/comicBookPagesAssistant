@@ -16,6 +16,7 @@ import Keyboard from '@lucide/svelte/icons/keyboard';
 import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 import Maximize from '@lucide/svelte/icons/maximize';
+import Contrast from '@lucide/svelte/icons/contrast';
 import Moon from '@lucide/svelte/icons/moon';
 import Redo2 from '@lucide/svelte/icons/redo-2';
 import Scale from '@lucide/svelte/icons/scale';
@@ -25,11 +26,13 @@ import Signpost from '@lucide/svelte/icons/signpost';
 import Undo2 from '@lucide/svelte/icons/undo-2';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
 import ZoomOut from '@lucide/svelte/icons/zoom-out';
-import { addChapter, addPage, duplicatePages } from '@core/commands';
+import { addChapter, addPage, duplicatePages, addGuide } from '@core/commands';
 import { getChapterOfPage } from '@core/model';
 import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ProjectSession } from '../stores/session.svelte';
+import { tr, tx } from '@ui/i18n';
+import { appSettings } from '../settings/settingsState.svelte';
 import { theme } from '../theme/theme.svelte';
 import { router } from '../router.svelte';
 import { openCbpmForImport, pickCbpmFile } from '../files/open';
@@ -74,7 +77,7 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
 
   add({
     id: 'edit.undo',
-    label: doc.undoLabel ? `Undo ${doc.undoLabel.toLowerCase()}` : 'Undo',
+    label: doc.undoLabel ? tr('Undo {0}', tx(doc.undoLabel).toLowerCase()) : 'Undo',
     group: 'Edit',
     icon: Undo2,
     enabled: doc.canUndo,
@@ -82,7 +85,7 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
   });
   add({
     id: 'edit.redo',
-    label: doc.redoLabel ? `Redo ${doc.redoLabel.toLowerCase()}` : 'Redo',
+    label: doc.redoLabel ? tr('Redo {0}', tx(doc.redoLabel).toLowerCase()) : 'Redo',
     group: 'Edit',
     icon: Redo2,
     enabled: doc.canRedo,
@@ -287,6 +290,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     run: () => (editor.readerOpen = true),
   });
   add({
+    id: 'canvas.pointer',
+    label: 'Keyboard pointer on the canvas',
+    group: 'Tools',
+    keywords: 'accessibility arrows cursor',
+    enabled: canvas,
+    run: () => editor.keyboardPointerRequest++,
+  });
+  add({
     id: 'view.rulers',
     label: editor.rulers ? 'Hide rulers' : 'Show rulers',
     group: 'View',
@@ -309,7 +320,7 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
   for (const [key, name] of overlays) {
     add({
       id: `view.overlay.${key}`,
-      label: `${editor.overlays[key] ? 'Hide' : 'Show'} ${name}`,
+      label: editor.overlays[key] ? tr('Hide {0}', tx(name)) : tr('Show {0}', tx(name)),
       group: 'View',
       keywords: 'overlay toggle',
       enabled: canvas,
@@ -406,11 +417,52 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
   });
   add({
     id: 'view.theme',
-    label: theme.current === 'dark' ? 'Light theme' : 'Dark theme',
+    label: theme.current === 'light' ? 'Dark theme' : 'Light theme',
     group: 'View',
     icon: Moon,
     run: () => theme.toggle(),
   });
+  add({
+    id: 'view.contrast',
+    label: 'High contrast',
+    group: 'View',
+    icon: Contrast,
+    keywords: 'theme accessibility',
+    enabled: theme.current !== 'contrast',
+    run: () => theme.set('contrast'),
+  });
+  add({
+    id: 'app.settings',
+    label: 'App settings…',
+    group: 'View',
+    icon: Settings,
+    keywords: 'language idioma español english theme preferences',
+    run: () => (appSettings.open = true),
+  });
+  for (const [axis, label] of [
+    ['horizontal', 'Add a horizontal guide'],
+    ['vertical', 'Add a vertical guide'],
+  ] as const) {
+    add({
+      id: `guide.add.${axis}`,
+      label,
+      group: 'View',
+      keywords: 'guide ruler',
+      enabled: canvas && !!pageId,
+      run: () => {
+        if (!pageId) return;
+        const { width, height } = doc.project.settings;
+        // At the pointer on the canvas (mouse or keyboard), or in the middle.
+        const at = editor.cursor ?? { x: width / 2, y: height / 2 };
+        doc.run(addGuide, {
+          scope: editor.guideScope,
+          pageId,
+          axis,
+          position: Math.round((axis === 'vertical' ? at.x : at.y) * 10) / 10,
+        });
+      },
+    });
+  }
 
   add({
     id: 'page.add',

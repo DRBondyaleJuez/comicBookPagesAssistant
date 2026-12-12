@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate, tr, tx } from '@ui/i18n';
   import Eye from '@lucide/svelte/icons/eye';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Save from '@lucide/svelte/icons/save';
@@ -55,10 +56,10 @@
   );
 
   const when = (iso: string) =>
-    new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    formatDate(iso, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 </script>
 
-<Panel title="Versions">
+<Panel title={tr('Versions')}>
   <div class="stack">
     {#if saving}
       <form
@@ -69,52 +70,69 @@
         }}
       >
         <label class="field">
-          <span>Version name</span>
+          <span>{tr('Version name')}</span>
           <input bind:this={input} bind:value={name} maxlength="200" spellcheck="false" />
         </label>
         <div class="row">
-          <Button type="submit" variant="primary" size="sm" icon={Save}>Save</Button>
-          <Button variant="ghost" size="sm" onclick={() => (saving = false)}>Cancel</Button>
+          <Button type="submit" variant="primary" size="sm" icon={Save}>{tr('Save')}</Button>
+          <Button variant="ghost" size="sm" onclick={() => (saving = false)}>{tr('Cancel')}</Button>
         </div>
       </form>
     {:else}
-      <Button icon={Save} size="sm" onclick={openSave}>Save version…</Button>
+      <Button icon={Save} size="sm" onclick={openSave}>{tr('Save version…')}</Button>
     {/if}
 
-    <ul class="list" aria-label="Saved versions">
+    <ul class="list" aria-label={tr('Saved versions')}>
       {#each versions.versions as v (v.id)}
         <li class="version">
-          <button type="button" class="thumb" aria-label="Preview {v.name}" onclick={() => (previewing = v)}>
+          <button
+            type="button"
+            class="thumb"
+            aria-label={tr('Preview {0}', v.name)}
+            onclick={() => (previewing = v)}
+          >
             {#if v.cover}<PageThumbnail page={v.cover} settings={v.settings} />{/if}
           </button>
           <div class="info">
-            <span class="name">{v.name}</span>
+            <span class="name">{v.kind === 'auto' ? tx(v.name) : v.name}</span>
             <span class="meta">
               {when(v.createdAt)} · {v.pageCount}
-              {v.pageCount === 1 ? 'page' : 'pages'}
+              {v.pageCount === 1 ? tr('page') : tr('pages')}
             </span>
-            {#if v.kind === 'auto'}<span class="badge" title={v.reason ?? undefined}>Automatic</span>{/if}
+            {#if v.kind === 'auto'}<span class="badge" title={tx(v.reason ?? undefined)}>
+                {tr('Automatic')}
+              </span>{/if}
           </div>
           <div class="actions">
-            <IconButton icon={Eye} size="sm" label="Preview {v.name}" onclick={() => (previewing = v)} />
-            <IconButton icon={RotateCcw} size="sm" label="Restore {v.name}" onclick={() => void restore(v)} />
+            <IconButton
+              icon={Eye}
+              size="sm"
+              label={tr('Preview {0}', v.name)}
+              onclick={() => (previewing = v)}
+            />
+            <IconButton
+              icon={RotateCcw}
+              size="sm"
+              label={tr('Restore {0}', v.name)}
+              onclick={() => void restore(v)}
+            />
             <IconButton
               icon={Trash2}
               size="sm"
-              label="Delete {v.name}"
+              label={tr('Delete {0}', v.name)}
               onclick={() => void versions.remove(v.id)}
             />
           </div>
         </li>
       {:else}
         <li class="empty">
-          No versions yet. Save one before a big change; automatic ones are taken as you work.
+          {tr('No versions yet. Save one before a big change; automatic ones are taken as you work.')}
         </li>
       {/each}
     </ul>
 
     <Select
-      label="Keep automatic versions"
+      label={tr('Keep automatic versions')}
       value={retention}
       options={RETENTION_CHOICES.map((c) => ({ value: c.value, label: c.label }))}
       onchange={(value) => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { localizeDecimals, tr, tx } from '@ui/i18n';
   import { untrack } from 'svelte';
   import {
     Renderer,
@@ -20,7 +21,7 @@
     type ToolContext,
     type ToolPointer,
   } from '@canvas/tools';
-  import { screenToWorld } from '@canvas/viewport';
+  import { screenToWorld, worldToScreen } from '@canvas/viewport';
   import { tailHandles } from '@core/balloons';
   import { toFrameSpace } from '@canvas/cropHandles';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
@@ -31,6 +32,7 @@
     centerImage,
     containImage,
     coverImage,
+    panImage,
     floatingImageSize,
     polygonContains,
     rectPolygon,
@@ -42,7 +44,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Unlink from '@lucide/svelte/icons/unlink';
   import { nodeAt, nodesOfEdges, panelAt } from '@canvas/layoutHit';
-  import { computePanels, facingPage } from '@core/layout';
+  import { computeLayout, computePanels, facingPage } from '@core/layout';
   import { getPageImageContext } from '../stores/pageImages.svelte';
   import { readingBadges } from '@core/lettering';
   import {
@@ -85,6 +87,10 @@
   import { getElementActionsContext, keepsRatio } from './elementActions';
   import { elementMenuItems } from './elementMenu';
   import Ruler from './Ruler.svelte';
+  import { announce } from '../a11y/announce.svelte';
+  import { elementLabel } from '../lib/layers';
+  import { canvasObjects, nextObject, type CanvasObject } from './canvasFocus';
+  import { KeyboardPointer, arrowStep } from './keyboardPointer.svelte';
   import TextEditor from '../text/TextEditor.svelte';
   import PerfOverlay from '../perf/PerfOverlay.svelte';
 
@@ -275,7 +281,7 @@
       onGuideChange,
       onTransformEnd,
       snapPoint,
-      formatLength: (mm) => formatLength(mm, settings.unit, settings.dpi),
+      formatLength: (mm) => localizeDecimals(formatLength(mm, settings.unit, settings.dpi)),
     });
     r.setImageSource((hash) => assets.imageUrl(hash));
     renderer = r;
@@ -452,6 +458,166 @@
       if (lastPointer && renderer && !handMode) hoverCursor = tools.hover(pointerTool, lastPointer);
     });
   });
+
+  // ---------- keyboard ----------
+
+  /** Nodes and handles Tab jumps to while the keyboard pointer is shown. */
+  function pointerStops(): Point[] {
+    if (!currentPage) return [];
+    if (pointerTool === 'points' && editingShape) return pageNodes(editingShape).map((n) => n.p);
+    if (pointerTool !== 'line' && pointerTool !== 'select') return [];
+    const { positions } = computeLayout(currentPage.layout, liveArea(settings));
+    const nodes = currentPage.layout.nodes
+      .filter((n) => visibleNodes === 'all' || visibleNodes.includes(n.id))
+      .flatMap((n) => positions.get(n.id) ?? []);
+    return [
+      ...(tailBalloon ? tailHandles(tailBalloon).flatMap((t) => [t.tip, t.bend]) : []),
+      ...(focusFx ? [focusCenter(focusFx)] : []),
+      ...nodes,
+    ];
+  }
+
+  function pointerStart(): Point {
+    if (editingShape) return pageNodes(editingShape)[0]!.p;
+    const shape =
+      currentPage &&
+      computeLayout(currentPage.layout, liveArea(settings)).panels.find(
+        (p) => p.id === editor.selectedPanelIds[0],
+      );
+    if (shape) {
+      const xs = shape.face.map((p) => p.x);
+      const ys = shape.face.map((p) => p.y);
+      return {
+        x: (Math.min(...xs) + Math.max(...xs)) / 2,
+        y: (Math.min(...ys) + Math.max(...ys)) / 2,
+      };
+    }
+    return { x: settings.width / 2, y: settings.height / 2 };
+  }
+
+  const keyboard = new KeyboardPointer({
+    editor,
+    tools,
+    tool: () => pointerTool,
+    bounds: () => bleedRect(settings),
+    start: pointerStart,
+    stops: pointerStops,
+  });
+  const keyboardAt = $derived(keyboard.at ? worldToScreen(editor.viewTransform, keyboard.at) : null);
+  // Back to the select tool (a text was placed, Esc): its arrows move the selection again.
+  $effect(() => {
+    if (pointerTool === 'select' || pointerTool === 'crop') untrack(() => keyboard.hide());
+  });
+  $effect(() => {
+    if (editor.keyboardPointerRequest) untrack(() => toggleKeyboardPointer());
+  });
+  function toggleKeyboardPointer() {
+    stageEl?.focus({ preventScroll: true });
+    if (keyboard.visible) return keyboard.hide();
+    keyboard.show();
+    announce(tr('Keyboard pointer on: arrows move, Enter clicks, Space drags'));
+  }
+
+  const isolatedElement = $derived(
+    editor.isolatedGroupId && currentPage
+      ? (findElement(currentPage.elements, editor.isolatedGroupId)?.element ?? null)
+      : null,
+  );
+  function objectLabel(o: CanvasObject): string {
+    if (o.kind === 'panel') return tr('Panel {0}', o.number);
+    if (o.kind === 'divider') return `${tr('Divider')} ${o.number}`;
+    return elementLabel(o.element);
+  }
+  /** The tool was chosen after the last press: arrows move its pointer, not what is still selected. */
+  let toolPicked = false;
+  $effect(() => {
+    void [editor.tool, editor.shapeKind, editor.balloonKind];
+    toolPicked = true;
+  });
+  /** After Esc the next Tab leaves the canvas instead of starting over. */
+  let tabLeaves = false;
+  /** Tab selects the next thing on the page; past the last one focus moves on as usual. */
+  function selectNext(back: boolean): boolean {
+    if (!currentPage) return false;
+    const objects = canvasObjects(currentPage, settings, isolatedElement);
+    const selected =
+      editor.selectedElementIds.at(-1) ?? editor.selectedPanelIds.at(-1) ?? editor.selectedEdgeIds.at(-1);
+    if (tabLeaves && !selected) return false;
+    const next = nextObject(objects, selected ?? null, back);
+    if (!next) {
+      editor.selectElements([]);
+      editor.selectLayout({ panels: [], edges: [] });
+      return false;
+    }
+    if (next.kind === 'element') editor.selectElements([next.id]);
+    else if (next.kind === 'panel') editor.selectLayout({ panels: [next.id], edges: [] });
+    else editor.selectLayout({ panels: [], edges: [next.id] });
+    announce(tr('{0} selected, {1} of {2}', objectLabel(next), objects.indexOf(next) + 1, objects.length));
+    return true;
+  }
+
+  /** Zooms or moves the image in crop mode. */
+  function cropKey(e: KeyboardEvent): boolean {
+    const crop = editor.crop;
+    const asset = crop ? doc.project.assets[crop.fill.assetId] : undefined;
+    if (!crop || !asset) return false;
+    const d = arrowStep(e);
+    if (d) {
+      editor.crop = { ...crop, fill: panImage(crop.fill, crop.frame, d) };
+      return true;
+    }
+    if (e.key !== '+' && e.key !== '-' && e.key !== '=') return false;
+    const { x, y, width, height } = crop.frame;
+    const pivot = { x: x + width / 2, y: y + height / 2 };
+    const factor = e.key === '-' ? 1 / 1.05 : 1.05;
+    editor.crop = { ...crop, fill: scaleImageAround(crop.fill, asset, crop.frame, factor, pivot) };
+    return true;
+  }
+
+  /** Keys while the canvas itself has the focus. Returns true when handled. */
+  function canvasKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey || editor.textEdit) return false;
+    if (editor.crop) return cropKey(e);
+    const d = arrowStep(e);
+    if (d) {
+      if (editor.tool === 'hand') {
+        editor.panBy(-d.x * 20, -d.y * 20);
+        return true;
+      }
+      const drawing = pointerTool !== 'select';
+      if (
+        !keyboard.visible &&
+        (!drawing || (actions.hasSelection && !toolPicked && pointerTool !== 'points'))
+      )
+        return false;
+      keyboard.move(d);
+      return true;
+    }
+    if (e.key === 'Tab') {
+      if (keyboard.visible && keyboard.jump(e.shiftKey)) return true;
+      if (pointerTool === 'points') return keyboard.jump(e.shiftKey);
+      return (
+        pointerTool === 'select' && editor.tool === 'select' && !keyboard.visible && selectNext(e.shiftKey)
+      );
+    }
+    if (!keyboard.visible) return false;
+    if (e.key === 'Enter') {
+      keyboard.click();
+      return true;
+    }
+    if (e.code === 'Space') {
+      const multi =
+        pointerTool === 'line' ||
+        (pointerTool === 'shape' && (editor.shapeKind === 'polygon' || editor.shapeKind === 'path'));
+      keyboard.toggle(multi);
+      return true;
+    }
+    if (e.key === 'Escape') {
+      keyboard.hide();
+      return true;
+    }
+    return false;
+  }
 
   const isolatedLabel = $derived.by(() => {
     const id = editor.isolatedGroupId;
@@ -800,6 +966,9 @@
   });
 
   function onpointerdown(e: PointerEvent) {
+    keyboard.hide();
+    toolPicked = false;
+    tabLeaves = false;
     modHeld = e.ctrlKey || e.metaKey;
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, local(e));
@@ -829,6 +998,7 @@
 
   function onpointermove(e: PointerEvent) {
     modHeld = e.ctrlKey || e.metaKey;
+    if (!keyboard.pressed && (e.movementX || e.movementY)) keyboard.hide();
     const p = local(e);
     screenCursor = p;
     editor.cursor = screenToWorld(editor.viewTransform, p);
@@ -864,11 +1034,21 @@
   }
 
   let menuNode = $state<NodeId | null>(null);
+  /** The menu key or Shift+F10 was pressed: the menu is for the selection, wherever the pointer is. */
+  let keyboardMenu = false;
 
   function oncontextmenu(e: MouseEvent) {
     e.preventDefault();
     if (!renderer || handMode) return;
     tools.cancel();
+    if (keyboardMenu) {
+      keyboardMenu = false;
+      const r = stageEl!.getBoundingClientRect();
+      const at = worldToScreen(editor.viewTransform, pointerStart());
+      menuNode = null;
+      menu = { open: true, x: r.left + at.x, y: r.top + at.y };
+      return;
+    }
     const world = screenToWorld(editor.viewTransform, local(e));
     const node =
       currentPage && pointerTool === 'select' && !editor.isolatedGroupId
@@ -945,13 +1125,14 @@
     modHeld = e.ctrlKey || e.metaKey;
     const target = e.target as HTMLElement | null;
     if (down && e.key === 'Escape' && (tools.cancel() || stopEditingShape() || actions.finishCrop())) {
+      keyboard.pressed = false;
       e.preventDefault();
       e.stopImmediatePropagation();
       return;
     }
     if (
       target?.closest(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="listbox"]',
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="listbox"], [role="tree"]',
       )
     )
       return;
@@ -969,6 +1150,16 @@
         return;
       }
     }
+    if (down && target === stageEl && editor.view === 'canvas') {
+      if (e.key === 'Escape') tabLeaves = !actions.hasSelection && !editor.hasLayoutSelection;
+      else if (e.key !== 'Tab' && e.key !== 'Shift') tabLeaves = false;
+      keyboardMenu = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
+      if (canvasKey(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
     // Tab flips the split tool between horizontal and vertical cuts.
     if (
       down &&
@@ -980,7 +1171,8 @@
     ) {
       e.preventDefault();
       editor.splitVertical = !editor.splitVertical;
-      if (lastPointer && renderer) hoverCursor = tools.hover('split', lastPointer);
+      if (keyboard.visible) keyboard.move({ x: 0, y: 0 });
+      else if (lastPointer && renderer) hoverCursor = tools.hover('split', lastPointer);
       return;
     }
     if (e.code === 'Space') {
@@ -1090,7 +1282,7 @@
         type="button"
         class="facing"
         data-testid="facing-page"
-        aria-label="Edit page {facingNumber} (facing page)"
+        aria-label={tr('Edit page {0} (facing page)', facingNumber)}
         style:left="{facingRect.left}px"
         style:top="{facingRect.top}px"
         style:width="{facingRect.width}px"
@@ -1104,7 +1296,7 @@
         onclick={openFacing}
       >
         {#if facingUrl}<img src={facingUrl} alt="" />{/if}
-        <span class="facing-label">Page {facingNumber}</span>
+        <span class="facing-label">{tr('Page {0}', facingNumber)}</span>
       </button>
     {/if}
   </div>
@@ -1117,8 +1309,8 @@
     class:panning
     style:cursor={handMode || panning ? undefined : hoverCursor}
     role="application"
-    aria-label="Page canvas"
-    aria-roledescription="page canvas"
+    aria-label={tr('Page canvas')}
+    aria-describedby="canvas-keys"
     tabindex="0"
     {onpointerdown}
     {oncontextmenu}
@@ -1136,6 +1328,21 @@
       if (!tools.busy) tools.leave();
     }}
   ></div>
+  <p id="canvas-keys" class="visually-hidden">
+    {tr(
+      'Tab selects the panels, elements and dividers of the page in turn; arrows move the selected one. With a drawing tool, arrows move a pointer, Enter clicks and Space starts or ends a drag. Esc, then Tab leaves the canvas.',
+    )}
+  </p>
+  {#if keyboardAt && stageEl}
+    <div
+      class="key-pointer"
+      class:pressed={keyboard.pressed}
+      data-testid="keyboard-pointer"
+      aria-hidden="true"
+      style:left="{stageEl.offsetLeft + keyboardAt.x}px"
+      style:top="{stageEl.offsetTop + keyboardAt.y}px"
+    ></div>
+  {/if}
   {#if editingText && stageEl}
     {#key editor.textEdit}
       <TextEditor
@@ -1148,87 +1355,103 @@
     {/key}
   {/if}
   {#if editor.crop}
-    <div class="crop-bar" role="toolbar" aria-label="Crop image">
-      <Button size="sm" variant="ghost" onclick={() => cropAction('cover')}>Fill</Button>
-      <Button size="sm" variant="ghost" onclick={() => cropAction('contain')}>Fit</Button>
-      <Button size="sm" variant="ghost" onclick={() => cropAction('center')}>Center</Button>
-      <Button size="sm" variant="ghost" onclick={() => cropAction('reset')}>Reset</Button>
+    <div class="crop-bar" role="toolbar" aria-label={tr('Crop image')}>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('cover')}>{tr('Fill')}</Button>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('contain')}>{tr('Fit')}</Button>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('center')}>{tr('Center')}</Button>
+      <Button size="sm" variant="ghost" onclick={() => cropAction('reset')}>{tr('Reset')}</Button>
       <IconButton
         icon={FlipHorizontal2}
         size="sm"
-        label="Flip horizontally"
+        label={tr('Flip horizontally')}
         onclick={() => cropAction('flipX')}
       />
       <IconButton
         icon={FlipVertical2}
         size="sm"
-        label="Flip vertically"
+        label={tr('Flip vertically')}
         onclick={() => cropAction('flipY')}
       />
-      <Button size="sm" variant="primary" onclick={() => actions.finishCrop()}>Done</Button>
+      <Button size="sm" variant="primary" onclick={() => actions.finishCrop()}>{tr('Done')}</Button>
     </div>
   {/if}
   {#if editor.crop}
     <div class="tool-hint" role="status">
-      Drag to move · corners to scale · round handle to rotate · wheel to zoom · <Kbd>Esc</Kbd> done
+      {tr('Drag to move · corners to scale · round handle to rotate · wheel to zoom ·')}
+      <Kbd>Esc</Kbd>
+      {tr('done')}
     </div>
   {:else if editor.dropTarget}
     <div class="tool-hint" role="status">
       {editor.dropTarget.kind === 'background'
-        ? 'Drop to use as the page background'
+        ? tr('Drop to use as the page background')
         : editor.dropTarget.kind === 'float'
-          ? 'Drop to place a floating image · Ctrl-drop for the page background'
+          ? tr('Drop to place a floating image · Ctrl-drop for the page background')
           : editor.dropTarget.kind === 'panel'
-            ? 'Drop to fill this panel · Shift-drop to float it on top'
-            : 'Drop to fill this frame · Shift-drop to float it on top'}
+            ? tr('Drop to fill this panel · Shift-drop to float it on top')
+            : tr('Drop to fill this frame · Shift-drop to float it on top')}
     </div>
   {:else if editor.canvasHint}
-    <div class="tool-hint" role="status">{editor.canvasHint}</div>
+    <div class="tool-hint" role="status">{tx(editor.canvasHint)}</div>
   {:else if editor.tool === 'split'}
     <div class="tool-hint" role="status">
-      Click a panel to split it {editor.splitVertical ? 'vertically' : 'horizontally'} · <Kbd>Tab</Kbd> switch ·
-      drag for an angle
+      {tr('Click a panel to split it {0} ·', editor.splitVertical ? tr('vertically') : tr('horizontally'))}
+      <Kbd>Tab</Kbd>
+      {tr('switch · drag for an angle')}
     </div>
   {:else if editor.tool === 'line'}
-    <div class="tool-hint" role="status">Click on the border or a divider to start a line</div>
+    <div class="tool-hint" role="status">{tr('Click on the border or a divider to start a line')}</div>
   {:else if editingShape}
     <div class="tool-hint" role="status">
-      Drag points and handles · <Kbd>Alt</Kbd> click a point to delete it · <Kbd>Esc</Kbd> done
+      {tr('Drag points and handles ·')}
+      <Kbd>Alt</Kbd>
+      {tr('click a point to delete it ·')}
+      <Kbd>Esc</Kbd>
+      {tr('done')}
     </div>
   {:else if editingText}
     <div class="tool-hint" role="status">
-      Type your text · <Kbd>Enter</Kbd> new line · <Kbd>Esc</Kbd> or click outside to finish
+      {tr('Type your text ·')}
+      <Kbd>Enter</Kbd>
+      {tr('new line ·')}
+      <Kbd>Esc</Kbd>
+      {tr('or click outside to finish')}
     </div>
   {:else if editor.tool === 'text'}
     <div class="tool-hint" role="status">
-      Click to type · drag to draw a text box · click a text or balloon to edit it
+      {tr('Click to type · drag to draw a text box · click a text or balloon to edit it')}
     </div>
   {:else if editor.tool === 'balloon'}
     <div class="tool-hint" role="status">
-      Click to add a balloon that fits its text · drag for a fixed size · click a balloon to edit it
+      {tr('Click to add a balloon that fits its text · drag for a fixed size · click a balloon to edit it')}
     </div>
   {:else if tailBalloon && tailBalloon.tails.length}
     <div class="tool-hint" role="status">
-      Drag the dot to point the tail · drag the ring to bend it · <Kbd>Alt</Kbd> click the dot to remove it
+      {tr('Drag the dot to point the tail · drag the ring to bend it ·')}
+      <Kbd>Alt</Kbd>
+      {tr('click the dot to remove it')}
     </div>
   {:else if editor.tool === 'shape'}
     <div class="tool-hint" role="status">
       {editor.shapeKind === 'polygon'
-        ? 'Click to place corners'
+        ? tr('Click to place corners')
         : editor.shapeKind === 'path'
-          ? 'Click for corners, drag for curves'
-          : 'Drag to draw · Shift for square · Alt from the center · click for a default size'}
+          ? tr('Click for corners, drag for curves')
+          : tr('Drag to draw · Shift for square · Alt from the center · click for a default size')}
     </div>
   {/if}
   {#if isolatedLabel}
     <div class="isolation" role="status">
-      <span>Editing <strong>{isolatedLabel}</strong></span>
-      <Button size="sm" variant="ghost" onclick={() => actions.exitGroup()}>Done <Kbd>Esc</Kbd></Button>
+      <span>{tr('Editing')} <strong>{isolatedLabel}</strong></span>
+      <Button size="sm" variant="ghost" onclick={() => actions.exitGroup()}>
+        {tr('Done')}
+        <Kbd>Esc</Kbd>
+      </Button>
     </div>
   {/if}
 </div>
 
-<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label="Canvas actions" />
+<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label={tr('Canvas actions')} />
 
 <style>
   .canvas-area {
@@ -1300,6 +1523,26 @@
     font-size: var(--text-xs);
     color: var(--color-text-muted);
     white-space: nowrap;
+  }
+  .key-pointer {
+    position: absolute;
+    z-index: 2;
+    width: 23px;
+    height: 23px;
+    margin: -11px 0 0 -11px;
+    border-radius: var(--radius-full);
+    border: 2px solid var(--color-selection);
+    background:
+      linear-gradient(var(--color-selection), var(--color-selection)) center / 1px 100% no-repeat,
+      linear-gradient(var(--color-selection), var(--color-selection)) center / 100% 1px no-repeat;
+    box-shadow: 0 0 0 1px var(--color-paper);
+    pointer-events: none;
+  }
+  .key-pointer.pressed {
+    border-width: 5px;
+  }
+  .stage:focus-visible {
+    outline-offset: -2px;
   }
   .stage {
     /* Shares its cell with the page overlays (facing page, onion skin). */

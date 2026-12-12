@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   interface Props {
     /** Current width of the pane being resized, in px. */
     size: number;
@@ -9,7 +10,8 @@
     label: string;
     onresize?: (size: number) => void;
   }
-  let { size = $bindable(), min = 160, max = 520, side, label, onresize }: Props = $props();
+  let { size = $bindable(), min = 160, max = 520, side, label: labelText, onresize }: Props = $props();
+  const label = $derived(tx(labelText));
 
   let dragging = $state(false);
 

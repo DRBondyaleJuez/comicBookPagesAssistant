@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Pipette from '@lucide/svelte/icons/pipette';
   import IconButton from './IconButton.svelte';
 
@@ -29,13 +30,14 @@
 
   let {
     value = $bindable(),
-    label,
+    label: labelText,
     swatches = DEFAULT_SWATCHES,
     onchange,
     onpick,
     picking = false,
     pickLabel = 'Pick color from the image',
   }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const id = $props.id();
   let hexDraft = $state<string | null>(null);
@@ -81,10 +83,10 @@
   <legend>{label}</legend>
   <div class="row">
     <label class="native" style:background={value}>
-      <span class="visually-hidden">{label}: custom color</span>
+      <span class="visually-hidden">{tr('{0}: custom color', label)}</span>
       <input type="color" {value} oninput={(e) => set(e.currentTarget.value)} />
     </label>
-    <label for={id} class="visually-hidden">{label} hex value</label>
+    <label for={id} class="visually-hidden">{tr('{0} hex value', label)}</label>
     <input
       {id}
       class="hex"
@@ -98,10 +100,10 @@
     {#if onpick}
       <IconButton icon={Pipette} label={pickLabel} size="sm" active={picking} onclick={onpick} />
     {:else if EyeDropperApi}
-      <IconButton icon={Pipette} label="Pick color from screen" size="sm" onclick={pick} />
+      <IconButton icon={Pipette} label={tr('Pick color from screen')} size="sm" onclick={pick} />
     {/if}
   </div>
-  <div class="swatches" role="group" aria-label="{label} swatches">
+  <div class="swatches" role="group" aria-label={tr('{0} swatches', label)}>
     {#each swatches as s (s)}
       <button
         type="button"

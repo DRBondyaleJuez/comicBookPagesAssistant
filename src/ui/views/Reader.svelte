@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -109,9 +110,9 @@
 
   const label = $derived.by(() => {
     const nums = view.pages.map((p) => pageIds.indexOf(p.id) + 1).sort((a, b) => a - b);
-    const pages = nums.length > 1 ? `Pages ${nums[0]}–${nums[1]}` : `Page ${nums[0] ?? 0}`;
-    const frame = pos.frame >= 0 ? ` · panel ${pos.frame + 1} of ${framesOf(pos.index)}` : '';
-    return `${pages} of ${pageIds.length}${frame}`;
+    const pages = nums.length > 1 ? tr('Pages {0}', `${nums[0]}–${nums[1]}`) : tr('Page {0}', nums[0] ?? 0);
+    const frame = pos.frame >= 0 ? ` · ${tr('panel {0} of {1}', pos.frame + 1, framesOf(pos.index))}` : '';
+    return `${tr('{0} of {1}', pages, pageIds.length)}${frame}`;
   });
 
   function close() {
@@ -192,7 +193,7 @@
   bind:clientHeight={height}
   role="dialog"
   aria-modal="true"
-  aria-label="Reader"
+  aria-label={tr('Reader')}
   tabindex="-1"
   data-testid="reader"
   data-index={pos.index}
@@ -216,38 +217,38 @@
         style:width="{settings.width}px"
         style:height="{settings.height}px"
       >
-        {#if url}<img src={url} alt="Page {pageIds.indexOf(p.id) + 1}" draggable="false" />{/if}
+        {#if url}<img src={url} alt={tr('Page {0}', pageIds.indexOf(p.id) + 1)} draggable="false" />{/if}
       </div>
     {/each}
   </div>
 
-  <div class="bar" role="toolbar" aria-label="Reader controls">
+  <div class="bar" role="toolbar" aria-label={tr('Reader controls')}>
     <IconButton
       icon={rtl ? ChevronRight : ChevronLeft}
-      label="Previous"
+      label={tr('Previous')}
       disabled={!stepReader(pos, -1, count, framesOf)}
       onclick={() => go(-1)}
     />
     <span class="label" aria-live="polite">{label}</span>
     <IconButton
       icon={rtl ? ChevronLeft : ChevronRight}
-      label="Next"
+      label={tr('Next')}
       disabled={!stepReader(pos, 1, count, framesOf)}
       onclick={() => go(1)}
     />
     <span class="sep"></span>
     <IconButton
       icon={mode === 'double' ? File : BookOpen}
-      label={mode === 'double' ? 'Single pages (D)' : 'Two-page spreads (D)'}
+      label={mode === 'double' ? tr('Single pages (D)') : tr('Two-page spreads (D)')}
       onclick={() => setMode(mode === 'double' ? 'single' : 'double')}
     />
     <IconButton
       icon={ScanSearch}
-      label="Guided view, panel by panel (G)"
+      label={tr('Guided view, panel by panel (G)')}
       active={guided}
       onclick={toggleGuided}
     />
-    <IconButton icon={X} label="Close reader (Esc)" onclick={close} />
+    <IconButton icon={X} label={tr('Close reader (Esc)')} onclick={close} />
   </div>
 </div>
 

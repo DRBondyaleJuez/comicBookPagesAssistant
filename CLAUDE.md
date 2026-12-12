@@ -11,6 +11,7 @@ Browser app (Vite + Svelte 5 + TypeScript + Konva) for organizing and laying out
 - Core logic needs Vitest unit tests in `tests/unit`. User flows get Playwright tests in `tests/e2e`.
 - Styling uses the design tokens in `src/ui/theme/tokens.css` (CSS custom properties). Don't hard-code colors, spacing or radii in components.
 - Use the base components in `src/ui/components` before writing new controls.
+- Interface text is English in the code and translated on display: `tr('Delete {0}', n)` in markup, `tx(label)` for text that comes from scripts or the core. Add the Spanish for every new string to `src/ui/i18n/es.ts` (the type check and a unit test find missing ones).
 
 ## Layout
 

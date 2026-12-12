@@ -1,8 +1,9 @@
-import { removeDividers } from '@core/commands';
+import { moveDivider, removeDividers } from '@core/commands';
 import type { DocumentState } from '../stores/document.svelte';
 import { keymap } from '../stores/keymap.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ElementActions } from './elementActions';
+import { arrowStep } from './keyboardPointer.svelte';
 import { SHAPE_KINDS, TOOLS } from './tools';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -125,6 +126,19 @@ function layoutShortcut(e: KeyboardEvent, doc: DocumentState, editor: EditorStat
     editor.selectLayout({ edges: [] });
     return true;
   }
+  const step = arrowStep(e);
+  const edgeId = editor.selectedEdgeIds[0];
+  if (step && edgeId && editor.currentPageId) {
+    doc.run(moveDivider, {
+      pageId: editor.currentPageId,
+      edgeId,
+      dx: step.x,
+      dy: step.y,
+      keepAngle: true,
+      merge: `nudge:${edgeId}`,
+    });
+    return true;
+  }
   return false;
 }
 
@@ -214,6 +228,10 @@ export function handleShortcut(
     else if (id === 'view.onion') editor.onionSkin = editor.onionSkin === 'off' ? 'previous' : 'off';
     else editor.overviewOpen = !editor.overviewOpen;
     editor.persistLayout();
+    return true;
+  }
+  if (id === 'canvas.pointer' && editor.view === 'canvas') {
+    editor.keyboardPointerRequest++;
     return true;
   }
   if (id === 'view.nodes' && editor.view === 'canvas') {

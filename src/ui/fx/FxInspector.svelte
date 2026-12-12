@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import { panelUnder, updateElement, updateFx } from '@core/commands';
   import { computePanels } from '@core/layout';
@@ -68,12 +69,12 @@
   const TITLES = { focus: 'Focus lines', speed: 'Speed lines', texture: 'Paper texture' } as const;
 </script>
 
-<Panel title={elements.length > 1 ? `${elements.length} effects` : TITLES[effect.kind]}>
+<Panel title={elements.length > 1 ? tr('{0} effects', elements.length) : TITLES[effect.kind]}>
   <div class="stack">
     {#if effect.kind === 'focus'}
       <div class="grid">
         <NumberField
-          label="Lines"
+          label={tr('Lines')}
           min={1}
           max={600}
           step={10}
@@ -83,7 +84,7 @@
           onchange={(count) => setEffect({ count: Math.round(Math.min(600, Math.max(1, count))) })}
         />
         <NumberField
-          label="Thickness"
+          label={tr('Thickness')}
           {unit}
           {precision}
           min={0.05}
@@ -94,7 +95,7 @@
         />
       </div>
       <Slider
-        label="Clear center"
+        label={tr('Clear center')}
         min={0}
         max={1.5}
         step={0.01}
@@ -105,7 +106,7 @@
       />
       <div class="grid">
         <Slider
-          label="Center X"
+          label={tr('Center X')}
           min={0}
           max={100}
           step={1}
@@ -116,7 +117,7 @@
           onchange={(v) => setEffectMerged({ center: { x: v / 100, y: effect.center.y } }, 'cx')}
         />
         <Slider
-          label="Center Y"
+          label={tr('Center Y')}
           min={0}
           max={100}
           step={1}
@@ -130,7 +131,7 @@
     {:else if effect.kind === 'speed'}
       <div class="grid">
         <NumberField
-          label="Direction"
+          label={tr('Direction')}
           unit="°"
           min={-360}
           max={360}
@@ -141,7 +142,7 @@
           onchange={(angle) => setEffect({ angle })}
         />
         <NumberField
-          label="Lines"
+          label={tr('Lines')}
           min={1}
           max={600}
           step={10}
@@ -151,7 +152,7 @@
           onchange={(count) => setEffect({ count: Math.round(Math.min(600, Math.max(1, count))) })}
         />
         <NumberField
-          label="Thickness"
+          label={tr('Thickness')}
           {unit}
           {precision}
           min={0.05}
@@ -162,7 +163,7 @@
         />
       </div>
       <Slider
-        label="Taper"
+        label={tr('Taper')}
         min={0}
         max={1}
         step={0.01}
@@ -172,7 +173,7 @@
         onchange={(taper) => setEffectMerged({ taper }, 'taper')}
       />
       <Slider
-        label="Length"
+        label={tr('Length')}
         min={0.05}
         max={1}
         step={0.01}
@@ -184,18 +185,18 @@
     {:else}
       <div class="grid">
         <Select
-          label="Texture"
+          label={tr('Texture')}
           value={effect.texture}
           options={[
-            { value: 'paper', label: 'Paper' },
-            { value: 'grain', label: 'Grain' },
-            { value: 'canvas', label: 'Canvas' },
-            { value: 'newsprint', label: 'Newsprint' },
+            { value: 'paper', label: tr('Paper') },
+            { value: 'grain', label: tr('Grain') },
+            { value: 'canvas', label: tr('Canvas') },
+            { value: 'newsprint', label: tr('Newsprint') },
           ]}
           onchange={(texture) => setEffect({ texture })}
         />
         <NumberField
-          label="Tile size"
+          label={tr('Tile size')}
           {unit}
           {precision}
           min={5}
@@ -208,7 +209,7 @@
     {/if}
     {#if effect.kind !== 'texture'}
       <Slider
-        label="Variation"
+        label={tr('Variation')}
         min={0}
         max={1}
         step={0.01}
@@ -217,11 +218,15 @@
         oninput={(variation) => setEffectMerged({ variation }, 'variation')}
         onchange={(variation) => setEffectMerged({ variation }, 'variation')}
       />
-      <ColorPicker label="Line color" value={first.color} onchange={(color) => patch({ color }, 'color')} />
+      <ColorPicker
+        label={tr('Line color')}
+        value={first.color}
+        onchange={(color) => patch({ color }, 'color')}
+      />
     {/if}
-    <Button icon={Shuffle} size="sm" onclick={shuffle}>Shuffle</Button>
+    <Button icon={Shuffle} size="sm" onclick={shuffle}>{tr('Shuffle')}</Button>
     <Slider
-      label="Opacity"
+      label={tr('Opacity')}
       min={0}
       max={1}
       step={0.01}
@@ -232,12 +237,12 @@
       onchange={setOpacity}
     />
     <Select
-      label="Blend mode"
+      label={tr('Blend mode')}
       value={first.blendMode}
       options={BLEND_OPTIONS}
       onchange={(blendMode) => patch({ blendMode })}
     />
-    <Toggle label="Clip to panel" checked={first.clipPanelId !== null} onchange={setClip} />
+    <Toggle label={tr('Clip to panel')} checked={first.clipPanelId !== null} onchange={setClip} />
   </div>
 </Panel>
 

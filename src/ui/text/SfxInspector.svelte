@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -49,7 +50,9 @@
 
   const family = $derived(projectFontFamilies(doc.project).find((f) => f.family === first.fontFamily));
   const weights = $derived(family?.weights ?? [400, 700]);
-  const weightOptions = $derived(weights.map((w) => ({ value: String(w), label: weightName(w) })));
+  const weightOptions = $derived(
+    weights.map((w) => ({ value: String(w), label: tx(`${weightName(w)}||weight`) })),
+  );
   function setFamily(fontFamily: string) {
     const f = projectFontFamilies(doc.project).find((x) => x.family === fontFamily);
     const fontWeight = f ? nearestWeight(f.weights, first.fontWeight) : first.fontWeight;
@@ -69,7 +72,7 @@
     { value: 'pattern', label: 'Image pattern' },
   ];
   const assets = $derived(Object.values(doc.project.assets));
-  const assetOptions = $derived(assets.map((a) => ({ value: a.id, label: a.name })));
+  const assetOptions = $derived(assets.map((a) => ({ value: a.id, label: a.name, raw: true })));
   const stops = $derived<GradientStop[]>(
     first.fill.type === 'linear' || first.fill.type === 'radial'
       ? first.fill.stops
@@ -107,14 +110,14 @@
   const OUTLINE_COLORS = ['#17161c', '#ffffff', '#d7263d'];
 </script>
 
-<Panel title={single ? 'SFX' : `${elements.length} SFX`}>
+<Panel title={single ? tr('SFX') : tr('{0} SFX', elements.length)}>
   <div class="stack">
     {#if single}
       <label class="field">
-        <span>Text</span>
+        <span>{tr('Text')}</span>
         <textarea
           rows="2"
-          aria-label="SFX text"
+          aria-label={tr('SFX text')}
           value={first.text}
           oninput={(e) => patch({ text: e.currentTarget.value }, 'text')}
           onblur={() => doc.store.breakMerge()}></textarea>
@@ -123,15 +126,15 @@
     <FontPicker value={first.fontFamily} onchange={setFamily} onmanage={() => (fontsOpen = true)} />
     <div class="grid">
       <Select
-        label="Weight"
+        label={tr('Weight')}
         value={String(nearestWeight(weights, first.fontWeight))}
         options={weightOptions}
         onchange={(w) => patch({ fontWeight: Number(w) })}
       />
-      <Toggle label="Italic" checked={first.italic} onchange={(italic) => patch({ italic })} />
+      <Toggle label={tr('Italic')} checked={first.italic} onchange={(italic) => patch({ italic })} />
     </div>
     <Slider
-      label="Letter spacing"
+      label={tr('Letter spacing')}
       min={-0.3}
       max={1}
       step={0.01}
@@ -144,12 +147,12 @@
   </div>
 </Panel>
 
-<Panel title="Shape">
+<Panel title={tr('Shape')}>
   <div class="stack">
     {#if first.path}
-      <p class="note">The letters follow a path. Resize the box to reshape it.</p>
+      <p class="note">{tr('The letters follow a path. Resize the box to reshape it.')}</p>
       <Slider
-        label="Start along path"
+        label={tr('Start along path')}
         min={0}
         max={0.95}
         step={0.01}
@@ -165,19 +168,19 @@
           icon={Unlink}
           onclick={() => pageId && doc.run(detachSfxPath, { pageId, id: first.id })}
         >
-          Take off path
+          {tr('Take off path')}
         </Button>
       {/if}
     {:else}
       <Select
-        label="Warp"
+        label={tr('Warp')}
         value={first.warp.kind}
         options={WARP_OPTIONS}
         onchange={(kind) => patch({ warp: { kind: kind as SfxWarpKind } })}
       />
       {#if first.warp.kind !== 'none'}
         <Slider
-          label="Amount"
+          label={tr('Amount')}
           min={-1}
           max={1}
           step={0.01}
@@ -189,7 +192,7 @@
         />
       {/if}
       <Toggle
-        label="Stretch to fill the box"
+        label={tr('Stretch to fill the box')}
         checked={first.stretch}
         onchange={(stretch) => patch({ stretch })}
       />
@@ -200,14 +203,16 @@
           onclick={() =>
             pageId && pathShape && doc.run(attachSfxPath, { pageId, id: first.id, pathId: pathShape.id })}
         >
-          Put on selected path
+          {tr('Put on selected path')}
         </Button>
       {:else if single}
-        <p class="note">To set the letters on a curve, draw a path with the pen (P), then select both.</p>
+        <p class="note">
+          {tr('To set the letters on a curve, draw a path with the pen (P), then select both.')}
+        </p>
       {/if}
     {/if}
     <Slider
-      label="Jitter rotation"
+      label={tr('Jitter rotation')}
       min={0}
       max={45}
       step={1}
@@ -218,7 +223,7 @@
       onchange={(rotation) => patch({ jitter: { rotation } }, 'jitter-rotation')}
     />
     <Slider
-      label="Jitter size"
+      label={tr('Jitter size')}
       min={0}
       max={0.6}
       step={0.01}
@@ -229,38 +234,38 @@
       onchange={(scale) => patch({ jitter: { scale } }, 'jitter-scale')}
     />
     <div class="row">
-      <span class="label">Seed {first.jitter.seed}</span>
+      <span class="label">{tr('Seed {0}', first.jitter.seed)}</span>
       <IconButton
         icon={Shuffle}
         size="sm"
-        label="Shuffle letters"
+        label={tr('Shuffle letters')}
         onclick={() => patch({ jitter: { seed: Math.floor(Math.random() * 1_000_000) } })}
       />
     </div>
   </div>
 </Panel>
 
-<Panel title="Fill and outlines">
+<Panel title={tr('Fill and outlines')}>
   <div class="stack">
-    <Select label="Fill" value={first.fill.type} options={FILL_OPTIONS} onchange={setFillType} />
+    <Select label={tr('Fill')} value={first.fill.type} options={FILL_OPTIONS} onchange={setFillType} />
     {#if first.fill.type === 'color'}
       {@const fill = first.fill}
       <ColorPicker
-        label="Color"
+        label={tr('Color')}
         value={fill.color}
         onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
       />
     {:else if first.fill.type === 'linear' || first.fill.type === 'radial'}
       {@const fill = first.fill}
-      <ColorPicker label="From" value={fill.stops[0]!.color} onchange={(c) => setStop(0, c)} />
+      <ColorPicker label={tr('From')} value={fill.stops[0]!.color} onchange={(c) => setStop(0, c)} />
       <ColorPicker
-        label="To"
+        label={tr('To')}
         value={fill.stops[fill.stops.length - 1]!.color}
         onchange={(c) => setStop(fill.stops.length - 1, c)}
       />
       {#if fill.type === 'linear'}
         <Slider
-          label="Angle"
+          label={tr('Angle')}
           min={0}
           max={360}
           step={1}
@@ -274,7 +279,7 @@
     {:else if first.fill.type === 'pattern'}
       {@const fill = first.fill}
       <Select
-        label="Image"
+        label={tr('Image')}
         value={fill.assetId}
         options={assetOptions}
         onchange={(assetId) => {
@@ -283,7 +288,7 @@
         }}
       />
       <NumberField
-        label="Tile width"
+        label={tr('Tile width')}
         {unit}
         {precision}
         min={0.5}
@@ -293,27 +298,27 @@
       />
     {/if}
     {#if !assets.length}
-      <p class="note">Import an image to use it as a pattern.</p>
+      <p class="note">{tr('Import an image to use it as a pattern.')}</p>
     {/if}
 
     {#each first.outlines as outline, i (i)}
       <div class="outline">
         <div class="outline-head">
-          <span>Outline {i + 1}{i === 0 ? ' (inner)' : ''}</span>
+          <span>{tr('Outline {0}{1}', i + 1, i === 0 ? ` ${tr('(inner)')}` : '')}</span>
           <IconButton
             icon={Trash2}
-            label={`Remove outline ${i + 1}`}
+            label={tr('Remove outline {0}', i + 1)}
             onclick={() => setOutlines(first.outlines.filter((_, j) => j !== i))}
           />
         </div>
         <div class="grid">
           <ColorPicker
-            label="Color"
+            label={tr('Color')}
             value={outline.color}
             onchange={(color) => patchOutline(i, { color }, `outline-color-${i}`)}
           />
           <NumberField
-            label="Width"
+            label={tr('Width')}
             {unit}
             {precision}
             min={0}
@@ -334,29 +339,29 @@
             { color: OUTLINE_COLORS[first.outlines.length] ?? '#17161c', width: 0.8 },
           ])}
       >
-        Add outline
+        {tr('Add outline')}
       </Button>
     {/if}
   </div>
 </Panel>
 
-<Panel title="Depth and shadow">
+<Panel title={tr('Depth and shadow')}>
   <div class="stack">
     <Toggle
-      label="Extrude"
+      label={tr('Extrude')}
       checked={first.extrude !== null}
       onchange={(on) => patch({ extrude: on ? {} : null })}
     />
     {#if first.extrude}
       {@const extrude = first.extrude}
       <ColorPicker
-        label="Depth color"
+        label={tr('Depth color')}
         value={extrude.color}
         onchange={(color) => patch({ extrude: { color } }, 'extrude-color')}
       />
       <div class="grid">
         <NumberField
-          label="Depth"
+          label={tr('Depth')}
           {unit}
           {precision}
           min={0}
@@ -365,7 +370,7 @@
           onchange={(v) => patch({ extrude: { depth: Math.max(0, mm(v)) } })}
         />
         <NumberField
-          label="Direction"
+          label={tr('Direction')}
           unit="°"
           min={0}
           max={360}
@@ -377,19 +382,19 @@
       </div>
     {/if}
     <Toggle
-      label="Drop shadow"
+      label={tr('Drop shadow')}
       checked={first.shadow !== null}
       onchange={(on) => patch({ shadow: on ? {} : null })}
     />
     {#if first.shadow}
       {@const shadow = first.shadow}
       <ColorPicker
-        label="Shadow color"
+        label={tr('Shadow color')}
         value={shadow.color}
         onchange={(color) => patch({ shadow: { color } }, 'shadow-color')}
       />
       <Slider
-        label="Shadow opacity"
+        label={tr('Shadow opacity')}
         min={0}
         max={1}
         step={0.01}
@@ -400,7 +405,7 @@
       />
       <div class="grid three">
         <NumberField
-          label="Blur"
+          label={tr('Blur')}
           {unit}
           {precision}
           min={0}
@@ -408,14 +413,14 @@
           onchange={(v) => patch({ shadow: { blur: Math.max(0, mm(v)) } })}
         />
         <NumberField
-          label="Offset X"
+          label={tr('Offset X')}
           {unit}
           {precision}
           value={show(shadow.offsetX)}
           onchange={(v) => patch({ shadow: { offsetX: mm(v) } })}
         />
         <NumberField
-          label="Offset Y"
+          label={tr('Offset Y')}
           {unit}
           {precision}
           value={show(shadow.offsetY)}

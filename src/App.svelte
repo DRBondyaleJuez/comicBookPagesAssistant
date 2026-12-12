@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ProjectRepository, getDatabase } from '@services/storage';
   import { Toaster } from '@ui/components';
+  import LiveRegion from '@ui/a11y/LiveRegion.svelte';
+  import AppSettingsDialog from '@ui/settings/AppSettingsDialog.svelte';
   import Gallery from '@ui/dev/Gallery.svelte';
   import EditorRoute from '@ui/editor/EditorRoute.svelte';
   import HomeScreen from '@ui/home/HomeScreen.svelte';
@@ -26,4 +28,8 @@
 {:else}
   <HomeScreen {repo} />
 {/if}
-{#if !showGallery}<Toaster />{/if}
+{#if !showGallery}
+  <AppSettingsDialog />
+  <Toaster />
+{/if}
+<LiveRegion />

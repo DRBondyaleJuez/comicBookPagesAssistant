@@ -139,8 +139,11 @@ export const moveDivider = defineCommand({
     dy: z.number().finite(),
     /** Slide parallel to itself instead of letting each end follow on its own. */
     keepAngle: z.boolean(),
+    /** Moves with the same merge key in quick succession become one undo step (arrow keys). */
+    merge: z.string().optional(),
   }),
   label: () => 'Move divider',
+  mergeKey: (p) => (p.merge ? `layout.moveDivider:${p.merge}` : undefined),
   apply: (draft, { pageId, edgeId, dx, dy, keepAngle }) => {
     const { layout, live } = layoutOf(draft, pageId);
     if (!layout.edges.some((e) => e.id === edgeId)) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -52,31 +53,31 @@
 </script>
 
 {#if page && reading && words}
-  <Panel title="Lettering">
+  <Panel title={tr('Lettering')}>
     {#snippet actions()}
       {#if manual}
         <IconButton
           icon={RotateCcw}
           size="sm"
-          label="Back to automatic reading order"
+          label={tr('Back to automatic reading order')}
           onclick={() => doc.run(setReadingOrder, { pageId, panels: [], lettering: [] })}
         />
       {/if}
     {/snippet}
     <div class="stack">
       <p class="total" class:over={words.overPage}>
-        {words.total} word{words.total === 1 ? '' : 's'} on this page
-        <span>(limit {limits.page})</span>
+        {tr('{0} word{1} on this page', words.total, words.total === 1 ? '' : 's')}
+        <span>{tr('(limit {0})', limits.page)}</span>
       </p>
       <Toggle
-        label="Show reading order on the canvas"
+        label={tr('Show reading order on the canvas')}
         bind:checked={editor.overlays.readingOrder}
         onchange={() => editor.persistLayout()}
       />
 
       {#if reading.panels.length > 1}
-        <h4>Panels</h4>
-        <ol class="order" aria-label="Panel reading order">
+        <h4>{tr('Panels')}</h4>
+        <ol class="order" aria-label={tr('Panel reading order')}>
           {#each reading.panels as p, i (p.id)}
             <li
               draggable="true"
@@ -93,18 +94,18 @@
               ondragend={() => (drag = null)}
             >
               <span class="num panel">{p.number}</span>
-              <span class="label">Panel · {words.panels.get(p.id) ?? 0} words</span>
+              <span class="label">{tr('Panel · {0} words', words.panels.get(p.id) ?? 0)}</span>
               <IconButton
                 icon={ArrowUp}
                 size="sm"
-                label={`Read panel ${p.number} earlier`}
+                label={tr('Read panel {0} earlier', p.number)}
                 disabled={i === 0}
                 onclick={() => movePanel(i, i - 1)}
               />
               <IconButton
                 icon={ArrowDown}
                 size="sm"
-                label={`Read panel ${p.number} later`}
+                label={tr('Read panel {0} later', p.number)}
                 disabled={i === reading.panels.length - 1}
                 onclick={() => movePanel(i, i + 1)}
               />
@@ -114,8 +115,8 @@
       {/if}
 
       {#if reading.lettering.length}
-        <h4>Balloons and text</h4>
-        <ol class="order" aria-label="Lettering reading order">
+        <h4>{tr('Balloons and text')}</h4>
+        <ol class="order" aria-label={tr('Lettering reading order')}>
           {#each reading.lettering as id, i (id)}
             {@const e = elements.get(id)}
             {@const n = words.items.get(id) ?? 0}
@@ -144,14 +145,14 @@
                 <IconButton
                   icon={ArrowUp}
                   size="sm"
-                  label={`Read ${i + 1} earlier`}
+                  label={tr('Read {0} earlier', i + 1)}
                   disabled={i === 0}
                   onclick={() => moveLettering(i, i - 1)}
                 />
                 <IconButton
                   icon={ArrowDown}
                   size="sm"
-                  label={`Read ${i + 1} later`}
+                  label={tr('Read {0} later', i + 1)}
                   disabled={i === reading.lettering.length - 1}
                   onclick={() => moveLettering(i, i + 1)}
                 />
@@ -159,9 +160,9 @@
             {/if}
           {/each}
         </ol>
-        <p class="note">Drag a number onto another to change the order.</p>
+        <p class="note">{tr('Drag a number onto another to change the order.')}</p>
       {:else}
-        <p class="note">No balloons or text on this page yet.</p>
+        <p class="note">{tr('No balloons or text on this page yet.')}</p>
       {/if}
     </div>
   </Panel>

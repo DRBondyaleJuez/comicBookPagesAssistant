@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { untrack } from 'svelte';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -27,7 +28,14 @@
     setChapterCollapsed,
     setChapterColor,
   } from '@core/commands';
-  import { CHAPTER_COLORS, getChapterOfPage, orderedPageIds, type ChapterId, type PageId } from '@core/model';
+  import {
+    CHAPTER_COLORS,
+    getChapterOfPage,
+    orderedPageIds,
+    type ChapterId,
+    type PageId,
+    STATUS_LABELS,
+  } from '@core/model';
   import { ContextMenu, IconButton, PageThumbnail, toasts, tooltip, type MenuItem } from '../components';
   import { formatBytes } from '../lib/format';
   import { getWeightContext } from '../stores/weight.svelte';
@@ -326,7 +334,8 @@
       },
       { kind: 'label', label: 'Move to chapter' },
       ...project.chapters.map((c): MenuItem => ({
-        label: c.title || 'Untitled chapter',
+        label: c.title || tr('Untitled chapter'),
+        raw: true,
         checked: own.size === 1 && own.has(c.id),
         run: () => moveSelection({ chapterId: c.id, index: c.pageIds.length }),
       })),
@@ -531,9 +540,11 @@
     const w = wordy.get(id);
     if (!w) return '';
     const parts = [];
-    if (w.overPage) parts.push(`${w.total} words on the page`);
+    if (w.overPage) parts.push(tr('{0} words on the page', w.total));
     if (w.overBalloons.length)
-      parts.push(`${w.overBalloons.length} balloon${w.overBalloons.length === 1 ? '' : 's'} over the limit`);
+      parts.push(
+        tr('{0} balloon{1} over the limit', w.overBalloons.length, w.overBalloons.length === 1 ? '' : 's'),
+      );
     return parts.join(', ');
   }
 
@@ -546,26 +557,35 @@
   function pageWeightTitle(id: PageId): string {
     const w = weights.pages.get(id);
     return w
-      ? `${formatBytes(w.json)} of page data + ${formatBytes(w.images)} of images (shared images split between their pages)`
+      ? tr(
+          '{0} of page data + {1} of images (shared images split between their pages)',
+          formatBytes(w.json),
+          formatBytes(w.images),
+        )
       : '';
   }
 </script>
 
-<nav class="sorter" aria-label="Pages">
+<nav class="sorter" aria-label={tr('Pages')}>
   <header>
-    <h2>Pages</h2>
+    <h2>{tr('Pages')}</h2>
     <div class="actions">
       <IconButton
         icon={view === 'grid' ? List : LayoutGrid}
-        label={view === 'grid' ? 'List view' : 'Grid view'}
+        label={view === 'grid' ? tr('List view') : tr('Grid view')}
         size="sm"
         onclick={() => {
           editor.sorterView = view === 'grid' ? 'list' : 'grid';
           editor.persistLayout();
         }}
       />
-      <IconButton icon={FolderPlus} label="Add chapter" size="sm" onclick={newChapter} />
-      <IconButton icon={Plus} label="Add page after selection" size="sm" onclick={addPageAfterSelection} />
+      <IconButton icon={FolderPlus} label={tr('Add chapter')} size="sm" onclick={newChapter} />
+      <IconButton
+        icon={Plus}
+        label={tr('Add page after selection')}
+        size="sm"
+        onclick={addPageAfterSelection}
+      />
     </div>
   </header>
 
@@ -574,8 +594,8 @@
     bind:clientHeight={viewport}
     bind:clientWidth={width}
     class="scroll"
-    role="listbox"
-    aria-label="Page list"
+    role="tree"
+    aria-label={tr('Page list')}
     aria-multiselectable="true"
     aria-activedescendant={editor.currentPageId ? `${uid}-${editor.currentPageId}` : undefined}
     tabindex="0"
@@ -597,7 +617,12 @@
             style:height="{row.height}px"
             data-chapter-id={chapter.id}
             draggable="true"
-            role="presentation"
+            role="treeitem"
+            aria-level={1}
+            aria-selected="false"
+            aria-expanded={!chapter.collapsed}
+            aria-label={chapter.title || tr('Untitled chapter')}
+            tabindex="-1"
             ondragstart={(e) => startChapterDrag(e, chapter.id)}
             {ondragend}
             oncontextmenu={(e) => {
@@ -610,7 +635,7 @@
               class="chev"
               class:open={!chapter.collapsed}
               aria-expanded={!chapter.collapsed}
-              aria-label="{chapter.collapsed ? 'Expand' : 'Collapse'} {chapter.title}"
+              aria-label="{chapter.collapsed ? tr('Expand') : tr('Collapse')} {chapter.title}"
               onclick={() => toggleChapter(chapter.id, !chapter.collapsed)}
             >
               <ChevronRight size={13} aria-hidden="true" />
@@ -619,7 +644,7 @@
             {#if renaming === chapter.id}
               <input
                 class="rename"
-                aria-label="Chapter title"
+                aria-label={tr('Chapter title')}
                 value={chapter.title}
                 use:focusSelect
                 onblur={(e) => commitRename(chapter.id, e.currentTarget.value)}
@@ -633,7 +658,7 @@
               <button
                 type="button"
                 class="chapter-title"
-                use:tooltip={{ text: 'Double-click to rename', shortcut: 'F2' }}
+                use:tooltip={{ text: tr('Double-click to rename'), shortcut: 'F2' }}
                 ondblclick={() => (renaming = chapter.id)}
                 onkeydown={(e) => {
                   if (e.key === 'F2' || e.key === 'Enter') {
@@ -643,13 +668,15 @@
                   }
                 }}
               >
-                {chapter.title || 'Untitled chapter'}
+                {chapter.title || tr('Untitled chapter')}
               </button>
             {/if}
-            <span class="count" aria-label="{chapter.pageIds.length} pages">{chapter.pageIds.length}</span>
+            <span class="count" aria-label={tr('{0} pages', chapter.pageIds.length)}>
+              {chapter.pageIds.length}
+            </span>
             <IconButton
               icon={MoreHorizontal}
-              label="Actions for {chapter.title}"
+              label={tr('Actions for {0}', chapter.title)}
               size="sm"
               class="more"
               onclick={(e) => {
@@ -665,7 +692,7 @@
               {@const page = project.pages[pageId]}
               {@const n = numbers.get(pageId) ?? 0}
               {#if page}
-                <!-- Keyboard input goes to the listbox (aria-activedescendant pattern). -->
+                <!-- Keyboard input goes to the tree (aria-activedescendant pattern). -->
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <div
                   id="{uid}-{pageId}"
@@ -675,9 +702,11 @@
                   class:dragging={dragging.has(pageId)}
                   class:drop-before={drop?.kind === 'pages' && drop.pageId === pageId && !drop.after}
                   class:drop-after={drop?.kind === 'pages' && drop.pageId === pageId && drop.after}
-                  role="option"
+                  role="treeitem"
+                  aria-level={2}
+                  aria-describedby={view === 'list' ? `${uid}-${pageId}-info` : undefined}
                   aria-selected={selected.has(pageId)}
-                  aria-label="Page {n}{page.title ? `, ${page.title}` : ''}"
+                  aria-label={tr('Page {0}{1}', n, page.title ? `, ${page.title}` : '')}
                   tabindex="-1"
                   data-page-id={pageId}
                   draggable="true"
@@ -690,42 +719,48 @@
                   style:--chapter={project.chapters[ci]?.color}
                 >
                   {#if view === 'list'}
-                    <span class="num">
+                    <span class="num" aria-hidden="true">
                       <strong>{n}</strong>
                       <small>{ci + 1}.{row.startIndex + j + 1}</small>
                     </span>
-                    <span class="thumb" style:width="{LIST_THUMB_W}px" style:height="{listThumbH}px">
+                    <span
+                      class="thumb"
+                      aria-hidden="true"
+                      style:width="{LIST_THUMB_W}px"
+                      style:height="{listThumbH}px"
+                    >
                       <PageThumbnail {page} {settings} />
                     </span>
                     <span class="meta">
-                      <span class="title">{page.title || `Page ${n}`}</span>
-                      <span class="info">
-                        <span class="badge">{page.status}</span>
+                      <span class="title">{page.title || tr('Page {0}', n)}</span>
+                      <span class="info" id="{uid}-{pageId}-info" aria-hidden="true">
+                        <span class="badge">{tx(`${STATUS_LABELS[page.status]}||status`).toLowerCase()}</span>
                         <span class="weight" title={pageWeightTitle(pageId)}>{pageWeight(pageId)}</span>
                         {#if wordy.has(pageId)}
-                          <span
-                            class="words"
-                            title={wordTip(pageId)}
-                            aria-label={`Too many words: ${wordTip(pageId)}`}
-                          >
+                          <span class="words" title={tr('Too many words: {0}', wordTip(pageId))}>
                             {wordy.get(pageId)!.total}w
                           </span>
                         {/if}
                       </span>
                     </span>
                   {:else}
-                    <span class="thumb" style:width="{gridThumbW}px" style:height="{gridThumbH}px">
+                    <span
+                      class="thumb"
+                      aria-hidden="true"
+                      style:width="{gridThumbW}px"
+                      style:height="{gridThumbH}px"
+                    >
                       <PageThumbnail {page} {settings} />
                     </span>
                     <span class="caption">
                       <strong>{n}</strong>
-                      <span class="status-dot" title={page.status}></span>
+                      <span class="status-dot" title={tx(`${STATUS_LABELS[page.status]}||status`)}></span>
                       <span class="title">{page.title || `${ci + 1}.${row.startIndex + j + 1}`}</span>
                       {#if wordy.has(pageId)}
                         <span
                           class="words"
                           title={wordTip(pageId)}
-                          aria-label={`Too many words: ${wordTip(pageId)}`}
+                          aria-label={tr('Too many words: {0}', wordTip(pageId))}
                         >
                           !
                         </span>
@@ -745,9 +780,9 @@
   </div>
 
   <footer>
-    <span>{ordered.length} pages</span>
+    <span>{tr('{0} pages', ordered.length)}</span>
     {#if editor.selectedPageIds.length > 1}
-      <span class="sel">{editor.selectedPageIds.length} selected</span>
+      <span class="sel">{tr('{0} selected', editor.selectedPageIds.length)}</span>
     {/if}
   </footer>
 </nav>

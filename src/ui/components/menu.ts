@@ -4,6 +4,8 @@ export type MenuItem =
   | {
       kind?: 'item';
       label: string;
+      /** The label is a name the user typed: never translated. */
+      raw?: boolean;
       icon?: LucideIcon;
       shortcut?: string;
       danger?: boolean;

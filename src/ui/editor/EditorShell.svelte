@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { isCbpmFile } from '@services/files';
   import { openCbpmForImport } from '../files/open';
   import { untrack } from 'svelte';
@@ -224,7 +225,7 @@
         side="left"
         min={180}
         max={420}
-        label="Resize pages panel"
+        label={tr('Resize pages panel')}
         onresize={() => editor.persistLayout()}
       />
       <div class="canvas-wrap" data-tour="canvas">
@@ -241,7 +242,7 @@
       side="right"
       min={240}
       max={480}
-      label="Resize inspector"
+      label={tr('Resize inspector')}
       onresize={() => editor.persistLayout()}
     />
     <div class="side" style:width="{editor.rightWidth}px" data-tour="inspector">
@@ -258,7 +259,7 @@
   {/key}
   {#if fileDrag > 0 && !editor.dropTarget}
     <div class="drop-hint" aria-hidden="true">
-      <span>Drop images to add them to the library, or a .cbpm file to import its pages</span>
+      <span>{tr('Drop images to add them to the library, or a .cbpm file to import its pages')}</span>
     </div>
   {/if}
 </div>

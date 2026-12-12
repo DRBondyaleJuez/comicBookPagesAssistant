@@ -3,6 +3,8 @@ import { DocumentStore } from '@core/commands';
 import type { Project } from '@core/model';
 import { FolderLink, type LinkStatus } from '@services/files';
 import { AssetService, Autosaver, getDatabase, type SaveState, type SaveTarget } from '@services/storage';
+import { tr } from '@ui/i18n';
+import { announce } from '../a11y/announce.svelte';
 import { VersionState } from './versions.svelte';
 
 /** One open project: its document store plus autosave, alive while the editor is open. */
@@ -32,10 +34,21 @@ export class ProjectSession {
     if (e.persisted) takeCleanExit(this.store.project.id);
   };
 
+  private announcedAt = 0;
+  /** Screen readers hear failures at once and "Saved" at most twice a minute (autosave runs often). */
+  private announceSave(state: SaveState) {
+    if (state === 'error') announce(tr('Could not save'));
+    else if (state === 'saved' && Date.now() - this.announcedAt > 30_000) {
+      this.announcedAt = Date.now();
+      announce(tr('Saved'));
+    }
+  }
+
   constructor(project: Project, target: SaveTarget) {
     this.store = new DocumentStore(project);
     this.autosaver = new Autosaver(this.store, target, {
       onState: (state, error) => {
+        if (state !== this.saveState) this.announceSave(state);
         this.saveState = state;
         this.saveError = error instanceof Error ? error.message : error ? String(error) : null;
         if (state === 'saved') this.link.schedule();

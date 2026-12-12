@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   import { burstPoints } from '@core/geometry';
   import { balloonBody, balloonTails, balloonTextArea, pathToSvg } from '@core/balloons';
   import { computePanels, polygonPath } from '@core/layout';
@@ -24,7 +25,8 @@
     showBleed?: boolean;
     label?: string;
   }
-  let { page, settings, showBleed = false, label }: Props = $props();
+  let { page, settings, showBleed = false, label: labelText }: Props = $props();
+  const label = $derived(tx(labelText));
 
   const box = $derived(
     showBleed ? bleedRect(settings) : { x: 0, y: 0, width: settings.width, height: settings.height },

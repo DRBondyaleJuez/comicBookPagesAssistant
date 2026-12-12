@@ -1,3 +1,4 @@
+import { tx } from '@ui/i18n';
 import type { PlaceTarget } from '@core/commands';
 import type { Element, ElementId, Fill, Page, Panel, ZLayer } from '@core/model';
 
@@ -39,22 +40,24 @@ export function elementLabel(e: Element): string {
   if (e.name.trim()) return e.name;
   switch (e.type) {
     case 'shape':
-      return SHAPE_NAMES[e.shape];
+      return tx(SHAPE_NAMES[e.shape]);
     case 'image':
-      return 'Image';
+      return tx('Image');
     case 'group':
-      return 'Group';
+      return tx('Group');
     case 'fx':
-      return e.effect.kind === 'focus'
-        ? 'Focus lines'
-        : e.effect.kind === 'speed'
-          ? 'Speed lines'
-          : 'Paper texture';
+      return tx(
+        e.effect.kind === 'focus'
+          ? 'Focus lines'
+          : e.effect.kind === 'speed'
+            ? 'Speed lines'
+            : 'Paper texture',
+      );
     case 'text':
     case 'balloon':
     case 'sfx': {
       const text = e.text.replace(/\s+/g, ' ').trim();
-      if (!text) return e.type === 'text' ? 'Text' : e.type === 'sfx' ? 'SFX' : 'Balloon';
+      if (!text) return tx(e.type === 'text' ? 'Text' : e.type === 'sfx' ? 'SFX' : 'Balloon');
       return text.length > 28 ? `${text.slice(0, 27)}…` : text;
     }
   }

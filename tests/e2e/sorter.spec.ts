@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { createComic, expect, test } from './fixtures';
 
-const list = (page: Page) => page.getByRole('listbox', { name: 'Page list' });
-const options = (page: Page) => list(page).getByRole('option');
+const list = (page: Page) => page.getByRole('tree', { name: 'Page list' });
+const options = (page: Page) => list(page).getByRole('treeitem', { level: 2 });
 const status = (page: Page) => page.getByText(/\d+ pages? · \d+ chapters?/);
 const ids = (page: Page) =>
   options(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-page-id')));

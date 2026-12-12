@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { PAGE_STATUSES, STATUS_LABELS, projectStats } from '@core/model';
   import { tooltip } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -7,17 +8,17 @@
   const stats = $derived(projectStats(doc.project));
   const maxChapter = $derived(Math.max(1, ...stats.byChapter.map((c) => c.pages)));
   const maxCharacter = $derived(Math.max(1, ...stats.topCharacters.map((c) => c.pages)));
-  const plural = (n: number) => (n === 1 ? 'page' : 'pages');
+  const plural = (n: number) => (n === 1 ? tr('page') : tr('pages'));
 </script>
 
-<section class="overview" aria-label="Project stats">
+<section class="overview" aria-label={tr('Project stats')}>
   <div class="card progress">
-    <h3>Progress</h3>
+    <h3>{tr('Progress')}</h3>
     <p class="hero">
       <strong>{Math.round(stats.progress * 100)}%</strong>
-      <span>{stats.byStatus.done} of {stats.pages} {plural(stats.pages)} done</span>
+      <span>{tr('{0} of {1} {2} done', stats.byStatus.done, stats.pages, plural(stats.pages))}</span>
     </p>
-    <div class="stack" role="img" aria-label="Pages per status">
+    <div class="stack" role="img" aria-label={tr('Pages per status')}>
       {#each PAGE_STATUSES as status (status)}
         {#if stats.byStatus[status] > 0}
           <span
@@ -25,7 +26,7 @@
             style:flex-grow={stats.byStatus[status]}
             style:background="var(--color-status-{status})"
             use:tooltip={{
-              text: `${STATUS_LABELS[status]}: ${stats.byStatus[status]} ${plural(stats.byStatus[status])}`,
+              text: `${tx(`${STATUS_LABELS[status]}||status`)}: ${stats.byStatus[status]} ${plural(stats.byStatus[status])}`,
             }}
           ></span>
         {/if}
@@ -35,7 +36,7 @@
       {#each PAGE_STATUSES as status (status)}
         <li>
           <span class="swatch" style:background="var(--color-status-{status})"></span>
-          {STATUS_LABELS[status]}
+          {tx(`${STATUS_LABELS[status]}||status`)}
           <span class="value">{stats.byStatus[status]}</span>
         </li>
       {/each}
@@ -43,12 +44,12 @@
   </div>
 
   <div class="card">
-    <h3>Pages per chapter</h3>
+    <h3>{tr('Pages per chapter')}</h3>
     <table>
       <tbody>
         {#each stats.byChapter as chapter (chapter.chapterId)}
           <tr>
-            <th scope="row">{chapter.title || 'Untitled chapter'}</th>
+            <th scope="row">{chapter.title || tr('Untitled chapter')}</th>
             <td class="bar-cell">
               <span
                 class="bar"
@@ -65,7 +66,7 @@
   </div>
 
   <div class="card">
-    <h3>Most used characters</h3>
+    <h3>{tr('Most used characters')}</h3>
     {#if stats.topCharacters.length}
       <table>
         <tbody>
@@ -86,7 +87,7 @@
         </tbody>
       </table>
     {:else}
-      <p class="empty">Tag characters on pages to see who appears most.</p>
+      <p class="empty">{tr('Tag characters on pages to see who appears most.')}</p>
     {/if}
   </div>
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { Snippet } from 'svelte';
 
@@ -8,7 +9,8 @@
     actions?: Snippet;
     children: Snippet;
   }
-  let { title, open = $bindable(true), actions, children }: Props = $props();
+  let { title: titleText, open = $bindable(true), actions, children }: Props = $props();
+  const title = $derived(tx(titleText));
   const id = $props.id();
 </script>
 

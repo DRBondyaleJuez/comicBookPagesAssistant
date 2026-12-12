@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { localizeDecimals, tr } from '@ui/i18n';
   import { importProjectFile } from '@core/commands';
   import { geometryChanged } from '@core/layout';
   import {
@@ -56,12 +57,12 @@
   );
   const resized = $derived(source ? geometryChanged(source.settings, doc.project.settings) : false);
   const size = (s: ProjectSettings) =>
-    `${formatLength(s.width, s.unit, s.dpi)} × ${formatLength(s.height, s.unit, s.dpi)} ${s.unit}`;
+    localizeDecimals(`${formatLength(s.width, s.unit, s.dpi)} × ${formatLength(s.height, s.unit, s.dpi)}`);
 
   const chapter = $derived(doc.project.chapters.find((c) => c.id === chapterId));
   const pageNumber = $derived(new Map(orderedPageIds(doc.project).map((id, i) => [id, i + 1])));
   const chapterOptions = $derived(
-    doc.project.chapters.map((c) => ({ value: c.id, label: c.title || 'Untitled' })),
+    doc.project.chapters.map((c) => ({ value: c.id, label: c.title || tr('Untitled'), raw: true })),
   );
   const positionOptions = $derived([
     { value: 'start', label: 'At the start' },
@@ -109,21 +110,19 @@
   }
 </script>
 
-<Modal bind:open title="Import pages" width="520px" dismissible={!busy} onclose={close}>
+<Modal bind:open title={tr('Import pages')} width="520px" dismissible={!busy} onclose={close}>
   {#if file && source}
     <p class="lead">
-      From <strong>{file.manifest.name}</strong> · {file.manifest.pageCount} page{file.manifest.pageCount ===
-      1
-        ? ''
-        : 's'}
+      {tr('From')} <strong>{file.manifest.name}</strong>
+      {tr('· {0} page{1}', file.manifest.pageCount, file.manifest.pageCount === 1 ? '' : 's')}
     </p>
 
     <section aria-labelledby="{uid}-what">
-      <h3 id="{uid}-what">Chapters</h3>
-      <div class="chapters" role="group" aria-label="Chapters to import">
+      <h3 id="{uid}-what">{tr('Chapters')}</h3>
+      <div class="chapters" role="group" aria-label={tr('Chapters to import')}>
         {#each source.chapters as c, i (c.id)}
           <Toggle
-            label={`${i + 1}. ${c.title || 'Untitled'} (${c.pageIds.length})`}
+            label={`${i + 1}. ${c.title || tr('Untitled')} (${c.pageIds.length})`}
             checked={chapterIds.includes(c.id as ChapterId)}
             disabled={!c.pageIds.length}
             onchange={(on) =>
@@ -138,19 +137,19 @@
     </section>
 
     <section aria-labelledby="{uid}-where">
-      <h3 id="{uid}-where">Put them</h3>
+      <h3 id="{uid}-where">{tr('Put them')}</h3>
       <Tabs
-        label="Put them"
+        label={tr('Put them')}
         tabs={[
-          { id: 'newChapters', label: 'As new chapters' },
-          { id: 'chapter', label: 'Into a chapter' },
+          { id: 'newChapters', label: tr('As new chapters') },
+          { id: 'chapter', label: tr('Into a chapter') },
         ]}
         bind:value={into}
       />
       {#if into === 'chapter'}
         <div class="row">
           <Select
-            label="Chapter"
+            label={tr('Chapter')}
             value={chapterId}
             options={chapterOptions}
             onchange={(v) => {
@@ -159,35 +158,41 @@
             }}
           />
           <Select
-            label="Position"
+            label={tr('Position')}
             value={position}
             options={positionOptions}
             onchange={(v) => (position = v)}
           />
         </div>
       {:else}
-        <p class="note">The chapters are added after the last one, with their titles and colors.</p>
+        <p class="note">{tr('The chapters are added after the last one, with their titles and colors.')}</p>
       {/if}
     </section>
 
     {#if resized}
       <p class="note warn" role="note">
-        These pages are {size(source.settings)}; this comic's pages are {size(doc.project.settings)}. They
-        will be scaled to fit.
+        {tr(
+          "These pages are {0}; this comic's pages are {1}. They will be scaled to fit.",
+          size(source.settings),
+          size(doc.project.settings),
+        )}
       </p>
     {/if}
     {#if file.missing.length}
       <p class="note warn" role="note">
-        {file.missing.length} image{file.missing.length === 1 ? ' is' : 's are'} missing from the file and will
-        show as empty.
+        {tr(
+          '{0} image{1} missing from the file and will show as empty.',
+          file.missing.length,
+          file.missing.length === 1 ? ' is' : 's are',
+        )}
       </p>
     {/if}
   {/if}
 
   {#snippet footer()}
-    <Button variant="ghost" disabled={busy} onclick={close}>Cancel</Button>
+    <Button variant="ghost" disabled={busy} onclick={close}>{tr('Cancel')}</Button>
     <Button variant="primary" disabled={!pageTotal || busy} onclick={run}>
-      Import {pageTotal} page{pageTotal === 1 ? '' : 's'}
+      {tr('Import {0} page{1}', pageTotal, pageTotal === 1 ? '' : 's')}
     </Button>
   {/snippet}
 </Modal>

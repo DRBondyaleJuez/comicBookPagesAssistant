@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { BLEND_OPTIONS } from '../lib/blendModes';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import { setElementLayer, updateElement, updateShapes } from '@core/commands';
@@ -112,36 +113,36 @@
   const editable = $derived(shapes.length === 1 && (first.shape === 'polygon' || first.shape === 'path'));
 </script>
 
-<Panel title={shapes.length > 1 ? `${shapes.length} shapes` : 'Shape'}>
+<Panel title={shapes.length > 1 ? tr('{0} shapes', shapes.length) : tr('Shape')}>
   <div class="stack">
     <Select
-      label="Fill"
+      label={tr('Fill')}
       value={fillKind}
       options={[
-        { value: 'none', label: 'None' },
-        { value: 'color', label: 'Color' },
-        { value: 'gradient', label: 'Gradient' },
-        { value: 'tone', label: 'Screentone' },
+        { value: 'none', label: tr('None') },
+        { value: 'color', label: tr('Color') },
+        { value: 'gradient', label: tr('Gradient') },
+        { value: 'tone', label: tr('Screentone') },
         // Images are placed by dropping one on the shape.
-        ...(first.fill.type === 'image' ? [{ value: 'image' as const, label: 'Image' }] : []),
+        ...(first.fill.type === 'image' ? [{ value: 'image' as const, label: tr('Image') }] : []),
       ]}
       onchange={setFillKind}
     />
     {#if first.fill.type === 'color'}
       <ColorPicker
-        label="Fill color"
+        label={tr('Fill color')}
         value={first.fill.color}
         onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
       />
     {:else if first.fill.type === 'gradient'}
       <ColorPicker
-        label="From"
+        label={tr('From')}
         value={first.fill.from}
         onchange={(from) => setGradient({ from }, 'grad-from')}
       />
-      <ColorPicker label="To" value={first.fill.to} onchange={(to) => setGradient({ to }, 'grad-to')} />
+      <ColorPicker label={tr('To')} value={first.fill.to} onchange={(to) => setGradient({ to }, 'grad-to')} />
       <NumberField
-        label="Angle"
+        label={tr('Angle')}
         unit="°"
         min={-360}
         max={360}
@@ -158,9 +159,9 @@
     {/if}
 
     <div class="grid">
-      <Select label="Stroke" value={strokeStyle} options={STROKES} onchange={setStrokeStyle} />
+      <Select label={tr('Stroke')} value={strokeStyle} options={STROKES} onchange={setStrokeStyle} />
       <NumberField
-        label="Stroke width"
+        label={tr('Stroke width')}
         {unit}
         {precision}
         min={0}
@@ -171,14 +172,14 @@
     </div>
     {#if first.stroke.width > 0}
       <ColorPicker
-        label="Stroke color"
+        label={tr('Stroke color')}
         value={first.stroke.color}
         onchange={(color) => patch({ stroke: { color } }, 'stroke')}
       />
     {/if}
     {#if first.shape === 'rect'}
       <NumberField
-        label="Corner radius"
+        label={tr('Corner radius')}
         {unit}
         {precision}
         min={0}
@@ -187,10 +188,10 @@
       />
     {/if}
     {#if first.shape === 'path'}
-      <Toggle label="Closed path" checked={first.closed} onchange={(closed) => patch({ closed })} />
+      <Toggle label={tr('Closed path')} checked={first.closed} onchange={(closed) => patch({ closed })} />
     {/if}
     <Slider
-      label="Opacity"
+      label={tr('Opacity')}
       min={0}
       max={1}
       step={0.01}
@@ -201,22 +202,24 @@
       onchange={setOpacity}
     />
     <Select
-      label="Blend mode"
+      label={tr('Blend mode')}
       value={first.blendMode}
       options={BLEND_OPTIONS}
       onchange={(blendMode) => patch({ blendMode })}
     />
     {#if editable}
-      <Button icon={PenTool} size="sm" onclick={() => (editor.editingShapeId = first.id)}>Edit points</Button>
+      <Button icon={PenTool} size="sm" onclick={() => (editor.editingShapeId = first.id)}>
+        {tr('Edit points')}
+      </Button>
     {/if}
   </div>
 </Panel>
 
 {#if first.shape === 'star' && first.burst}
-  <Panel title="Burst">
+  <Panel title={tr('Burst')}>
     <div class="stack">
       <NumberField
-        label="Spikes"
+        label={tr('Spikes')}
         min={3}
         max={64}
         step={1}
@@ -225,7 +228,7 @@
         onchange={(points) => patch({ burst: { points: Math.round(Math.min(64, Math.max(3, points))) } })}
       />
       <Slider
-        label="Inner radius"
+        label={tr('Inner radius')}
         min={0.05}
         max={1}
         step={0.01}
@@ -235,7 +238,7 @@
         onchange={(innerRadius) => patch({ burst: { innerRadius } }, 'inner')}
       />
       <Slider
-        label="Jitter"
+        label={tr('Jitter')}
         min={0}
         max={1}
         step={0.01}
@@ -248,7 +251,7 @@
   </Panel>
 {/if}
 
-<Panel title="Effects">
+<Panel title={tr('Effects')}>
   <div class="stack">
     <ShadowControls
       shadow={first.shadow}
@@ -258,25 +261,25 @@
   </div>
 </Panel>
 
-<Panel title="Frame">
+<Panel title={tr('Frame')}>
   <div class="stack">
     <Toggle
-      label="Acts as panel"
+      label={tr('Acts as panel')}
       checked={first.actsAsPanel}
       onchange={(actsAsPanel) => patch({ actsAsPanel, ...(actsAsPanel && { knockout: true }) })}
     />
     <Toggle
-      label="Knock out panels below"
+      label={tr('Knock out panels below')}
       checked={first.knockout}
       onchange={(knockout) => patch({ knockout })}
     />
     {#if allTop}
       <Select
-        label="Layer"
+        label={tr('Layer')}
         value={first.zLayer}
         options={[
-          { value: 'above', label: 'Above panels' },
-          { value: 'below', label: 'Below panels' },
+          { value: 'above', label: tr('Above panels') },
+          { value: 'below', label: tr('Below panels') },
         ]}
         onchange={setLayer}
       />

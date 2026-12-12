@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
@@ -103,7 +104,7 @@
   });
   const linkOptions = $derived([
     { value: '', label: 'None' },
-    ...others.map((b) => ({ value: b.id, label: elementLabel(b) })),
+    ...others.map((b) => ({ value: b.id, label: elementLabel(b), raw: true })),
   ]);
   function setLink(to: string) {
     if (!pageId) return;
@@ -117,26 +118,31 @@
   function saveDefault() {
     const result = doc.run(setBalloonDefault, { kind: first.kind, style: balloonStyleOf(first) });
     if (result !== undefined)
-      toasts.show(`New ${balloonKindLabel(first.kind).toLowerCase()} balloons will look like this`);
+      toasts.show(`New ${tx(balloonKindLabel(first.kind)).toLowerCase()} balloons will look like this`);
   }
 </script>
 
-<Panel title={single ? 'Balloon' : `${balloons.length} balloons`}>
+<Panel title={single ? tr('Balloon') : tr('{0} balloons', balloons.length)}>
   <div class="stack">
-    <Select label="Kind" value={first.kind} options={KIND_OPTIONS} onchange={(kind) => patch({ kind })} />
+    <Select
+      label={tr('Kind')}
+      value={first.kind}
+      options={KIND_OPTIONS}
+      onchange={(kind) => patch({ kind })}
+    />
     <ColorPicker
-      label="Fill"
+      label={tr('Fill')}
       value={fillColor}
       onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
     />
     <ColorPicker
-      label="Outline"
+      label={tr('Outline')}
       value={first.stroke.color}
       onchange={(color) => patch({ stroke: { color } }, 'stroke')}
     />
     <div class="grid">
       <NumberField
-        label="Outline width"
+        label={tr('Outline width')}
         {unit}
         {precision}
         min={0}
@@ -145,7 +151,7 @@
         onchange={(v) => patch({ stroke: { width: Math.max(0, mm(v)) } })}
       />
       <NumberField
-        label="Padding"
+        label={tr('Padding')}
         {unit}
         {precision}
         min={0}
@@ -155,13 +161,13 @@
       />
     </div>
     <Toggle
-      label="Fit balloon to text"
+      label={tr('Fit balloon to text')}
       checked={first.autoSize}
       onchange={(autoSize) => patch({ autoSize })}
     />
     {#if first.autoSize}
       <Slider
-        label="Shape (wide ↔ tall)"
+        label={tr('Shape (wide ↔ tall)')}
         min={0.25}
         max={6}
         step={0.05}
@@ -172,7 +178,7 @@
         onchange={(aspect) => patch({ aspect }, 'aspect')}
       />
     {:else}
-      <p class="note">The text shrinks to fit. Resizing a balloon by hand turns fitting off.</p>
+      <p class="note">{tr('The text shrinks to fit. Resizing a balloon by hand turns fitting off.')}</p>
     {/if}
     {#if look}
       <NumberField
@@ -195,7 +201,7 @@
         onchange={(depth) => patch({ look: { depth } }, 'depth')}
       />
       <Slider
-        label="Irregularity"
+        label={tr('Irregularity')}
         min={0}
         max={1}
         step={0.01}
@@ -206,18 +212,18 @@
       />
     {/if}
     <Toggle
-      label="Drop shadow"
+      label={tr('Drop shadow')}
       checked={shadow !== null}
       onchange={(on) => patch({ shadow: on ? { ...DEFAULT_SHADOW } : null })}
     />
     {#if shadow}
       <ColorPicker
-        label="Shadow color"
+        label={tr('Shadow color')}
         value={shadow.color}
         onchange={(color) => patch({ shadow: { color } }, 'shadow-color')}
       />
       <Slider
-        label="Shadow opacity"
+        label={tr('Shadow opacity')}
         min={0}
         max={1}
         step={0.01}
@@ -228,7 +234,7 @@
       />
       <div class="grid three">
         <NumberField
-          label="Blur"
+          label={tr('Blur')}
           {unit}
           {precision}
           min={0}
@@ -236,14 +242,14 @@
           onchange={(v) => patch({ shadow: { blur: Math.max(0, mm(v)) } })}
         />
         <NumberField
-          label="Offset X"
+          label={tr('Offset X')}
           {unit}
           {precision}
           value={show(shadow.offsetX)}
           onchange={(v) => patch({ shadow: { offsetX: mm(v) } })}
         />
         <NumberField
-          label="Offset Y"
+          label={tr('Offset Y')}
           {unit}
           {precision}
           value={show(shadow.offsetY)}
@@ -254,12 +260,12 @@
     {#if single}
       <div class="row">
         <Button size="sm" icon={BookmarkPlus} onclick={saveDefault}>
-          Use for new {balloonKindLabel(first.kind).toLowerCase()} balloons
+          {tr('Use for new {0} balloons', tx(balloonKindLabel(first.kind)).toLowerCase())}
         </Button>
         {#if hasDefault}
           <IconButton
             icon={RotateCcw}
-            label="Forget the saved look for this kind"
+            label={tr('Forget the saved look for this kind')}
             onclick={() => doc.run(setBalloonDefault, { kind: first.kind, style: null })}
           />
         {/if}
@@ -269,20 +275,20 @@
 </Panel>
 
 {#if single && balloonHasTails(first.kind)}
-  <Panel title={first.kind === 'thought' ? 'Thought trails' : 'Tails'}>
+  <Panel title={first.kind === 'thought' ? tr('Thought trails') : tr('Tails')}>
     <div class="stack">
       {#each first.tails as tail, i (i)}
         <div class="tail">
           <div class="tail-head">
-            <span>{first.kind === 'thought' ? 'Trail' : 'Tail'} {i + 1}</span>
+            <span>{first.kind === 'thought' ? tr('Trail') : tr('Tail')} {i + 1}</span>
             <IconButton
               icon={Trash2}
-              label={`Remove ${first.kind === 'thought' ? 'trail' : 'tail'} ${i + 1}`}
+              label={tr('Remove {0} {1}', first.kind === 'thought' ? tr('trail') : tr('tail'), i + 1)}
               onclick={() => setTails(first.tails.filter((_, j) => j !== i))}
             />
           </div>
           <NumberField
-            label={first.kind === 'thought' ? 'Bubble size' : 'Base width'}
+            label={first.kind === 'thought' ? tr('Bubble size') : tr('Base width')}
             {unit}
             {precision}
             min={0}
@@ -291,7 +297,7 @@
             onchange={(v) => patchTail(i, { baseWidth: Math.max(0, mm(v)) })}
           />
           <Slider
-            label="Bend"
+            label={tr('Bend')}
             min={-1}
             max={1}
             step={0.01}
@@ -305,21 +311,28 @@
       {/each}
       {#if first.tails.length < 8}
         <Button size="sm" icon={Plus} onclick={addTail}>
-          Add {first.kind === 'thought' ? 'trail' : 'tail'}
+          {tr('Add {0}', first.kind === 'thought' ? tr('trail') : tr('tail'))}
         </Button>
       {/if}
-      <p class="note">Drag a tail's dot on the canvas to point it at the speaker, and its ring to bend it.</p>
+      <p class="note">
+        {tr("Drag a tail's dot on the canvas to point it at the speaker, and its ring to bend it.")}
+      </p>
     </div>
   </Panel>
 {/if}
 
 {#if single && others.length}
-  <Panel title="Linked balloon">
+  <Panel title={tr('Linked balloon')}>
     <div class="stack">
-      <Select label="Continues into" value={first.link?.to ?? ''} options={linkOptions} onchange={setLink} />
+      <Select
+        label={tr('Continues into')}
+        value={first.link?.to ?? ''}
+        options={linkOptions}
+        onchange={setLink}
+      />
       {#if first.link}
         <NumberField
-          label="Bridge width"
+          label={tr('Bridge width')}
           {unit}
           {precision}
           min={0.5}

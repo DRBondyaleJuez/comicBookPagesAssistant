@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import AlignCenter from '@lucide/svelte/icons/align-center';
   import AlignJustify from '@lucide/svelte/icons/align-justify';
   import AlignLeft from '@lucide/svelte/icons/align-left';
@@ -67,7 +68,9 @@
   // Font and weight
   const family = $derived(projectFontFamilies(doc.project).find((f) => f.family === style.fontFamily));
   const weights = $derived(family?.weights ?? [100, 200, 300, 400, 500, 600, 700, 800, 900]);
-  const weightOptions = $derived(weights.map((w) => ({ value: String(w), label: weightName(w) })));
+  const weightOptions = $derived(
+    weights.map((w) => ({ value: String(w), label: tx(`${weightName(w)}||weight`) })),
+  );
   function setFamily(fontFamily: string) {
     const f = projectFontFamilies(doc.project).find((x) => x.family === fontFamily);
     const fontWeight = f ? nearestWeight(f.weights, style.fontWeight) : style.fontWeight;
@@ -103,7 +106,7 @@
   const linked = $derived(styles.find((s) => s.id === linkedId));
   const styleOptions = $derived([
     { value: '', label: linkedId || !first.styleId ? 'No style (custom)' : 'Mixed' },
-    ...styles.map((s) => ({ value: s.id, label: s.name })),
+    ...styles.map((s) => ({ value: s.id, label: s.name, raw: true })),
   ]);
   function applyStyle(id: string) {
     if (!pageId) return;
@@ -138,29 +141,29 @@
   const differs = $derived(!!linked && JSON.stringify(linked.style) !== JSON.stringify(style));
 </script>
 
-<Panel title={elements.length > 1 ? `Text (${elements.length})` : 'Text'}>
+<Panel title={elements.length > 1 ? tr('Text ({0})', elements.length) : tr('Text')}>
   <div class="stack">
     <div class="style-row">
       <div class="grow">
-        <Select label="Text style" value={linkedId} options={styleOptions} onchange={applyStyle} />
+        <Select label={tr('Text style')} value={linkedId} options={styleOptions} onchange={applyStyle} />
       </div>
       <IconButton
         icon={BookmarkPlus}
         size="sm"
-        label="Save as new style"
+        label={tr('Save as new style')}
         onclick={() => startNaming('new')}
       />
       {#if linked}
         <IconButton
           icon={Pencil}
           size="sm"
-          label={`Rename style "${linked.name}"`}
+          label={tr('Rename style "{0}"', linked.name)}
           onclick={() => startNaming('rename')}
         />
         <IconButton
           icon={Trash2}
           size="sm"
-          label={`Delete style "${linked.name}"`}
+          label={tr('Delete style "{0}"', linked.name)}
           onclick={() => doc.run(removeTextStyle, { id: linked!.id })}
         />
       {/if}
@@ -173,34 +176,34 @@
           submitName();
         }}
       >
-        <label class="visually-hidden" for="text-style-name">Style name</label>
+        <label class="visually-hidden" for="text-style-name">{tr('Style name')}</label>
         <!-- svelte-ignore a11y_autofocus -->
         <input
           id="text-style-name"
           bind:value={nameDraft}
           maxlength="80"
-          placeholder={naming === 'new' ? 'Style name, e.g. Whisper' : 'New name'}
+          placeholder={naming === 'new' ? tr('Style name, e.g. Whisper') : tr('New name')}
           autofocus
           onkeydown={(e) => e.key === 'Escape' && (naming = null)}
         />
         <Button size="sm" variant="primary" type="submit" disabled={!nameDraft.trim()}>
-          {naming === 'new' ? 'Save' : 'Rename'}
+          {naming === 'new' ? tr('Save') : tr('Rename')}
         </Button>
       </form>
     {/if}
     {#if linked && differs}
       <div class="linked-note">
-        <Button size="sm" icon={RefreshCw} onclick={redefineStyle}>Update "{linked.name}"</Button>
-        <Button size="sm" variant="ghost" icon={Unlink} onclick={() => applyStyle('')}>Detach</Button>
+        <Button size="sm" icon={RefreshCw} onclick={redefineStyle}>{tr('Update "{0}"', linked.name)}</Button>
+        <Button size="sm" variant="ghost" icon={Unlink} onclick={() => applyStyle('')}>{tr('Detach')}</Button>
       </div>
     {:else if linked}
-      <p class="hint">Linked: editing "{linked.name}" updates all text that uses it.</p>
+      <p class="hint">{tr('Linked: editing "{0}" updates all text that uses it.', linked.name)}</p>
     {/if}
 
     <FontPicker value={style.fontFamily} onchange={setFamily} onmanage={() => (fontsOpen = true)} />
     <div class="row">
       <NumberField
-        label="Size"
+        label={tr('Size')}
         unit="pt"
         min={1}
         max={500}
@@ -210,19 +213,27 @@
         onchange={(fontSize) => patchStyle({ fontSize })}
       />
       <Select
-        label="Weight"
+        label={tr('Weight')}
         value={String(nearestWeight(weights, style.fontWeight))}
         options={weightOptions}
         onchange={(w) => patchStyle({ fontWeight: Number(w) })}
       />
     </div>
     <div class="row">
-      <Toggle label="Italic" checked={style.italic} onchange={(italic) => patchStyle({ italic })} />
-      <Toggle label="All caps" checked={style.allCaps} onchange={(allCaps) => patchStyle({ allCaps })} />
+      <Toggle label={tr('Italic')} checked={style.italic} onchange={(italic) => patchStyle({ italic })} />
+      <Toggle
+        label={tr('All caps')}
+        checked={style.allCaps}
+        onchange={(allCaps) => patchStyle({ allCaps })}
+      />
     </div>
-    <ColorPicker label="Color" value={style.color} onchange={(color) => patchStyle({ color }, 'color')} />
+    <ColorPicker
+      label={tr('Color')}
+      value={style.color}
+      onchange={(color) => patchStyle({ color }, 'color')}
+    />
 
-    <div class="buttons" role="group" aria-label="Alignment">
+    <div class="buttons" role="group" aria-label={tr('Alignment')}>
       {#each ALIGNS as a (a.value)}
         <IconButton
           icon={a.icon}
@@ -237,7 +248,7 @@
         <IconButton
           icon={a.icon}
           size="sm"
-          label={`Vertical align: ${a.label.toLowerCase()}`}
+          label={tr('Vertical align: {0}', tx(a.label).toLowerCase())}
           active={style.verticalAlign === a.value}
           onclick={() => patchStyle({ verticalAlign: a.value })}
         />
@@ -245,7 +256,7 @@
     </div>
 
     <Slider
-      label="Line height"
+      label={tr('Line height')}
       min={0.6}
       max={3}
       step={0.05}
@@ -256,7 +267,7 @@
       onchange={(lineHeight) => patchStyle({ lineHeight }, 'line')}
     />
     <Slider
-      label="Letter spacing"
+      label={tr('Letter spacing')}
       min={-20}
       max={100}
       step={1}
@@ -267,28 +278,28 @@
       onchange={(v) => patchStyle({ letterSpacing: v / 100 }, 'spacing')}
     />
     <Select
-      label="Direction"
+      label={tr('Direction')}
       value={style.orientation}
       options={[
-        { value: 'horizontal', label: 'Horizontal' },
-        { value: 'vertical', label: 'Vertical (top to bottom, manga)' },
+        { value: 'horizontal', label: tr('Horizontal') },
+        { value: 'vertical', label: tr('Vertical (top to bottom, manga)') },
       ]}
       onchange={(orientation) => patchStyle({ orientation })}
     />
     {#if texts.length === elements.length}
-      <Select label="Box" value={texts[0]!.autoFit} options={AUTOFIT} onchange={setAutoFit} />
+      <Select label={tr('Box')} value={texts[0]!.autoFit} options={AUTOFIT} onchange={setAutoFit} />
       <Button
         size="sm"
         icon={Zap}
         onclick={() => pageId && doc.run(convertTextToSfx, { pageId, ids: texts.map((t) => t.id) })}
       >
-        Convert to SFX lettering
+        {tr('Convert to SFX lettering')}
       </Button>
     {/if}
 
     <div class="row">
       <NumberField
-        label="Outline"
+        label={tr('Outline')}
         {unit}
         min={0}
         step={unit === 'px' ? 1 : 0.1}
@@ -297,25 +308,25 @@
         onchange={(v) => patchStyle({ outline: { width: Math.max(0, mm(v)) } })}
       />
       <ColorPicker
-        label="Outline color"
+        label={tr('Outline color')}
         value={style.outline.color}
         onchange={(color) => patchStyle({ outline: { color } }, 'outline-color')}
       />
     </div>
 
     <Toggle
-      label="Shadow"
+      label={tr('Shadow')}
       checked={!!style.shadow}
       onchange={(on) => patchStyle({ shadow: on ? DEFAULT_SHADOW : null })}
     />
     {#if style.shadow}
       <ColorPicker
-        label="Shadow color"
+        label={tr('Shadow color')}
         value={style.shadow.color}
         onchange={(color) => patchStyle({ shadow: { color } }, 'shadow-color')}
       />
       <Slider
-        label="Shadow opacity"
+        label={tr('Shadow opacity')}
         min={0}
         max={100}
         unit="%"
@@ -325,7 +336,7 @@
       />
       <div class="row">
         <NumberField
-          label="Offset X"
+          label={tr('Offset X')}
           {unit}
           step={unit === 'px' ? 1 : 0.1}
           {precision}
@@ -333,7 +344,7 @@
           onchange={(v) => patchStyle({ shadow: { offsetX: mm(v) } })}
         />
         <NumberField
-          label="Offset Y"
+          label={tr('Offset Y')}
           {unit}
           step={unit === 'px' ? 1 : 0.1}
           {precision}
@@ -342,7 +353,7 @@
         />
       </div>
       <NumberField
-        label="Blur"
+        label={tr('Blur')}
         {unit}
         min={0}
         step={unit === 'px' ? 1 : 0.1}
@@ -354,7 +365,7 @@
 
     {#if elements.length === 1}
       <Button size="sm" variant="ghost" icon={Pencil} onclick={() => actions.editText()}>
-        Edit text (Enter)
+        {tr('Edit text (Enter)')}
       </Button>
     {/if}
   </div>

@@ -51,7 +51,7 @@ async function openGridPage(page: import('@playwright/test').Page) {
   await page.evaluate(() => localStorage.setItem('cbpm.tour.done', '1'));
   await page.getByRole('button', { name: 'Sample comic', exact: true }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
-  await page.getByRole('option', { name: 'Page 3, Static' }).click();
+  await page.getByRole('treeitem', { name: 'Page 3, Static' }).click();
   await settle(page);
 }
 

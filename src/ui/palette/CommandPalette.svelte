@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import type { LucideIcon } from '@lucide/svelte';
   import FileText from '@lucide/svelte/icons/file-text';
   import Folder from '@lucide/svelte/icons/folder';
@@ -68,8 +69,9 @@
       .filter((a) => a.enabled)
       .map((a) => ({
         key: `action:${a.id}`,
-        label: a.label,
-        keywords: a.keywords,
+        label: tx(a.label),
+        // The English name keeps working as a search term.
+        keywords: `${a.keywords ?? ''} ${a.label}`,
         group: a.group,
         icon: a.icon,
         shortcut: keymap.label(a.id),
@@ -87,7 +89,7 @@
       const title = project.pages[id]?.title;
       return {
         key: `page:${id}`,
-        label: `Page ${i + 1}${title ? ` · ${title}` : ''}`,
+        label: `${tr('Page {0}', i + 1)}${title ? ` · ${title}` : ''}`,
         keywords: 'go to open',
         detail: chapterOf.get(id),
         group: 'Pages',
@@ -105,9 +107,9 @@
       .filter((c) => c.pageIds.length)
       .map((c) => ({
         key: `chapter:${c.id}`,
-        label: `Chapter: ${c.title}`,
+        label: tr('Chapter: {0}', c.title),
         keywords: 'go to open',
-        detail: `${c.pageIds.length} pages`,
+        detail: tr('{0} pages', c.pageIds.length),
         group: 'Chapters',
         icon: Folder,
         run: () => {
@@ -138,9 +140,9 @@
       .filter((t, i) => all.findIndex((x) => x.id === t.id) === i)
       .map((t) => ({
         key: `template:${t.id}`,
-        label: `Apply template: ${t.name}`,
-        keywords: 'layout',
-        detail: t.category,
+        label: tr('Apply template: {0}', tx(t.name)),
+        keywords: `layout ${t.name}`,
+        detail: tx(t.category),
         group: 'Templates',
         icon: LayoutTemplate,
         run: () => applyTemplate(t),
@@ -174,7 +176,7 @@
     const intoPanel = editor.selectedPanelIds.length > 0;
     return Object.values(doc.project.assets).map((a) => ({
       key: `asset:${a.id}`,
-      label: `${intoPanel ? 'Fill panel with' : 'Place image'}: ${a.name}`,
+      label: `${intoPanel ? tr('Fill panel with') : tr('Place image')}: ${a.name}`,
       keywords: 'asset picture insert',
       detail: `${a.width} × ${a.height}`,
       group: 'Images',
@@ -273,7 +275,7 @@
 <dialog
   bind:this={dialog}
   class="palette"
-  aria-label="Command palette"
+  aria-label={tr('Command palette')}
   oncancel={(e) => {
     e.preventDefault();
     close();
@@ -286,12 +288,12 @@
     <div class="box">
       <label class="search">
         <Search size={16} aria-hidden="true" />
-        <span class="visually-hidden">Search actions, pages, templates and images</span>
+        <span class="visually-hidden">{tr('Search actions, pages, templates and images')}</span>
         <input
           bind:this={input}
           bind:value={query}
           {onkeydown}
-          placeholder="Type a command, a page number, a template or an image…"
+          placeholder={tr('Type a command, a page number, a template or an image…')}
           role="combobox"
           aria-expanded="true"
           aria-controls="palette-list"
@@ -301,10 +303,10 @@
           spellcheck="false"
         />
       </label>
-      <ul id="palette-list" class="list" role="listbox" aria-label="Results" bind:this={list}>
+      <ul id="palette-list" class="list" role="listbox" aria-label={tr('Results')} bind:this={list}>
         {#each results as { item, indices }, i (item.key + item.group)}
           {#if i === 0 || results[i - 1]!.item.group !== item.group}
-            <li class="group" role="presentation">{item.group}</li>
+            <li class="group" role="presentation">{tx(item.group)}</li>
           {/if}
           <li
             id="palette-{i}"
@@ -326,15 +328,15 @@
             {#if item.shortcut}<Kbd>{item.shortcut}</Kbd>{/if}
           </li>
         {:else}
-          <li class="empty" role="presentation">Nothing matches “{query}”.</li>
+          <li class="empty" role="presentation">{tr('Nothing matches “{0}”.', query)}</li>
         {/each}
       </ul>
       <footer>
-        <span><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
-        <span><Kbd>Enter</Kbd> run</span>
-        <span><Kbd>Esc</Kbd> close</span>
+        <span><Kbd>↑</Kbd><Kbd>↓</Kbd> {tr('move')}</span>
+        <span><Kbd>Enter</Kbd> {tr('run')}</span>
+        <span><Kbd>Esc</Kbd> {tr('close')}</span>
         <span class="spacer"></span>
-        <span>Type a number to go to a page</span>
+        <span>{tr('Type a number to go to a page')}</span>
       </footer>
     </div>
   {/if}

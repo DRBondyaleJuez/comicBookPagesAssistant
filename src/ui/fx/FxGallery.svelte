@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
   import { FX_GROUP_LABELS, FX_PRESETS, type FxPreset, type FxPresetGroup } from '@core/fx';
   import { drawFxPreview } from '@canvas/fx';
@@ -24,15 +25,15 @@
   };
 </script>
 
-<aside class="drawer" aria-label="Comic effects">
+<aside class="drawer" aria-label={tr('Comic effects')}>
   <header>
-    <h2>Comic effects</h2>
-    <IconButton icon={X} label="Close effects" size="sm" onclick={() => (editor.fxOpen = false)} />
+    <h2>{tr('Comic effects')}</h2>
+    <IconButton icon={X} label={tr('Close effects')} size="sm" onclick={() => (editor.fxOpen = false)} />
   </header>
   <div class="scroll">
     {#each GROUPS as group (group)}
-      <section aria-label={FX_GROUP_LABELS[group]}>
-        <h3>{FX_GROUP_LABELS[group]}</h3>
+      <section aria-label={tx(FX_GROUP_LABELS[group])}>
+        <h3>{tx(FX_GROUP_LABELS[group])}</h3>
         <p class="hint">{hint(group)}</p>
         <ul class="grid">
           {#each FX_PRESETS.filter((p) => p.group === group) as preset (preset.id)}
@@ -40,11 +41,11 @@
               <button
                 type="button"
                 class="pick"
-                aria-label="{FX_GROUP_LABELS[group]}: {preset.name}"
+                aria-label="{tx(FX_GROUP_LABELS[group])}: {tx(preset.name)}"
                 onclick={() => applyFxPreset(preset, doc, editor)}
               >
                 <canvas width="120" height="90" use:preview={preset} aria-hidden="true"></canvas>
-                <span class="name">{preset.name}</span>
+                <span class="name">{tx(preset.name)}</span>
               </button>
             </li>
           {/each}

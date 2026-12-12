@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Moon from '@lucide/svelte/icons/moon';
   import Plus from '@lucide/svelte/icons/plus';
@@ -11,6 +12,8 @@
   import { requestPersistence, type ProjectRepository, type ProjectSummary } from '@services/storage';
   import { Button, IconButton, Modal, Select, toasts } from '../components';
   import { router } from '../router.svelte';
+  import Settings from '@lucide/svelte/icons/settings';
+  import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
   import NewProjectWizard from './NewProjectWizard.svelte';
   import { isCbpmFile } from '@services/files';
@@ -134,7 +137,7 @@
 
 <div class="home">
   {#if fileDrag > 0}
-    <div class="drop-hint" aria-hidden="true"><span>Drop a .cbpm file to open it</span></div>
+    <div class="drop-hint" aria-hidden="true"><span>{tr('Drop a .cbpm file to open it')}</span></div>
   {/if}
   <header>
     <div class="brand">
@@ -159,18 +162,19 @@
           />
         </g>
       </svg>
-      <span>Comic Book Panel Manager</span>
+      <span>{tr('Comic Book Panel Manager')}</span>
     </div>
+    <IconButton icon={Settings} label={tr('App settings')} onclick={() => (appSettings.open = true)} />
     <IconButton
-      icon={theme.current === 'dark' ? Sun : Moon}
-      label={theme.current === 'dark' ? 'Light theme' : 'Dark theme'}
+      icon={theme.current === 'light' ? Moon : Sun}
+      label={theme.current === 'light' ? tr('Dark theme') : tr('Light theme')}
       onclick={() => theme.toggle()}
     />
   </header>
 
   <main>
     <div class="title-row">
-      <h1>Your comics</h1>
+      <h1>{tr('Your comics')}</h1>
       <div class="actions">
         <Button
           variant="secondary"
@@ -179,12 +183,14 @@
           disabled={opening}
           onclick={async () => openFile(await pickCbpmFile())}
         >
-          Open file…
+          {tr('Open file…')}
         </Button>
         <Button variant="secondary" size="lg" icon={Sparkles} onclick={() => void openSample(!tour.done)}>
-          Sample comic
+          {tr('Sample comic')}
         </Button>
-        <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+        <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>
+          {tr('New comic')}
+        </Button>
       </div>
     </div>
 
@@ -192,18 +198,18 @@
       <div class="toolbar">
         <label class="search">
           <Search size={15} aria-hidden="true" />
-          <span class="visually-hidden">Search projects</span>
-          <input type="search" placeholder="Search" bind:value={query} />
+          <span class="visually-hidden">{tr('Search projects')}</span>
+          <input type="search" placeholder={tr('Search')} bind:value={query} />
         </label>
         <Select
-          label="Sort by"
+          label={tr('Sort by')}
           hideLabel
           width="170px"
           bind:value={sort}
           options={[
-            { value: 'recent', label: 'Recently edited' },
-            { value: 'name', label: 'Name' },
-            { value: 'size', label: 'Size' },
+            { value: 'recent', label: tr('Recently edited') },
+            { value: 'name', label: tr('Name') },
+            { value: 'size', label: tr('Size') },
           ]}
         />
       </div>
@@ -217,7 +223,7 @@
             ondelete={() => (confirmDelete = summary)}
           />
         {:else}
-          <p class="none">No projects match “{query}”.</p>
+          <p class="none">{tr('No projects match “{0}”.', query)}</p>
         {/each}
       </div>
     {:else if projects}
@@ -263,13 +269,15 @@
             />
           </g>
         </svg>
-        <h2>Start your first comic</h2>
-        <p>Set the page size once, then lay out panels, art and lettering page by page.</p>
-        <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+        <h2>{tr('Start your first comic')}</h2>
+        <p>{tr('Set the page size once, then lay out panels, art and lettering page by page.')}</p>
+        <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>
+          {tr('New comic')}
+        </Button>
         <p class="tour-offer">
-          New here?
+          {tr('New here?')}
           <button type="button" class="link" onclick={() => void openSample(true)}>
-            Explore the sample comic with a one-minute tour
+            {tr('Explore the sample comic with a one-minute tour')}
           </button>
         </p>
       </section>
@@ -281,14 +289,18 @@
 
 <Modal
   open={confirmDelete !== null}
-  title="Delete comic?"
+  title={tr('Delete comic?')}
   width="420px"
   onclose={() => (confirmDelete = null)}
 >
-  <p>“{confirmDelete?.name}” and all its pages will be deleted. You can undo this for a few seconds.</p>
+  <p>
+    {tr('“{0}” and all its pages will be deleted. You can undo this for a few seconds.', confirmDelete?.name)}
+  </p>
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (confirmDelete = null)}>Cancel</Button>
-    <Button variant="danger" onclick={() => confirmDelete && void remove(confirmDelete)}>Delete</Button>
+    <Button variant="ghost" onclick={() => (confirmDelete = null)}>{tr('Cancel')}</Button>
+    <Button variant="danger" onclick={() => confirmDelete && void remove(confirmDelete)}>
+      {tr('Delete')}
+    </Button>
   {/snippet}
 </Modal>
 

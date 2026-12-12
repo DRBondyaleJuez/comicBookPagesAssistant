@@ -206,6 +206,8 @@ export class EditorState {
   weightOpen = $state(false);
   /** The command palette (Ctrl+K). */
   paletteOpen = $state(false);
+  /** Bumped to show or hide the pointer moved with the arrow keys (C). */
+  keyboardPointerRequest = $state(0);
   /** The keyboard shortcut cheat sheet (?). */
   shortcutsOpen = $state(false);
   /** The project settings dialog. */

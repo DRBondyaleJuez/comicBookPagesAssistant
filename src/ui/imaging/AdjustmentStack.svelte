@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -84,11 +85,11 @@
 </script>
 
 <div class="stack-panel">
-  <Button icon={Plus} size="sm" aria-haspopup="menu" onclick={openMenu}>Add adjustment</Button>
-  <ol class="stack" aria-label="Adjustments">
+  <Button icon={Plus} size="sm" aria-haspopup="menu" onclick={openMenu}>{tr('Add adjustment')}</Button>
+  <ol class="stack" aria-label={tr('Adjustments')}>
     {#each adjustments as adj, i (adj.id)}
       {@const def = ADJUSTMENT_DEFS[adj.type]}
-      {@const label = def?.label ?? adj.type}
+      {@const label = tx(def?.label ?? adj.type)}
       {@const open = expanded.includes(adj.id)}
       <li
         class="step"
@@ -121,7 +122,7 @@
             type="button"
             class="grip"
             data-grip={adj.id}
-            aria-label={`Move ${label} (arrow keys)`}
+            aria-label={tr('Move {0} (arrow keys)', label)}
             onkeydown={(e) => gripKey(e, i)}
           >
             <GripVertical size={14} aria-hidden="true" />
@@ -134,12 +135,17 @@
             {label}
           </button>
           <Toggle
-            label={`${label} on`}
+            label={tr('{0} on', label)}
             hideLabel
             checked={adj.enabled}
             onchange={(enabled) => replace(adj.id, (a) => ({ ...a, enabled }))}
           />
-          <IconButton icon={Trash2} size="sm" label={`Remove ${label}`} onclick={() => remove(adj.id)} />
+          <IconButton
+            icon={Trash2}
+            size="sm"
+            label={tr('Remove {0}', label)}
+            onclick={() => remove(adj.id)}
+          />
         </div>
         {#if open}
           <AdjustmentControls
@@ -152,13 +158,13 @@
       </li>
     {:else}
       <li class="empty">
-        No adjustments yet. Add one or pick a preset; the original image is never changed.
+        {tr('No adjustments yet. Add one or pick a preset; the original image is never changed.')}
       </li>
     {/each}
   </ol>
 </div>
 
-<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label="Add adjustment" />
+<ContextMenu bind:open={menu.open} x={menu.x} y={menu.y} items={menuItems} label={tr('Add adjustment')} />
 
 <style>
   .stack-panel {

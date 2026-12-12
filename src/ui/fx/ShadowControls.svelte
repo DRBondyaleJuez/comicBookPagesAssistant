@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { fromMm, toMm, type Shadow } from '@core/model';
   import { ColorPicker, NumberField, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -31,12 +32,12 @@
   <Toggle {label} checked={shadow !== null} onchange={(on) => onchange(on ? { ...defaults } : null)} />
   {#if shadow}
     <ColorPicker
-      label="Shadow color"
+      label={tr('Shadow color')}
       value={shadow.color}
       onchange={(color) => set({ color }, 'shadow-color')}
     />
     <Slider
-      label="Shadow opacity"
+      label={tr('Shadow opacity')}
       min={0}
       max={1}
       step={0.01}
@@ -47,7 +48,7 @@
     />
     <div class="grid">
       <NumberField
-        label="Blur"
+        label={tr('Blur')}
         {unit}
         {precision}
         min={0}
@@ -56,7 +57,7 @@
         onchange={(v) => set({ blur: Math.max(0, mm(v)) })}
       />
       <NumberField
-        label="Offset X"
+        label={tr('Offset X')}
         {unit}
         {precision}
         width="100%"
@@ -64,7 +65,7 @@
         onchange={(v) => set({ offsetX: mm(v) })}
       />
       <NumberField
-        label="Offset Y"
+        label={tr('Offset Y')}
         {unit}
         {precision}
         width="100%"

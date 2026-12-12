@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate, tr, tx } from '@ui/i18n';
   import Download from '@lucide/svelte/icons/download';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { orderedPageIds } from '@core/model';
@@ -40,10 +41,10 @@
   }
 </script>
 
-<Modal bind:open title="Version: {version.name}" width="760px" {onclose}>
+<Modal bind:open title={tr('Version: {0}', version.name)} width="760px" {onclose}>
   <div class="head">
     <label class="field">
-      <span>Name</span>
+      <span>{tr('Name')}</span>
       <input
         bind:value={name}
         onblur={rename}
@@ -51,23 +52,23 @@
       />
     </label>
     <p class="meta">
-      {new Date(version.createdAt).toLocaleString()} · {version.pageCount}
-      {version.pageCount === 1 ? 'page' : 'pages'}{version.reason ? ` · ${version.reason}` : ''}
+      {formatDate(version.createdAt)} · {version.pageCount}
+      {version.pageCount === 1 ? tr('page') : tr('pages')}{version.reason ? ` · ${tx(version.reason)}` : ''}
     </p>
   </div>
-  <p class="note">A read-only look at this version. Restoring it is one step you can undo.</p>
-  <ol class="pages" aria-label="Pages in this version">
+  <p class="note">{tr('A read-only look at this version. Restoring it is one step you can undo.')}</p>
+  <ol class="pages" aria-label={tr('Pages in this version')}>
     {#each pages as page, i (page.id)}
       <li>
-        <PageThumbnail {page} settings={record!.project.settings} label="Page {i + 1}" />
+        <PageThumbnail {page} settings={record!.project.settings} label={tr('Page {0}', i + 1)} />
         <span>{i + 1}{page.title ? ` · ${page.title}` : ''}</span>
       </li>
     {/each}
   </ol>
   {#snippet footer()}
-    <Button variant="ghost" icon={Download} onclick={() => void exportFile()}>Export as .cbpm</Button>
-    <Button variant="ghost" onclick={() => (open = false)}>Close</Button>
-    <Button variant="primary" icon={RotateCcw} onclick={onrestore}>Restore this version</Button>
+    <Button variant="ghost" icon={Download} onclick={() => void exportFile()}>{tr('Export as .cbpm')}</Button>
+    <Button variant="ghost" onclick={() => (open = false)}>{tr('Close')}</Button>
+    <Button variant="primary" icon={RotateCcw} onclick={onrestore}>{tr('Restore this version')}</Button>
   {/snippet}
 </Modal>
 

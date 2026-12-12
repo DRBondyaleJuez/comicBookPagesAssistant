@@ -1,4 +1,5 @@
 import type { Action } from 'svelte/action';
+import { tx } from '@ui/i18n';
 
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 export interface TooltipOptions {
@@ -57,7 +58,7 @@ export const tooltip: Action<HTMLElement, TooltipParam> = (node, param) => {
   const show = () => {
     if (!opts) return;
     const el = getBubble();
-    el.replaceChildren(document.createTextNode(opts.text));
+    el.replaceChildren(document.createTextNode(tx(opts.text)));
     if (opts.shortcut) {
       const k = document.createElement('kbd');
       k.textContent = opts.shortcut;

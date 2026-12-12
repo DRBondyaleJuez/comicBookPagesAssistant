@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Layers2 from '@lucide/svelte/icons/layers-2';
   import SquareSquare from '@lucide/svelte/icons/square-square';
   import Scissors from '@lucide/svelte/icons/scissors';
@@ -57,9 +58,9 @@
   }
 </script>
 
-<Panel title="Placement">
+<Panel title={tr('Placement')}>
   <div class="stack">
-    <div class="buttons" role="group" aria-label="Placement">
+    <div class="buttons" role="group" aria-label={tr('Placement')}>
       {#each MODES as m (m.value)}
         <IconButton
           icon={m.icon}
@@ -70,13 +71,18 @@
           onclick={() => set(m.value)}
         />
       {/each}
-      {#if panelName}<span class="where">{panelName}</span>{/if}
+      {#if panelName}<span class="where">{tx(panelName)}</span>{/if}
     </div>
     <p class="note">
-      {topLevel ? (mixed ? 'Mixed placements.' : hint) : 'Grouped balloons and text float.'}
+      {topLevel ? (mixed ? tr('Mixed placements.') : hint) : tr('Grouped balloons and text float.')}
     </p>
     <p class="note words" class:over={overLimit}>
-      {words} word{words === 1 ? '' : 's'}{overLimit ? ` · over the limit of ${limit} per balloon` : ''}
+      {tr(
+        '{0} word{1}{2}',
+        words,
+        words === 1 ? '' : 's',
+        overLimit ? ` ${tr('· over the limit of {0} per balloon', limit)}` : '',
+      )}
     </p>
   </div>
 </Panel>

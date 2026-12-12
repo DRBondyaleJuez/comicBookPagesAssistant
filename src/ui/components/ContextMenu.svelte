@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '@ui/i18n';
   import Check from '@lucide/svelte/icons/check';
   import { tick } from 'svelte';
   import type { MenuItem } from './menu';
@@ -13,7 +14,8 @@
     onclose?: () => void;
   }
 
-  let { open = $bindable(false), x, y, items, label = 'Context menu', onclose }: Props = $props();
+  let { open = $bindable(false), x, y, items, label: labelText = 'Context menu', onclose }: Props = $props();
+  const label = $derived(tx(labelText));
 
   let menu: HTMLDivElement | undefined = $state();
   let pos = $state({ x: 0, y: 0 });
@@ -92,16 +94,16 @@
       {#if item.kind === 'separator'}
         <div class="sep" role="separator"></div>
       {:else if item.kind === 'label'}
-        <div class="heading" role="presentation">{item.label}</div>
+        <div class="heading" role="presentation">{tx(item.label)}</div>
       {:else if item.kind === 'swatches'}
-        <div class="swatches" role="group" aria-label={item.label}>
+        <div class="swatches" role="group" aria-label={tx(item.label)}>
           {#each item.colors as color (color)}
             <button
               type="button"
               role="menuitemradio"
               class="swatch"
               aria-checked={item.selected === color}
-              aria-label="{item.label} {color}"
+              aria-label="{tx(item.label)} {color}"
               style:background={color}
               onclick={() => {
                 close();
@@ -125,7 +127,7 @@
           <span class="icon">
             {#if Icon}<Icon size={15} aria-hidden="true" />{/if}
           </span>
-          <span class="label">{item.label}</span>
+          <span class="label">{item.raw ? item.label : tx(item.label)}</span>
           {#if item.checked}<Check size={14} aria-hidden="true" />{/if}
           {#if item.shortcut}<span class="shortcut">{item.shortcut}</span>{/if}
         </button>

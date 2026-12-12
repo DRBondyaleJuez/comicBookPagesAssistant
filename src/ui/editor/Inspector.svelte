@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { localizeDecimals, tr } from '@ui/i18n';
   import {
     formatLength,
     liveArea,
@@ -46,7 +47,7 @@
   const settings = $derived(doc.project.settings);
   const pageId = $derived(editor.currentPageId);
   const live = $derived(liveArea(settings));
-  const fmt = (mm: number) => formatLength(mm, settings.unit, settings.dpi);
+  const fmt = (mm: number) => localizeDecimals(formatLength(mm, settings.unit, settings.dpi));
   const selectedElements = $derived.by(() => {
     void editor.selectedElementIds;
     void doc.project;
@@ -88,8 +89,8 @@
   });
 </script>
 
-<aside class="inspector" aria-label="Inspector">
-  <div class="tabs"><Tabs {tabs} bind:value={editor.inspectorTab} label="Inspector sections" /></div>
+<aside class="inspector" aria-label={tr('Inspector')}>
+  <div class="tabs"><Tabs {tabs} bind:value={editor.inspectorTab} label={tr('Inspector sections')} /></div>
 
   <div class="scroll">
     {#if editor.inspectorTab === 'page' && pageId}
@@ -144,39 +145,39 @@
       {#if page && !selectedElements.length && !selectedPanels.length && !selectedEdges.length}
         <BackgroundInspector {page} />
       {/if}
-      <Panel title="Page format">
+      <Panel title={tr('Page format')}>
         <dl class="facts">
-          <dt>Trim size</dt>
+          <dt>{tr('Trim size')}</dt>
           <dd>{fmt(settings.width)} × {fmt(settings.height)}</dd>
-          <dt>Bleed</dt>
+          <dt>{tr('Bleed')}</dt>
           <dd>{fmt(settings.bleed)}</dd>
-          <dt>Padding (top / bottom)</dt>
+          <dt>{tr('Padding (top / bottom)')}</dt>
           <dd>{fmt(settings.padding.top)} / {fmt(settings.padding.bottom)}</dd>
-          <dt>Padding (left / right)</dt>
+          <dt>{tr('Padding (left / right)')}</dt>
           <dd>{fmt(settings.padding.left)} / {fmt(settings.padding.right)}</dd>
-          <dt>Live area</dt>
+          <dt>{tr('Live area')}</dt>
           <dd>{fmt(live.width)} × {fmt(live.height)}</dd>
-          <dt>Gutter</dt>
+          <dt>{tr('Gutter')}</dt>
           <dd>{fmt(settings.defaultGutter)}</dd>
-          <dt>Resolution</dt>
-          <dd>{settings.dpi} DPI</dd>
-          <dt>Reading direction</dt>
-          <dd>{settings.readingDirection === 'ltr' ? 'Left to right' : 'Right to left'}</dd>
+          <dt>{tr('Resolution')}</dt>
+          <dd>{tr('{0} DPI', settings.dpi)}</dd>
+          <dt>{tr('Reading direction')}</dt>
+          <dd>{settings.readingDirection === 'ltr' ? tr('Left to right') : tr('Right to left')}</dd>
         </dl>
       </Panel>
-      <Panel title="Overlays">
+      <Panel title={tr('Overlays')}>
         <Toggle
-          label="Bleed area"
+          label={tr('Bleed area')}
           bind:checked={editor.overlays.bleed}
           onchange={() => editor.persistLayout()}
         />
         <Toggle
-          label="Live area (padding)"
+          label={tr('Live area (padding)')}
           bind:checked={editor.overlays.liveArea}
           onchange={() => editor.persistLayout()}
         />
         <Toggle
-          label="10 mm grid"
+          label={tr('10 mm grid')}
           bind:checked={editor.overlays.grid}
           onchange={() => editor.persistLayout()}
         />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate, tr, tx } from '@ui/i18n';
   import {
     SnapshotRepository,
     getDatabase,
@@ -103,27 +104,31 @@
 {#if recovery}
   <Modal
     bind:open={recoveryOpen}
-    title="Recover unsaved changes?"
+    title={tr('Recover unsaved changes?')}
     dismissible={false}
     onclose={() => void recover(false)}
   >
     <p class="text">
-      “{recovery.pending.project.name}” has changes from
-      {new Date(recovery.pending.savedAt).toLocaleString()} that were never fully saved, probably because the app
-      or the browser closed unexpectedly.
+      {tr(
+        '“{0}” has changes from {1} that were never fully saved, probably because the app or the browser closed unexpectedly.',
+        recovery.pending.project.name,
+        formatDate(recovery.pending.savedAt),
+      )}
     </p>
-    <p class="text muted">The copy you don't open is kept as a version in History, so nothing is lost.</p>
+    <p class="text muted">
+      {tr("The copy you don't open is kept as a version in History, so nothing is lost.")}
+    </p>
     {#snippet footer()}
-      <Button variant="ghost" onclick={() => void recover(false)}>Open the saved copy</Button>
-      <Button variant="primary" onclick={() => void recover(true)}>Recover changes</Button>
+      <Button variant="ghost" onclick={() => void recover(false)}>{tr('Open the saved copy')}</Button>
+      <Button variant="primary" onclick={() => void recover(true)}>{tr('Recover changes')}</Button>
     {/snippet}
   </Modal>
 {:else if session}
   <EditorShell {session} />
 {:else if failed}
-  <div class="state" role="alert">Could not open this project: {failed}</div>
+  <div class="state" role="alert">{tr('Could not open this project: {0}', tx(failed))}</div>
 {:else}
-  <div class="state" aria-busy="true">Opening…</div>
+  <div class="state" aria-busy="true">{tr('Opening…')}</div>
 {/if}
 
 <style>

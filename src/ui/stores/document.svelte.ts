@@ -9,6 +9,8 @@ import {
   type Transaction,
 } from '@core/commands';
 import type { Project } from '@core/model';
+import { tr, tx } from '@ui/i18n';
+import { announce } from '../a11y/announce.svelte';
 import { toasts } from '../components/toast.svelte';
 
 /**
@@ -65,11 +67,15 @@ export class DocumentState {
   }
 
   undo() {
+    const label = this.undoLabel;
     this.store.undo();
+    if (label) announce(tr('Undone: {0}', tx(label)));
   }
 
   redo() {
+    const label = this.redoLabel;
     this.store.redo();
+    if (label) announce(tr('Redone: {0}', tx(label)));
   }
 
   private guard<T>(fn: () => T): T | undefined {
@@ -77,7 +83,7 @@ export class DocumentState {
       return fn();
     } catch (err) {
       if (err instanceof CommandError) {
-        toasts.show(err.hint ? `${err.message}. ${err.hint}` : err.message, { kind: 'warning' });
+        toasts.show(err.hint ? `${tx(err.message)}. ${tx(err.hint)}` : err.message, { kind: 'warning' });
         return undefined;
       }
       throw err;

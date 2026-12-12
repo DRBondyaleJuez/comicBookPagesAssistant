@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX), 8.4 (history panel and snapshots) and 8.5 (PWA and performance) are done; 8.6 (i18n and accessibility) is next. The document schema is at version 14.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX), 8.4 (history panel and snapshots), 8.5 (PWA and performance) and 8.6 (Spanish, keyboard use and accessibility) are done; 8.7 (gradient fills everywhere) is next. The document schema is at version 14.
 
 ---
 
@@ -981,7 +981,7 @@ Make the app installable and fast.
 **Notes:** vite-plugin-pwa precaches the app shell, workers and bundled fonts (about 5 MB); production builds register the service worker and show a "new version" toast with Reload. The manifest's `file_handlers` open `.cbpm` files through `launchQueue` (Chrome and Edge, installed app). Icons are rendered from the favicon by `tools/icons/render-icons.mjs`. Performance: the canvas already draws only the current page; it now decodes images at the detail level the screen needs (2560 px halving down to 256 px), and decoded images live in a memory-capped LRU (`@core/perf`, 384 MB on the canvas, 96 MB for thumbnails) that never evicts images of the page being drawn. Page thumbnails draw nothing until scrolled near. `?perf` shows an overlay with FPS, draw times and cache sizes. `npm run perf` generates a 300-page, 2,000-image project and measures it: divider drag and panning keep frame p95 at one 60 Hz vsync (16.7 ms), canvas draw p95 under 1 ms, opening takes about 0.6 s. Thumbnails still render on the main thread in idle time (Konva needs the DOM); imaging, PDF, ZIP and image import already run in workers.
 
 ### 8.6 Internationalization and accessibility
-- [ ] **What it does:** English and Spanish interface, keyboard-complete workflows and screen-reader labels.
+- [x] **What it does:** English and Spanish interface, keyboard-complete workflows and screen-reader labels.
 
 **Prompt**
 ```
@@ -991,6 +991,8 @@ Add i18n and accessibility.
 - High-contrast theme variant.
 ```
 **Commit:** `feat(i18n): add English/Spanish localization, keyboard-complete workflows and a11y audit`
+
+**Notes:** The English text is the message key; the Spanish catalog is `src/ui/i18n/es.ts` (loaded only when needed). Markup uses `tr('…', args)`, where a missing translation is a type error; text built in scripts and the core (command names, toasts, errors, presets) stays English there and goes through `tx()` when shown. `tools/i18n/messages.mjs` finds that text for `tests/unit/ui/i18n.test.ts`, so a new message without Spanish fails the tests. The app starts in the browser's language; App settings (home screen, File menu, palette) has Language and Theme (dark, light, high contrast). Dates, sizes and fields follow the language, including decimal commas. On the canvas, Tab goes through panels, elements and dividers, and arrows nudge elements or move a divider. With a drawing tool, or after C, the arrows move a keyboard pointer: Enter clicks, Space starts and ends a drag, Tab jumps to nodes and handles. A live region announces undo, redo, saves and what Tab selects. axe runs in Playwright on the home screen, editor, palette, dialogs and storyboard in the three themes with no serious or critical problems; that raised the contrast of secondary text and darkened the light theme's accent. Comic content, agent-facing errors and the developer overlays stay in English.
 
 ### 8.7 Gradient fills everywhere
 - [ ] **What it does:** Like PowerPoint's shape fill: any background (page, panel, free shape, frame shape, text box, balloon, SFX) can be a solid color or a gradient, from one shared fill picker. Gradients can be linear or radial, with any number of color stops, each with its own position and transparency.

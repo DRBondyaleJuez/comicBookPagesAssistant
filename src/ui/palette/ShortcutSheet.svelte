@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import Pencil from '@lucide/svelte/icons/pencil';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import X from '@lucide/svelte/icons/x';
@@ -25,7 +26,7 @@
   /** Fixed keys include lone modifiers, which are not chords. */
   const fixedKey = (k: string) => (isMac ? MAC_MODIFIERS[k] : k === 'Mod' ? 'Ctrl' : undefined) ?? fmt(k);
   const matches = (label: string, keys: string[]) =>
-    !query.trim() || !!fuzzyMatch(query, `${label} ${keys.map(fmt).join(' ')}`);
+    !query.trim() || !!fuzzyMatch(query, `${tx(label)} ${label} ${keys.map(fmt).join(' ')}`);
 
   const groups = $derived(
     SHORTCUT_GROUPS.map((group) => ({
@@ -36,7 +37,8 @@
   const fixed = $derived(FIXED_SHORTCUTS.filter((f) => matches(f.label, f.keys)));
 
   function announce(displaced: string[]) {
-    if (displaced.length) toasts.show(`That shortcut was taken from: ${displaced.join(', ')}`);
+    if (displaced.length)
+      toasts.show(`That shortcut was taken from: ${displaced.map((l) => tx(l)).join(', ')}`);
   }
 
   function onRecordKey(e: KeyboardEvent, id: string) {
@@ -60,13 +62,13 @@
   }
 </script>
 
-<Modal bind:open={editor.shortcutsOpen} title="Keyboard shortcuts" width="820px" onclose={close}>
+<Modal bind:open={editor.shortcutsOpen} title={tr('Keyboard shortcuts')} width="820px" onclose={close}>
   <div class="top">
     <input
       class="filter"
       type="search"
-      placeholder="Search shortcuts"
-      aria-label="Search shortcuts"
+      placeholder={tr('Search shortcuts')}
+      aria-label={tr('Search shortcuts')}
       bind:value={query}
     />
     <Button
@@ -76,34 +78,38 @@
       disabled={!Object.keys(keymap.overrides).length}
       onclick={() => keymap.resetAll()}
     >
-      Reset all
+      {tr('Reset all')}
     </Button>
   </div>
-  <p class="help">Click a shortcut to change it, then press the new keys. Esc cancels.</p>
+  <p class="help">{tr('Click a shortcut to change it, then press the new keys. Esc cancels.')}</p>
   <div class="columns">
     {#each groups as { group, rows } (group)}
       <section>
-        <h3>{group}</h3>
+        <h3>{tx(group)}</h3>
         <ul>
           {#each rows as row (row.id)}
             {@const keys = keymap.keys(row.id)}
             <li class:custom={keymap.isCustom(row.id)}>
-              <span class="label">{row.label}</span>
+              <span class="label">{tx(row.label)}</span>
               <button
                 type="button"
                 class="keys"
                 class:recording={recording === row.id}
-                aria-label="{row.label}: {keys.length ? keys.map(fmt).join(' or ') : 'no shortcut'}. Change"
+                aria-label={tr(
+                  '{0}: {1}. Change',
+                  tx(row.label),
+                  keys.length ? keys.map(fmt).join(' or ') : tr('no shortcut'),
+                )}
                 onclick={() => (recording = recording === row.id ? null : row.id)}
                 onkeydown={(e) => onRecordKey(e, row.id)}
                 onblur={() => recording === row.id && (recording = null)}
               >
                 {#if recording === row.id}
-                  <span class="prompt">Press keys…</span>
+                  <span class="prompt">{tr('Press keys…')}</span>
                 {:else if keys.length}
                   {#each keys as k (k)}<Kbd>{fmt(k)}</Kbd>{/each}
                 {:else}
-                  <span class="none">None</span>
+                  <span class="none">{tr('None')}</span>
                 {/if}
                 <Pencil size={12} aria-hidden="true" />
               </button>
@@ -112,7 +118,7 @@
                   class="remove"
                   icon={X}
                   size="sm"
-                  label="Remove the shortcut for {row.label}"
+                  label={tr('Remove the shortcut for {0}', tx(row.label))}
                   onclick={() => keymap.set(row.id, [])}
                 />
               {/if}
@@ -120,7 +126,7 @@
                 <IconButton
                   icon={RotateCcw}
                   size="sm"
-                  label="Reset {row.label} to {row.keys.map(fmt).join(' or ')}"
+                  label={tr('Reset {0} to {1}', tx(row.label), row.keys.map(fmt).join(` ${tr('or')} `))}
                   onclick={() => announce(keymap.reset(row.id))}
                 />
               {/if}
@@ -131,11 +137,11 @@
     {/each}
     {#if fixed.length}
       <section>
-        <h3>Canvas</h3>
+        <h3>{tr('Canvas')}</h3>
         <ul>
           {#each fixed as row (row.label)}
             <li>
-              <span class="label">{row.label}</span>
+              <span class="label">{tx(row.label)}</span>
               <span class="keys fixed">
                 {#each row.keys as k (k)}<Kbd>{fixedKey(k)}</Kbd>{/each}
               </span>
@@ -145,7 +151,7 @@
       </section>
     {/if}
     {#if !groups.length && !fixed.length}
-      <p class="empty">No shortcut matches “{query}”.</p>
+      <p class="empty">{tr('No shortcut matches “{0}”.', query)}</p>
     {/if}
   </div>
 </Modal>

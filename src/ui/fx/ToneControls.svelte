@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import type { Tone } from '@core/model';
   import { ColorPicker, NumberField, Select, Slider, Toggle } from '../components';
 
@@ -17,17 +18,17 @@
 
 <div class="stack">
   <Select
-    label="Screen"
+    label={tr('Screen')}
     value={tone.pattern}
     options={[
-      { value: 'dots', label: 'Dots' },
-      { value: 'lines', label: 'Lines' },
-      { value: 'noise', label: 'Noise (grit)' },
+      { value: 'dots', label: tr('Dots') },
+      { value: 'lines', label: tr('Lines') },
+      { value: 'noise', label: tr('Noise (grit)') },
     ]}
     onchange={(pattern) => set({ pattern })}
   />
   <Slider
-    label="Tone value"
+    label={tr('Tone value')}
     min={0}
     max={100}
     step={1}
@@ -39,7 +40,7 @@
   />
   <div class="grid">
     <NumberField
-      label="Ruling"
+      label={tr('Ruling')}
       unit="lpi"
       min={5}
       max={150}
@@ -51,7 +52,7 @@
     />
     {#if tone.pattern !== 'noise'}
       <NumberField
-        label="Screen angle"
+        label={tr('Screen angle')}
         unit="°"
         min={-90}
         max={90}
@@ -63,15 +64,15 @@
       />
     {/if}
   </div>
-  <ColorPicker label="Ink color" value={tone.color} onchange={(color) => set({ color }, 'tone-ink')} />
+  <ColorPicker label={tr('Ink color')} value={tone.color} onchange={(color) => set({ color }, 'tone-ink')} />
   <Toggle
-    label="Paper behind the screen"
+    label={tr('Paper behind the screen')}
     checked={tone.background !== null}
     onchange={(on) => set({ background: on ? PAPER : null })}
   />
   {#if tone.background !== null}
     <ColorPicker
-      label="Paper color"
+      label={tr('Paper color')}
       value={tone.background}
       onchange={(background) => set({ background }, 'tone-paper')}
     />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
   import type { Snippet } from 'svelte';
   import IconButton from './IconButton.svelte';
@@ -16,13 +17,14 @@
 
   let {
     open = $bindable(false),
-    title,
+    title: titleText,
     width = '520px',
     dismissible = true,
     onclose,
     children,
     footer,
   }: Props = $props();
+  const title = $derived(tx(titleText));
 
   const titleId = $props.id();
   let dialog: HTMLDialogElement | undefined = $state();
@@ -55,7 +57,7 @@
     <div class="sheet">
       <header>
         <h2 id={titleId}>{title}</h2>
-        <IconButton icon={X} label="Close" size="sm" onclick={close} />
+        <IconButton icon={X} label={tr('Close')} size="sm" onclick={close} />
       </header>
       <div class="content">{@render children()}</div>
       {#if footer}<footer>{@render footer()}</footer>{/if}

@@ -23,7 +23,7 @@ async function openSample(page: import('@playwright/test').Page) {
 
 test('spread view shows the facing page, which can be edited, and onion skin', async ({ page }) => {
   await openSample(page);
-  await page.getByRole('option', { name: 'Page 2, The tower' }).click();
+  await page.getByRole('treeitem', { name: 'Page 2, The tower' }).click();
   await page.getByRole('application', { name: 'Page canvas' }).focus();
 
   // Page 1 sits alone, so page 2 faces page 3.
@@ -56,7 +56,7 @@ test('spread view shows the facing page, which can be edited, and onion skin', a
   await expect(page.getByTestId('facing-page')).toBeHidden();
 
   // Onion skin: the previous page shows faintly over the current one.
-  await page.getByRole('option', { name: 'Page 3, Static' }).click();
+  await page.getByRole('treeitem', { name: 'Page 3, Static' }).click();
   await page.getByRole('application', { name: 'Page canvas' }).focus();
   await page.keyboard.press('Shift+O');
   await expect(page.getByTestId('onion-skin')).toBeVisible();

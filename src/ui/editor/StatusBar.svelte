@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, formatDate, localizeDecimals, tr, tx } from '@ui/i18n';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CloudCheck from '@lucide/svelte/icons/cloud-check';
   import FolderSync from '@lucide/svelte/icons/folder-sync';
@@ -27,8 +28,8 @@
   const cursorText = $derived.by(() => {
     const c = editor.cursor;
     if (!c) return '–';
-    const f = (mm: number) => fromMm(mm, settings.unit, settings.dpi).toFixed(precision);
-    return `${f(c.x)}, ${f(c.y)} ${settings.unit}`;
+    const f = (mm: number) => localizeDecimals(fromMm(mm, settings.unit, settings.dpi).toFixed(precision));
+    return `${f(c.x)}${locale.current === 'es' ? ';' : ','} ${f(c.y)} ${settings.unit}`;
   });
 
   const weights = getWeightContext();
@@ -69,9 +70,9 @@
     link.state === 'paused'
       ? 'The browser needs your permission again to write the linked file. Click to allow it.'
       : link.state === 'error'
-        ? `${link.error ?? ''} Click to try again.`
+        ? `${tx(link.error ?? '')} ${tr('Click to try again.')}`
         : link.savedAt
-          ? `Linked folder. Written at ${new Date(link.savedAt).toLocaleTimeString()}. Click to write now.`
+          ? `Linked folder. Written at ${formatDate(link.savedAt, { timeStyle: 'short' })}. Click to write now.`
           : 'Linked folder: autosave also writes this file. Click to write now.',
   );
   function onLinkClick() {
@@ -81,9 +82,9 @@
 </script>
 
 <footer class="statusbar">
-  <span>{pageCount(doc.project)} pages · {doc.project.chapters.length} chapters</span>
+  <span>{tr('{0} pages · {1} chapters', pageCount(doc.project), doc.project.chapters.length)}</span>
   <span class="sep"></span>
-  <span class="mono" aria-label="Cursor position">{cursorText}</span>
+  <span class="mono" aria-label={tr('Cursor position')}>{cursorText}</span>
   <span class="sep"></span>
   <span class="mono">{Math.round((editor.zoom / PX_PER_MM_AT_100) * 100)}%</span>
   {#if words}
@@ -91,18 +92,22 @@
     <span
       class:warn={words.overPage || words.overBalloons.length > 0}
       use:tooltip={{
-        text: `Limit ${doc.project.wordLimits.page} per page, ${doc.project.wordLimits.balloon} per balloon`,
+        text: tr(
+          'Limit {0} per page, {1} per balloon',
+          doc.project.wordLimits.page,
+          doc.project.wordLimits.balloon,
+        ),
         placement: 'top',
       }}
     >
-      {words.total} words
+      {tr('{0} words', words.total)}
     </span>
   {/if}
   {#if hints.length}
     <span class="sep"></span>
     <span class="hints" data-testid="tool-hints">
       {#each hints as h (h.keys + h.text)}
-        <span><Kbd>{MODIFIER_LABELS[h.keys] ?? h.keys}</Kbd> {h.text}</span>
+        <span><Kbd>{MODIFIER_LABELS[h.keys] ?? h.keys}</Kbd> {tx(h.text)}</span>
       {/each}
     </span>
   {/if}
@@ -113,11 +118,13 @@
     class:heavy={level === 'heavy'}
     class:very-heavy={level === 'very-heavy'}
     aria-pressed={editor.weightOpen}
-    aria-label="Comic size {formatBytes(total)}{levelText[level]
-      ? ` (${levelText[level].toLowerCase()})`
-      : ''}"
+    aria-label={tr(
+      'Comic size {0}{1}',
+      formatBytes(total),
+      levelText[level] ? ` (${tx(levelText[level]).toLowerCase()})` : '',
+    )}
     use:tooltip={{
-      text: 'Comic size: data, images and fonts. Click for the weight dashboard.',
+      text: tr('Comic size: data, images and fonts. Click for the weight dashboard.'),
       placement: 'top',
     }}
     onclick={() => (editor.weightOpen = !editor.weightOpen)}
@@ -136,22 +143,22 @@
       class="link"
       class:warn={link.state === 'error'}
       class:attention={link.state === 'paused'}
-      use:tooltip={{ text: linkTip, placement: 'top' }}
+      use:tooltip={{ text: tx(linkTip), placement: 'top' }}
       onclick={onLinkClick}
       data-testid="folder-link"
     >
       <FolderSync size={12} aria-hidden="true" />
-      {linkText}
+      {tx(linkText)}
     </button>
   {/if}
   <span
     class="save"
     class:warn={session.saveState === 'error'}
-    use:tooltip={session.saveError ? { text: session.saveError, placement: 'top' } : undefined}
+    use:tooltip={session.saveError ? { text: tx(session.saveError), placement: 'top' } : undefined}
     data-testid="save-state"
   >
     <SaveIcon size={12} aria-hidden="true" />
-    {saveText[session.saveState]}
+    {tx(saveText[session.saveState])}
   </span>
 </footer>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import { histogramPath, histogramPeak, type Histogram } from '@core/imaging';
 
   let { data }: { data: Histogram | null } = $props();
@@ -18,7 +19,12 @@
 </script>
 
 <figure class="histogram">
-  <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label="Histogram of the edited image">
+  <svg
+    viewBox="0 0 {W} {H}"
+    preserveAspectRatio="none"
+    role="img"
+    aria-label={tr('Histogram of the edited image')}
+  >
     {#if paths}
       <path class="r" d={paths.r} />
       <path class="g" d={paths.g} />
@@ -27,8 +33,8 @@
     {/if}
   </svg>
   <figcaption>
-    RGB and luma{#if data && !data.total}
-      · fully transparent{/if}
+    {tr('RGB and luma')}{#if data && !data.total}
+      {tr('· fully transparent')}{/if}
   </figcaption>
 </figure>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import { untrack } from 'svelte';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
@@ -158,19 +159,19 @@
   }
 </script>
 
-<Modal bind:open title="Project settings" width="760px">
+<Modal bind:open title={tr('Project settings')} width="760px">
   <div class="body">
     <section class="general">
       <label class="field" for="{uid}-name">
-        <span>Name</span>
+        <span>{tr('Name')}</span>
         <input id="{uid}-name" bind:value={name} maxlength="200" autocomplete="off" />
       </label>
-      <Select label="Reading direction" bind:value={settings.readingDirection} options={directions} />
+      <Select label={tr('Reading direction')} bind:value={settings.readingDirection} options={directions} />
       <Toggle
         bind:checked={settings.firstPageAlone}
         label={settings.readingDirection === 'rtl'
-          ? 'Page 1 sits alone (on the left); spreads start at page 2'
-          : 'Page 1 is a right-hand page; spreads start at page 2'}
+          ? tr('Page 1 sits alone (on the left); spreads start at page 2')
+          : tr('Page 1 is a right-hand page; spreads start at page 2')}
       />
     </section>
 
@@ -178,14 +179,14 @@
 
     {#if reshaped}
       <section class="adapt" aria-labelledby="{uid}-adapt">
-        <h3 id="{uid}-adapt">How should existing pages adapt?</h3>
+        <h3 id="{uid}-adapt">{tr('How should existing pages adapt?')}</h3>
         <div class="modes" role="radiogroup" aria-labelledby="{uid}-adapt">
           {#if currentPage}
             <figure class="before">
               <span class="thumb" style:aspect-ratio="{original.width} / {original.height}">
                 <PageThumbnail page={currentPage} settings={original} />
               </span>
-              <figcaption>Now</figcaption>
+              <figcaption>{tr('Now')}</figcaption>
             </figure>
           {/if}
           {#each ADAPT_MODES as m (m)}
@@ -195,31 +196,33 @@
                 {#if previews}<PageThumbnail
                     page={previews[m]}
                     settings={draft}
-                    label="{MODES[m].title} preview"
+                    label={tr('{0} preview', tx(MODES[m].title))}
                   />{/if}
               </span>
-              <strong>{MODES[m].title}</strong>
-              <small>{MODES[m].hint}</small>
+              <strong>{tx(MODES[m].title)}</strong>
+              <small>{tx(MODES[m].hint)}</small>
             </label>
           {/each}
         </div>
-        <p class="note">Applies to all {Object.keys(doc.project.pages).length} pages as one undoable step.</p>
+        <p class="note">
+          {tr('Applies to all {0} pages as one undoable step.', Object.keys(doc.project.pages).length)}
+        </p>
       </section>
     {/if}
 
     <section aria-labelledby="{uid}-placement">
-      <h3 id="{uid}-placement">Lettering placement</h3>
+      <h3 id="{uid}-placement">{tr('Lettering placement')}</h3>
       <div class="placements">
         {#each PLACEMENT_TARGETS as t (t.value)}
           <Select label={t.label} bind:value={placement[t.value]} options={PLACEMENTS} />
         {/each}
       </div>
       <p class="note">
-        How new balloons and text sit in the panel they are placed on. Existing ones keep theirs.
+        {tr('How new balloons and text sit in the panel they are placed on. Existing ones keep theirs.')}
       </p>
       <div class="placements">
         <NumberField
-          label="Words per balloon"
+          label={tr('Words per balloon')}
           min={1}
           step={1}
           precision={0}
@@ -227,7 +230,7 @@
           onchange={(v) => (limits.balloon = Math.max(1, Math.round(v)))}
         />
         <NumberField
-          label="Words per page"
+          label={tr('Words per page')}
           min={1}
           step={10}
           precision={0}
@@ -235,10 +238,10 @@
           onchange={(v) => (limits.page = Math.max(1, Math.round(v)))}
         />
       </div>
-      <p class="note">Pages and balloons with more words than this get a warning.</p>
+      <p class="note">{tr('Pages and balloons with more words than this get a warning.')}</p>
     </section>
 
-    <section class="storage" aria-label="Storage">
+    <section class="storage" aria-label={tr('Storage')}>
       <span class="icon">
         {#if persistence === 'persistent'}
           <ShieldCheck size={18} aria-hidden="true" />
@@ -249,29 +252,29 @@
       <div class="text">
         <strong>
           {persistence === 'persistent'
-            ? 'Persistent storage'
+            ? tr('Persistent storage')
             : persistence === 'unsupported'
-              ? 'Storage persistence not supported'
-              : 'Best-effort storage'}
+              ? tr('Storage persistence not supported')
+              : tr('Best-effort storage')}
         </strong>
         <small>
           {persistence === 'persistent'
-            ? 'The browser will not clear your comics to free up space.'
-            : 'The browser may clear site data when the disk is low. Export backups regularly.'}
+            ? tr('The browser will not clear your comics to free up space.')
+            : tr('The browser may clear site data when the disk is low. Export backups regularly.')}
           {#if estimate}
-            Using {formatBytes(estimate.usage)} of {formatBytes(estimate.quota)}.
+            {tr('Using {0} of {1}.', formatBytes(estimate.usage), formatBytes(estimate.quota))}
           {/if}
         </small>
       </div>
       {#if persistence === 'best-effort'}
-        <Button size="sm" onclick={askPersistence}>Request persistent storage</Button>
+        <Button size="sm" onclick={askPersistence}>{tr('Request persistent storage')}</Button>
       {/if}
     </section>
   </div>
 
   {#snippet footer()}
-    <Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-    <Button variant="primary" disabled={!canApply} onclick={apply}>Apply</Button>
+    <Button variant="ghost" onclick={() => (open = false)}>{tr('Cancel')}</Button>
+    <Button variant="primary" disabled={!canApply} onclick={apply}>{tr('Apply')}</Button>
   {/snippet}
 </Modal>
 

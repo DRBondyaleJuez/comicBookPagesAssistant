@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import {
     adjustmentDef,
     createAdjustment,
@@ -40,7 +41,7 @@
 <div class="controls">
   {#if presets.length}
     {#key adjustment.params}
-      <Select label="Preset" value="" options={presetOptions} onchange={applyPreset} />
+      <Select label={tr('Preset')} value="" options={presetOptions} onchange={applyPreset} />
     {/key}
   {/if}
   {#each specs as spec (spec.key)}
@@ -72,7 +73,7 @@
         value={strParam(adjustment, spec.key)}
         onchange={(v) => onchange({ [spec.key]: v })}
         picking={armed}
-        pickLabel={`Pick the ${spec.label.toLowerCase()} from the image`}
+        pickLabel={tr('Pick the {0} from the image', tx(spec.label).toLowerCase())}
         onpick={() => onpick(armed ? null : { adjustmentId: adjustment.id, action: 'param', key: spec.key })}
       />
     {:else if spec.kind === 'boolean'}
@@ -91,7 +92,7 @@
       />
     {/if}
   {:else}
-    <p class="empty">No settings.</p>
+    <p class="empty">{tr('No settings.')}</p>
   {/each}
 </div>
 

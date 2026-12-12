@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Copy from '@lucide/svelte/icons/copy';
@@ -348,7 +349,12 @@
   }
 </script>
 
-<Modal bind:open title={asset ? `Edit image · ${asset.name}` : 'Edit image'} width="1240px" onclose={close}>
+<Modal
+  bind:open
+  title={asset ? tr('Edit image · {0}', asset.name) : tr('Edit image')}
+  width="1240px"
+  onclose={close}
+>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="editor" onkeydowncapture={onkeydown}>
     <div class="stage">
@@ -356,39 +362,39 @@
         <IconButton
           icon={Columns2}
           size="sm"
-          label="Compare before and after"
+          label={tr('Compare before and after')}
           active={compare}
           onclick={() => (compare = !compare)}
         />
         <IconButton
           icon={maskView ? EyeOff : Eye}
           size="sm"
-          label={maskView ? 'Show the image' : 'Show the transparency mask'}
+          label={maskView ? tr('Show the image') : tr('Show the transparency mask')}
           active={maskView}
           onclick={() => (maskView = !maskView)}
         />
         <span class="hint" role="status">
           {#if picking?.action === 'seed'}
-            Click the areas to clear. Press Esc or the button again when done.
+            {tr('Click the areas to clear. Press Esc or the button again when done.')}
           {:else if picking}
-            Click the image to pick a color (Esc cancels).
+            {tr('Click the image to pick a color (Esc cancels).')}
           {:else if maskView}
-            Mask view: white is kept, black is transparent.
+            {tr('Mask view: white is kept, black is transparent.')}
           {:else}
             {img.width} × {img.height} px
           {/if}
         </span>
         <span class="spacer"></span>
-        <IconButton icon={ZoomOut} size="sm" label="Zoom out" onclick={() => zoomStep(-1)} />
+        <IconButton icon={ZoomOut} size="sm" label={tr('Zoom out')} onclick={() => zoomStep(-1)} />
         <button
           type="button"
           class="zoom"
-          title={zoom === 'fit' ? 'Show actual pixels' : 'Fit to the window'}
+          title={zoom === 'fit' ? tr('Show actual pixels') : tr('Fit to the window')}
           onclick={() => (zoom = zoom === 'fit' ? 1 : 'fit')}
         >
-          {zoom === 'fit' ? 'Fit' : `${Math.round(scale * 100)}%`}
+          {zoom === 'fit' ? tr('Fit') : `${Math.round(scale * 100)}%`}
         </button>
-        <IconButton icon={ZoomIn} size="sm" label="Zoom in" onclick={() => zoomStep(1)} />
+        <IconButton icon={ZoomIn} size="sm" label={tr('Zoom in')} onclick={() => zoomStep(1)} />
       </div>
       <div
         class="preview"
@@ -397,7 +403,7 @@
         bind:clientHeight={stageH}
         {onwheel}
       >
-        {#if !source}<p class="loading">Loading image…</p>{/if}
+        {#if !source}<p class="loading">{tr('Loading image…')}</p>{/if}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div
           class="frame"
@@ -407,11 +413,12 @@
           style:height={`${display.height}px`}
           onclick={pick}
         >
-          {#if compare}<canvas class="before" bind:this={before} aria-label="Original image"></canvas>{/if}
+          {#if compare}<canvas class="before" bind:this={before} aria-label={tr('Original image')}
+            ></canvas>{/if}
           <canvas
             class="after"
             bind:this={canvas}
-            aria-label="Image preview"
+            aria-label={tr('Image preview')}
             style:clip-path={compare ? `inset(0 0 0 ${split}%)` : 'none'}
           ></canvas>
           {#each seeds as s, i (i)}
@@ -419,14 +426,14 @@
             ></span>
           {/each}
           {#if compare}
-            <span class="badge left">Before</span>
-            <span class="badge right">After</span>
+            <span class="badge left">{tr('Before')}</span>
+            <span class="badge right">{tr('After')}</span>
             <div
               class="divider"
               style:left={`${split}%`}
               role="slider"
               tabindex="0"
-              aria-label="Before and after divider"
+              aria-label={tr('Before and after divider')}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(split)}
@@ -446,24 +453,24 @@
       <div class="side-head">
         <Tabs
           tabs={[
-            { id: 'stack', label: 'Adjustments' },
-            { id: 'presets', label: 'Presets' },
+            { id: 'stack', label: tr('Adjustments') },
+            { id: 'presets', label: tr('Presets') },
           ]}
           bind:value={tab}
-          label="Image editor sections"
+          label={tr('Image editor sections')}
         />
         <span class="spacer"></span>
         <IconButton
           icon={Copy}
           size="sm"
-          label="Copy adjustments"
+          label={tr('Copy adjustments')}
           disabled={!draft.length}
           onclick={copyStack}
         />
         <IconButton
           icon={ClipboardPaste}
           size="sm"
-          label="Paste adjustments"
+          label={tr('Paste adjustments')}
           disabled={!editor.adjustmentClipboard}
           onclick={pasteStack}
         />
@@ -500,15 +507,15 @@
       variant="ghost"
       disabled={busy || !draft.length}
       title={hasTransparency
-        ? 'Saves the result as a new PNG with transparency and uses it here'
-        : 'Saves the result as a new image and uses it here'}
+        ? tr('Saves the result as a new PNG with transparency and uses it here')
+        : tr('Saves the result as a new image and uses it here')}
       onclick={bake}
     >
-      Bake to new asset
+      {tr('Bake to new asset')}
     </Button>
     <span class="spacer"></span>
-    <Button variant="secondary" onclick={close}>Cancel</Button>
-    <Button variant="primary" disabled={busy} onclick={apply}>Apply</Button>
+    <Button variant="secondary" onclick={close}>{tr('Cancel')}</Button>
+    <Button variant="primary" disabled={busy} onclick={apply}>{tr('Apply')}</Button>
   {/snippet}
 </Modal>
 

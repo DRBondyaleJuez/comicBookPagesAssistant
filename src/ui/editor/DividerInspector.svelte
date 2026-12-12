@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '@ui/i18n';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { removeDividers, setDividerGutter } from '@core/commands';
   import { fromMm, toMm, type LayoutEdge } from '@core/model';
@@ -33,11 +34,11 @@
   }
 </script>
 
-<Panel title={edges.length > 1 ? `${edges.length} dividers` : 'Divider'}>
+<Panel title={edges.length > 1 ? tr('{0} dividers', edges.length) : tr('Divider')}>
   <div class="stack">
     <div class="row">
       <NumberField
-        label="Gutter"
+        label={tr('Gutter')}
         {unit}
         {precision}
         min={0}
@@ -46,10 +47,12 @@
         onchange={(v) => setGutter(v)}
       />
       <Button size="sm" variant="ghost" disabled={!overridden} onclick={() => setGutter(null)}>
-        Use page gutter
+        {tr('Use page gutter')}
       </Button>
     </div>
-    <Button icon={Trash2} size="sm" variant="danger" onclick={remove}>Delete divider (merge panels)</Button>
+    <Button icon={Trash2} size="sm" variant="danger" onclick={remove}>
+      {tr('Delete divider (merge panels)')}
+    </Button>
   </div>
 </Panel>
 

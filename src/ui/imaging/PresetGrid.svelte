@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, tx } from '@ui/i18n';
   import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { BUILT_IN_PRESETS, cloneAdjustments, type StackPreset } from '@core/imaging';
@@ -83,18 +84,18 @@
     <button
       type="button"
       class="apply"
-      aria-label={`Apply preset ${preset.name}`}
+      aria-label={tr('Apply preset {0}', tx(preset.name))}
       onclick={() => onapply(cloneAdjustments(preset.adjustments))}
     >
       <span class="thumb"><canvas use:preview={preset}></canvas></span>
-      <span class="name">{preset.name}</span>
+      <span class="name">{tx(preset.name)}</span>
     </button>
     {#if !preset.builtIn}
       <span class="delete">
         <IconButton
           icon={Trash2}
           size="sm"
-          label={`Delete preset ${preset.name}`}
+          label={tr('Delete preset {0}', preset.name)}
           onclick={() => library.remove(preset.id)}
         />
       </span>
@@ -110,21 +111,21 @@
       save();
     }}
   >
-    <label class="visually-hidden" for="preset-name">Preset name</label>
-    <input id="preset-name" bind:value={name} maxlength="80" placeholder="Name this look…" />
+    <label class="visually-hidden" for="preset-name">{tr('Preset name')}</label>
+    <input id="preset-name" bind:value={name} maxlength="80" placeholder={tr('Name this look…')} />
     <Button icon={BookmarkPlus} size="sm" type="submit" disabled={!name.trim() || !adjustments.length}>
-      Save
+      {tr('Save')}
     </Button>
   </form>
 
   {#if library.presets.length}
-    <h3>My presets</h3>
-    <ul class="grid" aria-label="My presets">
+    <h3>{tr('My presets')}</h3>
+    <ul class="grid" aria-label={tr('My presets')}>
       {#each library.presets as preset (preset.id)}{@render tile(preset)}{/each}
     </ul>
   {/if}
-  <h3>Built in</h3>
-  <ul class="grid" aria-label="Built-in presets">
+  <h3>{tr('Built in')}</h3>
+  <ul class="grid" aria-label={tr('Built-in presets')}>
     {#each BUILT_IN_PRESETS as preset (preset.id)}{@render tile(preset)}{/each}
   </ul>
 </div>
