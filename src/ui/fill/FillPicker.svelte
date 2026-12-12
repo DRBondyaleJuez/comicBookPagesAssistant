@@ -21,6 +21,7 @@
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import FadeControls from './FadeControls.svelte';
   import GradientEditor from './GradientEditor.svelte';
 
   interface Props {
@@ -127,10 +128,10 @@
     buttons[next]?.focus();
   }
 
-  // The page shows handles for the radial gradient being edited.
+  // The page shows handles for the radial gradient (or image fade) being edited.
   const single = $derived(targets.length === 1 ? targets[0]! : null);
   $effect(() => {
-    if (!single || tab !== 'gradient') return;
+    if (!single || (tab !== 'gradient' && tab !== 'image')) return;
     const mine = { pageId, target: single };
     editor.fillTarget = mine;
     return () => {
@@ -208,6 +209,22 @@
           </button>
         {/each}
       </div>
+      <!-- Each image has its own framing, so transparency is edited one at a time. -->
+      {#if single && fill.type === 'image'}
+        {@const image = fill.image}
+        {#key key}
+          <FadeControls
+            {image}
+            handles
+            onchange={({ fade, ...rest }, merge) => {
+              const next = { ...image, ...rest };
+              if (fade === null) delete next.fade;
+              else if (fade) next.fade = fade;
+              set({ type: 'image', image: next }, merge && `fill-image-${merge}`);
+            }}
+          />
+        {/key}
+      {/if}
     {:else}
       <p class="hint">{tr('Import an image to use it here, or drop one on the page.')}</p>
     {/if}

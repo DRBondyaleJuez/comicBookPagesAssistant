@@ -7,9 +7,16 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Wand from '@lucide/svelte/icons/wand-sparkles';
   import { breakOutCandidates, dpiQuality, effectiveDpi, LOW_DPI } from '@core/assets';
-  import { breakOutOfPanel, setElementLayer, updateElement, updateImageElements } from '@core/commands';
+  import {
+    breakOutOfPanel,
+    setElementLayer,
+    updateElement,
+    updateImageElements,
+    updateImageFill,
+  } from '@core/commands';
   import type { ImageElement, ImageMask, PageId, PanelId, ZLayer } from '@core/model';
   import { Button, IconButton, Panel, Select, Slider } from '../components';
+  import FadeControls from '../fill/FadeControls.svelte';
   import { BLEND_OPTIONS } from '../lib/blendModes';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -114,6 +121,19 @@
       options={BLEND_OPTIONS}
       onchange={(blendMode) => patch({ blendMode })}
     />
+    {#if single}
+      <FadeControls
+        image={single.image}
+        hideOpacity
+        onchange={(change, merge) =>
+          doc.run(updateImageFill, {
+            pageId,
+            target: { kind: 'image', id: single.id },
+            patch: change,
+            merge: merge && `${merge}-${key}`,
+          })}
+      />
+    {/if}
     <div class="row">
       <span class="label">{tr('Flip')}</span>
       <IconButton

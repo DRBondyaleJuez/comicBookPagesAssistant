@@ -89,7 +89,7 @@ function drawOutline(ctx: CanvasRenderingContext2D, o: Outline, images?: ImageRe
   }
   if (filled && fillIsTranslucent(o.fill)) {
     ctx.restore();
-    drawTranslucentOutline(ctx, o);
+    drawTranslucentOutline(ctx, o, images);
     return;
   }
   if (stroke) {
@@ -127,7 +127,7 @@ function drawOutline(ctx: CanvasRenderingContext2D, o: Outline, images?: ImageRe
  * to the union of the paths, and the outline loses its inner half instead of
  * being covered.
  */
-function drawTranslucentOutline(ctx: CanvasRenderingContext2D, o: Outline) {
+function drawTranslucentOutline(ctx: CanvasRenderingContext2D, o: Outline, images?: ImageResolver) {
   const reach = o.stroke.width;
   const bounds = boundingBox(o.paths.flatMap((p) => flattenPath(p).flat()));
   const area = {
@@ -145,6 +145,12 @@ function drawTranslucentOutline(ctx: CanvasRenderingContext2D, o: Outline) {
     }
   };
   paintLayer(ctx, area, (layer) => {
+    if (o.fill.type === 'image') {
+      paintImageFill(layer, images, o.fillKey, o.fill.image, o.box);
+      layer.globalCompositeOperation = 'destination-in';
+      paintLayer(layer, area, fillAll);
+      return;
+    }
     fillAll(layer);
     layer.globalCompositeOperation = 'source-in';
     layer.fillStyle = fillStyle(layer, o.fill, o.box) ?? 'transparent';

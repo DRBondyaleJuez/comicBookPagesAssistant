@@ -130,6 +130,51 @@ export const AdjustmentSchema = z.object({
 });
 export type Adjustment = z.infer<typeof AdjustmentSchema>;
 
+export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
+export type GradientStop = z.infer<typeof GradientStopSchema>;
+
+/** 2 to 8 stops, kept in offset order. */
+const stopList = <T extends z.ZodType<{ offset: number }>>(stop: T) =>
+  z
+    .array(stop)
+    .min(2)
+    .max(8)
+    .overwrite((stops) =>
+      stops.every((s, i) => i === 0 || stops[i - 1]!.offset <= s.offset)
+        ? stops
+        : [...stops].sort((a, b) => a.offset - b.offset),
+    );
+
+/** A linear or radial gradient, relative to the box it fills. */
+const gradientShape = {
+  kind: z.enum(['linear', 'radial']),
+  /** 2 to 8 colors (alpha allowed) at offsets 0..1; kept in offset order. */
+  stops: stopList(GradientStopSchema),
+  /** Linear: direction in degrees (0 = left to right, clockwise); the gradient spans the box. */
+  angle: z.number().finite(),
+  /** Radial: the center as a fraction of the box (it may lie outside). */
+  center: z.object({ x: z.number().min(-2).max(3), y: z.number().min(-2).max(3) }),
+  /** Radial: 1 reaches the corners of the box from its middle. */
+  radius: z.number().min(0.01).max(4),
+};
+export const GradientSchema = z.object(gradientShape);
+export type Gradient = z.infer<typeof GradientSchema>;
+
+/** A gradient saved in the project by name, to reuse as a preset. */
+export const SavedGradientSchema = z.object({
+  id: GradientIdSchema,
+  name: z.string().trim().min(1).max(80),
+  gradient: GradientSchema,
+});
+export type SavedGradient = z.infer<typeof SavedGradientSchema>;
+
+export const FadeStopSchema = z.object({ offset: unitInterval, alpha: unitInterval });
+export type FadeStop = z.infer<typeof FadeStopSchema>;
+
+/** A transparency gradient over the frame an image fills: alpha 1 shows it, 0 hides it. */
+export const ImageFadeSchema = z.object({ ...gradientShape, stops: stopList(FadeStopSchema) });
+export type ImageFade = z.infer<typeof ImageFadeSchema>;
+
 /**
  * An image placed inside a frame (panel, frame shape, background) or as a free image.
  * offsetX/offsetY are fractions of the frame's bounding box measured from its center;
@@ -146,6 +191,8 @@ export const ImageFillSchema = z.object({
   opacity: unitInterval,
   blendMode: BlendModeSchema,
   adjustments: z.array(AdjustmentSchema),
+  /** Fades the image along a gradient, on top of its opacity. */
+  fade: ImageFadeSchema.optional(),
 });
 export type ImageFill = z.infer<typeof ImageFillSchema>;
 
@@ -175,40 +222,6 @@ export const ToneSchema = z.object({
   background: ColorSchema.nullable(),
 });
 export type Tone = z.infer<typeof ToneSchema>;
-
-export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
-export type GradientStop = z.infer<typeof GradientStopSchema>;
-
-/** A linear or radial gradient, relative to the box it fills. */
-const gradientShape = {
-  kind: z.enum(['linear', 'radial']),
-  /** 2 to 8 colors (alpha allowed) at offsets 0..1; kept in offset order. */
-  stops: z
-    .array(GradientStopSchema)
-    .min(2)
-    .max(8)
-    .overwrite((stops) =>
-      stops.every((s, i) => i === 0 || stops[i - 1]!.offset <= s.offset)
-        ? stops
-        : [...stops].sort((a, b) => a.offset - b.offset),
-    ),
-  /** Linear: direction in degrees (0 = left to right, clockwise); the gradient spans the box. */
-  angle: z.number().finite(),
-  /** Radial: the center as a fraction of the box (it may lie outside). */
-  center: z.object({ x: z.number().min(-2).max(3), y: z.number().min(-2).max(3) }),
-  /** Radial: 1 reaches the corners of the box from its middle. */
-  radius: z.number().min(0.01).max(4),
-};
-export const GradientSchema = z.object(gradientShape);
-export type Gradient = z.infer<typeof GradientSchema>;
-
-/** A gradient saved in the project by name, to reuse as a preset. */
-export const SavedGradientSchema = z.object({
-  id: GradientIdSchema,
-  name: z.string().trim().min(1).max(80),
-  gradient: GradientSchema,
-});
-export type SavedGradient = z.infer<typeof SavedGradientSchema>;
 
 export const GradientFillSchema = z.object({ type: z.literal('gradient'), ...gradientShape });
 export type GradientFill = z.infer<typeof GradientFillSchema>;

@@ -279,3 +279,137 @@ test('draws the same gradient on every kind of target, with transparency', async
   near(inside!, [red(135) / 2, 0, 128], 8);
   near(nearEdge!, [red(120.5) / 2, 0, 128], 10);
 });
+
+/** The color on screen at a point in page mm. */
+async function onScreen(page: Page, x: number, y: number) {
+  const p = await toScreen(page, x, y);
+  const shot = await page.screenshot({
+    clip: { x: Math.round(p.x), y: Math.round(p.y), width: 1, height: 1 },
+  });
+  return page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    return [...ctx.getImageData(0, 0, 1, 1).data];
+  }, shot.toString('base64'));
+}
+
+test('fades an image fill along a gradient, on screen and in the export', async ({ page }) => {
+  await createComic(page);
+  await addShapes(page, [
+    {
+      ...shape('el_a', 30, 40, 80, 100),
+      stroke: { color: '#111111', width: 0, dash: [] },
+      actsAsPanel: true,
+    },
+  ]);
+
+  // A plain blue picture in the library.
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(400, 400);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#0000ff';
+    ctx.fillRect(0, 0, 400, 400);
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
+    return btoa(String.fromCharCode(...bytes));
+  });
+  await page.getByRole('button', { name: 'Asset library' }).click();
+  const library = page.getByRole('complementary', { name: 'Asset library' });
+  await library
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'Blue.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await expect(library.getByText('Blue').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close asset library' }).click();
+  await settle(page);
+
+  // Chosen from the picker's Image tab, then faded from the bottom.
+  await clickAt(page, 70, 90);
+  await page.getByRole('radiogroup', { name: 'Fill' }).getByRole('radio', { name: 'Image' }).click();
+  await page.getByRole('group', { name: 'Images in this project' }).getByRole('button').first().click();
+  type Image = { opacity: number; fade?: { stops: { offset: number; alpha: number }[] } };
+  const image = async () => ((await current(page)).elements[0] as { fill: { image?: Image } }).fill.image;
+  await expect.poll(async () => !!(await image())).toBe(true);
+  await page.getByText('Transparency gradient', { exact: true }).click();
+  await expect.poll(async () => (await image())!.fade?.stops.length).toBe(2);
+
+  // Fully blue at the top, clear at the bottom, half in the middle.
+  const points: [number, number][] = [
+    [70, 40.6],
+    [70, 90],
+    [70, 139.4],
+  ];
+  const alphas = (await exported(page, points, { transparent: true })).map((p) => p[3]!);
+  expect(alphas[0]).toBeGreaterThan(250);
+  expect(Math.abs(alphas[1]! - 128)).toBeLessThan(5);
+  expect(alphas[2]).toBeLessThan(5);
+  // Over the white page that reads as blue mixed with white, on the canvas too.
+  const [, middle] = await exported(page, points);
+  near(middle!, [127, 127, 255]);
+  await stage(page).focus();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => Math.abs((await onScreen(page, 50, 90))[0]! - 127)).toBeLessThan(8);
+  near(await onScreen(page, 50, 45), [13, 13, 255], 8);
+
+  // The flat opacity multiplies the fade; a stop's opacity edits it.
+  await clickAt(page, 70, 90);
+  await page
+    .getByRole('spinbutton', { name: 'Image opacity' })
+    .or(page.getByRole('textbox', { name: 'Image opacity' }))
+    .first()
+    .fill('0.5');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await image())!.opacity).toBe(0.5);
+  const half = await exported(page, points, { transparent: true });
+  expect(Math.abs(half[0]![3]! - 127)).toBeLessThan(5);
+  expect(Math.abs(half[1]![3]! - 64)).toBeLessThan(5);
+
+  // Presets and reverse.
+  await page.getByRole('button', { name: 'Fade from the sides' }).click();
+  await expect.poll(async () => (await image())!.fade!.stops.length).toBe(4);
+  await page.getByRole('button', { name: 'Fade from the top' }).click();
+  await page.getByRole('button', { name: 'Reverse gradient' }).click();
+  await expect
+    .poll(async () => (await image())!.fade!.stops)
+    .toEqual([
+      { offset: 0.4, alpha: 1 },
+      { offset: 1, alpha: 0 },
+    ]);
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await image())!.fade!.stops[0]!.alpha).toBe(0);
+
+  // Panels and the page background fade the same way.
+  const fill = ((await current(page)).elements[0] as { fill: { image: Image } }).fill;
+  const faded = {
+    ...fill,
+    image: {
+      ...fill.image,
+      opacity: 1,
+      fade: {
+        ...linear([]),
+        type: undefined,
+        stops: [
+          { offset: 0, alpha: 0 },
+          { offset: 1, alpha: 1 },
+        ],
+      },
+    },
+  };
+  const panelId = (await current(page)).layout.panels[0]!.id;
+  await setFill(page, [{ kind: 'background' }], faded);
+  await page.evaluate(() => {
+    const w = window as unknown as FillWin;
+    w.cbpmStore.dispatch({
+      type: 'element.remove',
+      payload: { pageId: w.cbpmEditor.currentPageId, ids: ['el_a'] },
+    });
+  });
+  const { height, bleed } = await page.evaluate(
+    () => (window as unknown as FillWin).cbpmStore.project.settings,
+  );
+  const [margin] = await exported(page, [[2, height / 2]], { transparent: true });
+  expect(Math.abs(margin![3]! - ((height / 2 + bleed) / (height + bleed * 2)) * 255)).toBeLessThan(5);
+  await setFill(page, [{ kind: 'background' }], { type: 'none' });
+  await setFill(page, [{ kind: 'panel', id: panelId }], faded);
+  const [panelMiddle] = await exported(page, [[70, height / 2]], { transparent: true });
+  expect(Math.abs(panelMiddle![3]! - 128)).toBeLessThan(12);
+});

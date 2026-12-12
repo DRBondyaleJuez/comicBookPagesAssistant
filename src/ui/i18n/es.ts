@@ -1797,4 +1797,12 @@ export const labels = {
   'SFX letters take a color or a gradient': 'Las letras SFX admiten un color o un degradado',
   'Use sfx.update with a "pattern" fill to tile an image across the letters.':
     'Usa sfx.update con un relleno "pattern" para repetir una imagen en las letras.',
+  'Transparency gradient': 'Degradado de transparencia',
+  'Fade presets': 'Desvanecidos predefinidos',
+  'Opacity stops': 'Paradas de opacidad',
+  'Stop {0} opacity': 'Opacidad de la parada {0}',
+  'Fade from the bottom': 'Desvanecer desde abajo',
+  'Fade from the top': 'Desvanecer desde arriba',
+  'Fade from the sides': 'Desvanecer desde los lados',
+  'Fade from the edges': 'Desvanecer desde los bordes',
 } as const;

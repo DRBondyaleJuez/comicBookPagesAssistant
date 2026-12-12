@@ -1,31 +1,22 @@
 <script lang="ts">
   import { tr, tx } from '@ui/i18n';
-  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
-  import Plus from '@lucide/svelte/icons/plus';
   import Replace from '@lucide/svelte/icons/replace';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
   import { addGradient, removeGradient } from '@core/commands';
   import {
     GRADIENT_PRESETS,
-    MAX_STOPS,
-    MIN_STOPS,
     cssStops,
     gradientCss,
-    insertStop,
-    moveStop,
-    removeStop,
-    reverseStops,
     sameGradient,
     sampleGradient,
     swapEndColors,
   } from '@core/fill';
-  import { newId, type Gradient, type GradientStop } from '@core/model';
-  import { Button, ColorPicker, IconButton, NumberField, Select, Slider } from '../components';
+  import { newId, type Gradient } from '@core/model';
+  import { Button, ColorPicker, IconButton, Select } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
-  import AngleDial from './AngleDial.svelte';
-  import StopBar from './StopBar.svelte';
+  import GradientPlacement from './GradientPlacement.svelte';
+  import StopEditor from './StopEditor.svelte';
 
   interface Props {
     gradient: Gradient;
@@ -37,42 +28,13 @@
 
   const doc = getDocumentContext();
 
-  let picked = $state(0);
-  const selected = $derived(Math.min(picked, gradient.stops.length - 1));
-  const stop = $derived(gradient.stops[selected]!);
-
   const set = (change: Partial<Gradient>, merge?: string) => onchange({ ...gradient, ...change }, merge);
-  const setStops = (stops: GradientStop[], merge?: string) => set({ stops }, merge);
-
-  function setColor(color: string) {
-    setStops(
-      gradient.stops.map((s, i) => (i === selected ? { ...s, color } : s)),
-      `stop-color-${selected}`,
-    );
-  }
-
-  /** Adds a stop halfway to the next one (or the previous, from the last stop). */
-  function addStop() {
-    const other = gradient.stops[selected + 1] ?? gradient.stops[selected - 1]!;
-    const offset = (stop.offset + other.offset) / 2;
-    const next = insertStop(gradient.stops, { offset, color: sampleGradient(gradient.stops, offset) });
-    if (!next) return;
-    picked = next.index;
-    setStops(next.stops);
-  }
-  function deleteStop() {
-    const next = removeStop(gradient.stops, selected);
-    if (!next) return;
-    picked = Math.min(selected, next.length - 1);
-    setStops(next);
-  }
 
   // ---------- presets ----------
 
   const copy = (g: Gradient): Gradient => JSON.parse(JSON.stringify(g)) as Gradient;
   const saved = $derived(doc.project.gradients);
   function applyPreset(g: Gradient) {
-    picked = 0;
     onchange(copy(g));
   }
 
@@ -106,109 +68,34 @@
     onchange={(kind) => set({ kind })}
   />
 
-  <div>
-    <StopBar
-      stops={gradient.stops}
-      bind:selected={() => selected, (i) => (picked = i)}
-      background="linear-gradient(to right, {cssStops(gradient.stops)})"
-      label={tr('Color stops')}
-      colorOf={(s) => s.color}
-      describe={(s) => s.color}
-      sample={(offset) => ({ offset, color: sampleGradient(gradient.stops, offset) })}
-      onchange={setStops}
-    />
-    <div class="tools">
-      <IconButton
-        icon={Plus}
-        size="sm"
-        label={tr('Add stop')}
-        disabled={gradient.stops.length >= MAX_STOPS}
-        onclick={addStop}
-      />
-      <IconButton
-        icon={Trash2}
-        size="sm"
-        label={tr('Remove stop')}
-        disabled={gradient.stops.length <= MIN_STOPS}
-        onclick={deleteStop}
-      />
-      <span class="spacer"></span>
-      <IconButton
-        icon={ArrowLeftRight}
-        size="sm"
-        label={tr('Reverse gradient')}
-        onclick={() => {
-          picked = gradient.stops.length - 1 - selected;
-          setStops(reverseStops(gradient.stops));
-        }}
-      />
+  <StopEditor
+    stops={gradient.stops}
+    background="linear-gradient(to right, {cssStops(gradient.stops)})"
+    label={tr('Color stops')}
+    colorOf={(s) => s.color}
+    describe={(s) => s.color}
+    sample={(offset) => ({ offset, color: sampleGradient(gradient.stops, offset) })}
+    onchange={(stops, merge) => set({ stops }, merge)}
+  >
+    {#snippet tools()}
       <IconButton
         icon={Replace}
         size="sm"
         label={tr('Swap end colors')}
-        onclick={() => setStops(swapEndColors(gradient.stops))}
+        onclick={() => set({ stops: swapEndColors(gradient.stops) })}
       />
-    </div>
-  </div>
+    {/snippet}
+    {#snippet value(stop, index, setStop)}
+      <ColorPicker
+        alpha
+        label={tr('Stop {0} color', index + 1)}
+        value={stop.color}
+        onchange={(color) => setStop({ ...stop, color })}
+      />
+    {/snippet}
+  </StopEditor>
 
-  <ColorPicker alpha label={tr('Stop {0} color', selected + 1)} value={stop.color} onchange={setColor} />
-  <NumberField
-    label={tr('Stop position')}
-    unit="%"
-    min={0}
-    max={100}
-    step={5}
-    precision={0}
-    value={Math.round(stop.offset * 100)}
-    onchange={(v) => {
-      const next = moveStop(gradient.stops, selected, v / 100);
-      picked = next.index;
-      setStops(next.stops);
-    }}
-  />
-
-  {#if gradient.kind === 'linear'}
-    <AngleDial value={gradient.angle} onchange={(angle, merge) => set({ angle }, merge)} />
-  {:else}
-    <div class="grid">
-      <NumberField
-        label={tr('Center X')}
-        unit="%"
-        min={-100}
-        max={200}
-        step={5}
-        precision={0}
-        width="100%"
-        value={Math.round(gradient.center.x * 100)}
-        onchange={(x) => set({ center: { ...gradient.center, x: x / 100 } })}
-      />
-      <NumberField
-        label={tr('Center Y')}
-        unit="%"
-        min={-100}
-        max={200}
-        step={5}
-        precision={0}
-        width="100%"
-        value={Math.round(gradient.center.y * 100)}
-        onchange={(y) => set({ center: { ...gradient.center, y: y / 100 } })}
-      />
-    </div>
-    <Slider
-      label={tr('Gradient radius')}
-      unit="%"
-      min={1}
-      max={200}
-      step={1}
-      defaultValue={100}
-      value={Math.round(gradient.radius * 100)}
-      oninput={(v) => set({ radius: v / 100 }, 'gradient-radius')}
-      onchange={(v) => set({ radius: v / 100 }, 'gradient-radius')}
-    />
-    {#if handles}
-      <p class="hint">{tr('Drag the center and the circle’s dot on the page to place the gradient.')}</p>
-    {/if}
-  {/if}
+  <GradientPlacement {gradient} {handles} onchange={set} />
 
   <div class="presets" role="group" aria-label={tr('Gradient presets')}>
     {#each GRADIENT_PRESETS as p (p.id)}
@@ -277,24 +164,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  .tools {
-    display: flex;
-    gap: var(--space-2);
-  }
-  .spacer {
-    flex: 1;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
-  }
-  .hint {
-    margin: 0;
-    font-size: var(--text-sm);
-    line-height: 1.45;
-    color: var(--color-text-muted);
   }
   .presets {
     display: grid;

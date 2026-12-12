@@ -8,6 +8,7 @@ import {
   BlendModeSchema,
   ElementIdSchema,
   FillSchema,
+  ImageFadeSchema,
   ImageFillSchema,
   ImageMaskSchema,
   ImageTargetSchema,
@@ -128,7 +129,10 @@ export const updateImageFill = defineCommand({
       flipY: true,
       opacity: true,
       blendMode: true,
-    }).partial(),
+    })
+      .partial()
+      /** A transparency gradient, or null to remove it. */
+      .extend({ fade: ImageFadeSchema.nullable().optional() }),
     /** A crop session or a slider drag: one undo step. */
     merge: z.string().optional(),
     label: z.string().optional(),
@@ -138,7 +142,10 @@ export const updateImageFill = defineCommand({
   apply: (draft, { pageId, target, patch }) => {
     const holder = fillHolder(requirePage(draft, pageId), target);
     if (holder.fill.type !== 'image') throw new CommandError('no-image', 'There is no image to adjust');
-    Object.assign(holder.fill.image, patch);
+    const { fade, ...rest } = patch;
+    Object.assign(holder.fill.image, rest);
+    if (fade === null) delete holder.fill.image.fade;
+    else if (fade) holder.fill.image.fade = fade;
   },
 });
 

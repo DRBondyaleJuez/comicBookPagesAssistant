@@ -1,3 +1,5 @@
+import { applyFade, type FadeCache } from './fade';
+import { paintLayer } from './gradient';
 import type { Adjustment, AssetId, AssetRef, ImageFill, Rect } from '@core/model';
 import { placeImage } from '@core/geometry';
 import { activeAdjustments } from '@core/imaging';
@@ -244,9 +246,14 @@ export interface ImageResolver {
   source(assetId: AssetId, adjustments?: readonly Adjustment[], shownPx?: number): CanvasImageSource | null;
   /** The fill to draw for a target id, so a live crop shows before it is committed. */
   fill(targetId: string, fill: ImageFill): ImageFill;
+  /** Keeps faded images between redraws (the editor); exports mask them as they draw. */
+  fades?: FadeCache;
 }
 
 export const IMAGE_PLACEHOLDER = '#b9b2a6';
+
+/** How faint the parts of an image outside its frame are in crop mode. */
+const GHOST_ALPHA = 0.38;
 
 type Native = CanvasRenderingContext2D;
 
@@ -260,7 +267,8 @@ export const nativeContext = (ctx: { _context: unknown }) => ctx._context as Nat
 
 /**
  * Paints an image fill into the current clip of `ctx`, covering `frame` as
- * its transform says. Shows a placeholder until the image is decoded.
+ * its transform says, with its fade. Shows a placeholder until the image is
+ * decoded. `ghost` draws the whole image faintly, without the fade (crop mode).
  */
 export function paintImageFill(
   ctx: Native,
@@ -268,7 +276,7 @@ export function paintImageFill(
   targetId: string,
   base: ImageFill,
   frame: Rect,
-  alpha = 1,
+  ghost = false,
 ) {
   const fill = images?.fill(targetId, base) ?? base;
   const asset = images?.asset(fill.assetId);
@@ -281,14 +289,28 @@ export function paintImageFill(
     ctx.restore();
     return;
   }
-  const p = placeImage(fill, asset, frame);
-  ctx.globalAlpha *= fill.opacity * alpha;
+  ctx.globalAlpha *= fill.opacity * (ghost ? GHOST_ALPHA : 1);
   if (fill.blendMode !== 'normal') ctx.globalCompositeOperation = fill.blendMode as GlobalCompositeOperation;
+  const place = placeImage(fill, asset, frame);
+  const { fade } = fill;
+  if (!fade || ghost) drawPlaced(ctx, source, place);
+  else {
+    const paint = (layer: Native) => {
+      layer.save();
+      drawPlaced(layer, source, place);
+      layer.restore();
+      applyFade(layer, fade, frame);
+    };
+    if (!images?.fades?.draw(ctx, targetId, source, fill, frame, paint)) paintLayer(ctx, frame, paint);
+  }
+  ctx.restore();
+}
+
+function drawPlaced(ctx: Native, source: CanvasImageSource, p: ReturnType<typeof placeImage>) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.translate(p.cx, p.cy);
   ctx.rotate((p.rotation * Math.PI) / 180);
   ctx.scale(p.flipX ? -1 : 1, p.flipY ? -1 : 1);
   ctx.drawImage(source, -p.width / 2, -p.height / 2, p.width, p.height);
-  ctx.restore();
 }

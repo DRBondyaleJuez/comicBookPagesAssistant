@@ -22,6 +22,7 @@ import {
   type Project,
   type Rect,
 } from '@core/model';
+import { FadeCache } from './fade';
 import { cropHandles, type CropView } from './cropHandles';
 import { buildElement, traceShape } from './elements';
 import { addBridges, applyPanelClip, pageLook, panelNodes, panelPolygons, sheetNodes } from './page';
@@ -246,6 +247,7 @@ export class Renderer {
         ? this.imageLoader.getAdjusted(asset.hash, adjustments, asset.width, need)
         : this.imageLoader.get(asset.hash, need);
     },
+    fades: new FadeCache(),
     fill: (targetId, fill) => (this.crop && this.crop.targetId === targetId ? this.crop.fill : fill),
   };
   /** A layout shown instead of the page's while a divider is dragged. */
@@ -363,6 +365,7 @@ export class Renderer {
     this.unsubscribe();
     this.unsubscribeFonts();
     this.imageLoader?.dispose();
+    this.images.fades?.clear();
     this.stage.destroy();
     this.elementNodes.clear();
   }
@@ -983,7 +986,7 @@ export class Renderer {
             n.translate(pivot.x, pivot.y);
             n.rotate((crop.rotation * Math.PI) / 180);
             n.translate(-pivot.x, -pivot.y);
-            paintImageFill(n, images, crop.targetId, crop.fill, crop.frame, 0.38);
+            paintImageFill(n, images, crop.targetId, crop.fill, crop.frame, true);
             n.restore();
           },
         }),

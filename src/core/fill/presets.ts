@@ -70,9 +70,10 @@ export function fillCss(fill: Fill | SfxFill): string | undefined {
   return fill.type === 'gradient' ? gradientCss(fill) : (fillSampleColor(fill) ?? undefined);
 }
 
-/** Whether what lies behind a fill can show through it (images count as opaque until drawn). */
+/** Whether what lies behind a fill can show through it (transparent pixels of an image itself don't count). */
 export function fillIsTranslucent(fill: Fill): boolean {
   if (fill.type === 'color') return colorAlpha(fill.color) < 1;
+  if (fill.type === 'image') return fill.image.opacity < 1 || !!fill.image.fade;
   if (fill.type === 'gradient') return fill.stops.some((s) => colorAlpha(s.color) < 1);
   return false;
 }

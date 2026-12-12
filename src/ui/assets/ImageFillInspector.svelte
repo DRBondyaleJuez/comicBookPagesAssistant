@@ -8,7 +8,7 @@
   import { dpiQuality, effectiveDpi, imageTargetFrame, LOW_DPI } from '@core/assets';
   import { setImageFill, updateImageFill } from '@core/commands';
   import type { ImageFill, ImageTarget, PageId } from '@core/model';
-  import { Button, Panel, Select, Slider } from '../components';
+  import { Button, Panel, Select } from '../components';
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getElementActionsContext } from '../editor/elementActions';
@@ -60,17 +60,6 @@
           )}{:else if quality === 'fair'}{tr("· below the project's {0}", settings.dpi)}{/if}
       </p>
     {/if}
-    <Slider
-      label={tr('Image opacity')}
-      min={0}
-      max={1}
-      step={0.01}
-      precision={2}
-      defaultValue={1}
-      value={image.opacity}
-      oninput={(opacity) => patch({ opacity }, 'opacity')}
-      onchange={(opacity) => patch({ opacity }, 'opacity')}
-    />
     <Select
       label={tr('Image blend mode')}
       value={image.blendMode}

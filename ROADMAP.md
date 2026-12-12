@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX), 8.4 (history panel and snapshots), 8.5 (PWA and performance), 8.6 (Spanish, keyboard use and accessibility) and 8.7 (gradient fills everywhere) are done; 8.8 (transparency gradients on image fills) is next. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is next. The document schema is at version 15.
 
 ---
 
@@ -1013,7 +1013,7 @@ Generalize gradient fills and give every fill the same picker.
 **Notes:** Schema 15: one `Gradient` (linear or radial, 2–8 stops with alpha, angle, center, radius) replaces the old two-color gradient and the SFX stops, text boxes gain a background `fill`, and the project keeps saved `gradients`. The math and the 12 built-in presets are in `@core/fill`; `src/canvas/gradient.ts` draws them for the editor, export and raster thumbnails, and the SVG sketch uses the same geometry. A radius of 1 reaches the corners of the box from its middle. Agents use `fill.set` (any mix of `background`, `panel` and `element` targets) and `gradient.add` / `rename` / `remove`. The shared `FillPicker` replaces the old fill controls for panels, shapes, text boxes, balloons, SFX (image = tiled pattern) and the page, and also has a Tone tab for screentones; solid colors can be translucent too. With a radial gradient open, its center and radius can be dragged on the page. Merge keys containing `drag:` make a whole pointer drag one undo step however long it pauses. Balloons with a translucent fill are drawn in layers so the outline's inner half never shows through; the bridge between linked balloons still assumes an opaque fill. Transparent exports leave out page colors and gradients.
 
 ### 8.8 Transparency gradients on image fills
-- [ ] **What it does:** Fade an image that is the background of a shape, a panel or the page from opaque to transparent along a gradient, the way PowerPoint fades a picture's transparency, plus a flat transparency slider.
+- [x] **What it does:** Fade an image that is the background of a shape, a panel or the page from opaque to transparent along a gradient, the way PowerPoint fades a picture's transparency, plus a flat transparency slider.
 
 **Prompt**
 ```
@@ -1027,7 +1027,7 @@ Add a transparency mask to image fills.
 ```
 **Commit:** `feat(fill): add transparency gradients and opacity for image fills on shapes, panels and backgrounds`
 
-**Notes:** Depends on 8.7 for the stop editor and the fill model. Elements already have an opacity; this adds a per-image gradient that the element opacity cannot express.
+**Notes:** `ImageFill` already had a flat `opacity`, so it stays the only opacity and the new optional field is just `fade` (no new schema version; files without it are unchanged). Fade math and the four presets are in `@core/fill/fade.ts`, sharing the gradient geometry of 8.7. `image.updateFill` takes `fade` in its patch (null removes it) and `fill.set` takes whole image fills. `paintImageFill` applies the mask, so panels, shapes, balloons, the page background, floating images, thumbnails and exports all fade the same way; the editor keeps masked copies in `FadeCache` (`src/canvas/fade.ts`), and exports mask as they draw. The fade belongs to the frame, not the picture: cropping moves the image under it. The controls are under Image in the fill picker when one item is selected, and in the image inspector for floating images. An image in a balloon covers the body, not the tail (as before).
 
 ---
 
