@@ -7,7 +7,15 @@ Lets AI agents such as Claude Code plan, lay out and letter comics. It offers th
 
 ## Set up
 
-Build it once (Node 20.19 or newer), and again after updating the project:
+It needs Node 20.19 or newer. There are two ways to get it.
+
+**As a package**, without the rest of the project. `npm run pack:mcp` makes `comic-panels-mcp-<version>.tgz`, which you can keep anywhere or copy to another computer. Add it to your agent with its full path. For Claude Code:
+
+```bash
+claude mcp add --scope user comic-panels -- npx -y "C:/path/to/comic-panels-mcp-1.0.0.tgz"
+```
+
+**From this project.** Build it once, and again after updating the project:
 
 ```bash
 npm install
@@ -38,6 +46,8 @@ Other MCP clients take the same command in their configuration file:
   }
 }
 ```
+
+If you use the app from a website instead of your own computer, add `--origin` and the site's address at the end of the command, such as `--origin https://someone.github.io`.
 
 ## Work live
 

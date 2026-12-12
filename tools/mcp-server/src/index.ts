@@ -1,13 +1,12 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { APP_VERSION } from '@core/version';
 import { UsageError, parseArgs } from '../../shared/args';
 import { Bridge } from './bridge';
 import { ComicServer } from './server';
 
-const VERSION = '0.1.0';
-
 const HELP = `MCP server for Comic Book Panel Manager. An MCP client starts it; it talks over standard input and output.
 
-  node tools/mcp-server/dist/index.js [options]
+  comic-panels-mcp [options]        (or: node tools/mcp-server/dist/index.js [options])
 
   --file <path>     Open a .cbpm file right away (file mode)
   --port <n>        The port the app connects to (default: the first free one from 17870 to 17874)
@@ -44,7 +43,7 @@ async function start() {
     return;
   }
   const bridge = new Bridge(sockets);
-  const comics = new ComicServer(bridge, VERSION);
+  const comics = new ComicServer(bridge, APP_VERSION);
   if (typeof options.file === 'string') await comics.openFile(options.file);
 
   const listening = await bridge.start();

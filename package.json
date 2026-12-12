@@ -1,7 +1,7 @@
 {
   "name": "comic-book-panel-manager",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "bin": {
@@ -22,10 +22,13 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e:dist": "playwright test -c playwright.dist.config.ts",
     "perf": "node -e \"process.env.PERF='1'; require('child_process').execSync('npx playwright test tests/e2e/perf.spec.ts --project=chromium --reporter=line', { stdio: 'inherit', env: process.env })\"",
     "e2e": "playwright test --project=chromium",
     "e2e:firefox": "playwright test --project=firefox",
     "visual": "playwright test --project=visual",
+    "pack:mcp": "npm run build:tools && npm pack ./tools/mcp-server",
+    "release": "commit-and-tag-version",
     "visual:update": "playwright test --project=visual --update-snapshots"
   },
   "devDependencies": {
@@ -39,6 +42,7 @@
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
+    "commit-and-tag-version": "^13.6.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-svelte": "^3.24.1",

@@ -99,3 +99,16 @@ test('a comic is saved as a file from its card, and a chapter exported from its 
   await page.getByRole('menuitem', { name: 'Save a copy as .cbpm' }).click();
   expect((await download).suggestedFilename()).toBe('Moon Harbor.cbpm');
 });
+
+test('About shows the version, from the home screen and the editor', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'About' }).click();
+  await expect(page.getByTestId('app-version')).toHaveText(/^Version \d+\.\d+\.\d+$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('app-version')).toBeHidden();
+
+  await createComic(page);
+  await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('menuitem', { name: 'About' }).click();
+  await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible();
+});

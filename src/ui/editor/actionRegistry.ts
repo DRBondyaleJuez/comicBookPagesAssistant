@@ -37,6 +37,8 @@ import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ProjectSession } from '../stores/session.svelte';
 import { tr, tx } from '@ui/i18n';
+import Info from '@lucide/svelte/icons/info';
+import { about } from '../about/about.svelte';
 import { appSettings } from '../settings/settingsState.svelte';
 import { theme } from '../theme/theme.svelte';
 import { router } from '../router.svelte';
@@ -467,6 +469,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     icon: Settings,
     keywords: 'language idioma español english theme preferences',
     run: () => (appSettings.open = true),
+  });
+  add({
+    id: 'app.about',
+    label: 'About',
+    group: 'View',
+    icon: Info,
+    keywords: 'version license help',
+    run: () => (about.open = true),
   });
   for (const [axis, label] of [
     ['horizontal', 'Add a horizontal guide'],

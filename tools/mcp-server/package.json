@@ -1,0 +1,27 @@
+{
+  "name": "comic-panels-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Comic Book Panel Manager: lets AI agents plan, lay out and letter comics, in the open app or in .cbpm files.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "comic-panels-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DRBondyaleJuez/comicBookPagesAssistant.git",
+    "directory": "tools/mcp-server"
+  },
+  "keywords": [
+    "mcp",
+    "comics",
+    "lettering",
+    "page-layout"
+  ]
+}

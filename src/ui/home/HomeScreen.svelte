@@ -28,6 +28,8 @@
   import { Button, IconButton, Modal, Select, toasts } from '../components';
   import { router } from '../router.svelte';
   import Settings from '@lucide/svelte/icons/settings';
+  import Info from '@lucide/svelte/icons/info';
+  import { about } from '../about/about.svelte';
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
   import { saveCopy } from '../files/saveCopy';
@@ -211,6 +213,7 @@
       onclick={() => (agentLink.dialogOpen = true)}
     />
     <IconButton icon={Settings} label={tr('App settings')} onclick={() => (appSettings.open = true)} />
+    <IconButton icon={Info} label={tr('About')} onclick={() => (about.open = true)} />
     <IconButton
       icon={theme.current === 'light' ? Moon : Sun}
       label={theme.current === 'light' ? tr('Dark theme') : tr('Light theme')}

@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints and press **Sample comic** for a tour. The [user guide](docs/user-guide.md) covers the rest.
+Comics are stored in your browser for the address you open, so keep using the same one. Open the address it prints and press **Sample comic** for a tour. The [user guide](docs/user-guide.md) covers the rest.
 
 ## Work with an AI agent
 
@@ -56,7 +56,7 @@ Folder access and opening files from the desktop need features only Chromium bro
 
 ## Development
 
-[CLAUDE.md](CLAUDE.md) explains how the code is organized, and [ROADMAP.md](ROADMAP.md) what was built and why.
+[CLAUDE.md](CLAUDE.md) explains how the code is organized, [ROADMAP.md](ROADMAP.md) what was built and why, and [docs/releasing.md](docs/releasing.md) how to make a new version.
 
 | Script                            | What it does                                                                 |
 | --------------------------------- | ---------------------------------------------------------------------------- |
@@ -68,6 +68,7 @@ Folder access and opening files from the desktop need features only Chromium bro
 | `npm test`                        | Unit tests                                                                   |
 | `npm run e2e`                     | Browser tests                                                                |
 | `npm run visual`                  | Compare rendered pages with the saved pictures                               |
+| `npm run e2e:dist`                | Build the site for a subfolder and test it, offline too                      |
 | `npm run perf`                    | Measure a 300-page comic ([results](docs/perf.md))                           |
 | `npm run docs:api`                | Write the API reference in `docs/agent`                                      |
 | `npm run docs:images`             | Take the pictures in `docs/images` again                                     |

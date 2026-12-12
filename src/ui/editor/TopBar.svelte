@@ -28,6 +28,8 @@
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { router } from '../router.svelte';
   import { getSessionContext } from '../stores/session.svelte';
+  import Info from '@lucide/svelte/icons/info';
+  import { about } from '../about/about.svelte';
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
   import { agentLink } from '../agent/agentLink.svelte';
@@ -176,6 +178,8 @@
       disabled: editor.view !== 'canvas',
       run: () => tour.start(),
     },
+    { kind: 'separator' },
+    { label: 'About', icon: Info, run: () => (about.open = true) },
   ]);
   let viewMenu = $state({ open: false, x: 0, y: 0 });
   let letteringMenu = $state({ open: false, x: 0, y: 0 });

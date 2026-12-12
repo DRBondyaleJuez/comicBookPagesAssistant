@@ -2,6 +2,7 @@
   import { ProjectRepository, getDatabase } from '@services/storage';
   import { Toaster } from '@ui/components';
   import LiveRegion from '@ui/a11y/LiveRegion.svelte';
+  import AboutDialog from '@ui/about/AboutDialog.svelte';
   import AppSettingsDialog from '@ui/settings/AppSettingsDialog.svelte';
   import Gallery from '@ui/dev/Gallery.svelte';
   import EditorRoute from '@ui/editor/EditorRoute.svelte';
@@ -45,6 +46,7 @@
 {/if}
 {#if !showGallery}
   <AppSettingsDialog />
+  <AboutDialog />
   <AgentDialog />
   <Toaster />
 {/if}

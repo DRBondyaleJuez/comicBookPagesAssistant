@@ -4,7 +4,7 @@
  */
 import type { ChangeEvent } from '@core/commands';
 import { allElementIds, type Project } from '@core/model';
-import { APP_VERSION } from '@services/files';
+import { APP_VERSION } from '@core/version';
 import { toasts } from '../components/toast.svelte';
 
 export interface ErrorReport {

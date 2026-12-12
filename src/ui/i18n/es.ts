@@ -99,6 +99,15 @@ export const markup = {
   'Use for new {0} balloons': 'Usar en los nuevos globos: {0}',
   'Using {0} of {1}.': 'Usando {0} de {1}.',
   'Version: {0}': 'Versión: {0}',
+  'Version {0}': 'Versión {0}',
+  About: 'Acerca de',
+  'User guide': 'Guía de uso (en inglés)',
+  'Source code': 'Código fuente',
+  'Licenses of the parts it uses': 'Licencias de los componentes que usa',
+  'Plan, lay out and letter comic pages. Your comics stay in this browser, on this computer.':
+    'Planifica, compone y rotula páginas de cómic. Tus cómics se quedan en este navegador, en este ordenador.',
+  'Free software under the {0} license: you can use, study, share and improve it. It comes without any warranty.':
+    'Software libre con licencia {0}: puedes usarlo, estudiarlo, compartirlo y mejorarlo. Se ofrece sin ninguna garantía.',
   'Vertical align: {0}': 'Alineación vertical: {0}',
   'Your export settings ({0})': 'Tus ajustes de exportación ({0})',
   'page {0}': 'página {0}',

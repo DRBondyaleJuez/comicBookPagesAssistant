@@ -5,7 +5,13 @@ import { defineConfig } from 'vitest/config';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
+/** The folder of the site the app is served from: "/" unless BASE_PATH says otherwise. */
+const base = `${(process.env.BASE_PATH ?? '').replace(/\/+$/, '')}/`;
+
 export default defineConfig({
+  base,
+  // The libraries and fonts in the app ask for their licenses to come along (see the About dialog).
+  build: { license: { fileName: 'licenses.txt' } },
   plugins: [
     svelte(),
     VitePWA({
@@ -20,8 +26,8 @@ export default defineConfig({
         theme_color: '#1b1a22',
         background_color: '#f2e9dc',
         display: 'standalone',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -31,7 +37,7 @@ export default defineConfig({
         // Double-clicking a .cbpm file opens it in the installed app (Chrome and Edge).
         file_handlers: [
           {
-            action: '/',
+            action: base,
             accept: { 'application/x-cbpm+zip': ['.cbpm'] },
           },
         ],
@@ -39,9 +45,9 @@ export default defineConfig({
       } as Record<string, unknown>,
       workbox: {
         // The app shell, workers and the bundled fonts: everything works offline.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,txt,woff,woff2,wasm}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        navigateFallback: '/index.html',
+        navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
       },
     }),

@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 (quality and release) is in progress: 10.1 to 10.3 are done. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 is done (10.1–10.4): end-to-end and visual tests, performance and robustness, documentation, and versioned releases. The app is used locally, so it is not deployed. The document schema is at version 15.
 
 ---
 
@@ -1165,7 +1165,7 @@ Write documentation.
 **Notes:** `docs/user-guide.md` and `README.md` use 14 pictures that `npm run docs:images` takes from the app (`tests/docs`, with art drawn for this project in `art.ts`, so it can be published). The moving one is an animated PNG rather than a GIF: it keeps the colors, and every current browser and GitHub play it. `tests/unit/docs.test.ts` checks that links, headings and pictures exist, that every picture is used, and that the guide's shortcut tables match the keymap; the examples in the agent guide were already run by a test. The license is GPL-3.0 (`LICENSE`). Only Chrome and Edge are marked as tested in the README, because Firefox and Safari have not been tried. Writing the guide turned up three menu entries still marked as coming in a later phase (starting a comic from a layout template, exporting a chapter from its menu, saving a comic as `.cbpm` from its card); they work now, in a commit of their own.
 
 ### 10.4 Deployment and release
-- [ ] **What it does:** Publishes the static app (for example on GitHub Pages), versions releases and adds a changelog.
+- [x] **What it does:** Publishes the static app (for example on GitHub Pages), versions releases and adds a changelog.
 
 **Prompt**
 ```
@@ -1175,6 +1175,8 @@ Set up releases.
 - Package the MCP server as an npm-runnable bin (npx) with its own README.
 ```
 **Commit:** `ci: add GitHub Pages deployment, versioned releases and changelog`
+
+**Notes:** The app is used locally, so there is no GitHub Pages deployment or release workflow. The build can still be served from a folder of a site (`BASE_PATH`), and `npm run e2e:dist` tests that build: it loads, installs and works offline. The version lives in `package.json`; `src/core/version.ts` passes it to the About dialog, `.cbpm` manifests, error reports and the MCP server. `npm run release` (commit-and-tag-version, the maintained successor of standard-version) raises it in the three package files, writes `CHANGELOG.md` and tags; the first version has not been made yet (`docs/releasing.md`). `npm run pack:mcp` packs the MCP server for `npx`; it is not published to npm. The licenses of the bundled libraries and fonts travel with the app (`licenses.txt`) and the tools (`THIRD-PARTY-LICENSES.txt`).
 
 ---
 

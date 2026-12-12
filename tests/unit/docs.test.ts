@@ -8,6 +8,7 @@ const PAGES = [
   'docs/user-guide.md',
   'docs/agent/README.md',
   'docs/perf.md',
+  'docs/releasing.md',
   'tools/cli/README.md',
   'tools/mcp-server/README.md',
 ];
