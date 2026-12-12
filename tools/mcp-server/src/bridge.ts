@@ -1,6 +1,5 @@
 /** The server's end of the live connection: a WebSocket on this computer only, with one paired app. */
-import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { WebSocketServer, type WebSocket } from 'ws';
+import type { WebSocket } from 'ws';
 import { ApiError, type ApiErrorInfo } from '@core/api';
 import {
   AGENT_PATH,
@@ -15,13 +14,11 @@ import {
   type AppMessage,
   type ServerMessage,
 } from '@core/bridge';
+import { LocalSocket, type SocketOptions } from './socket';
 
 /** Exports of long comics take a while. */
 const CALL_TIMEOUT_MS = 10 * 60_000;
 const PAIR_TIMEOUT_MS = 5000;
-const PING_MS = 20_000;
-/** Images and exports travel as data URLs. */
-const MAX_MESSAGE_BYTES = 512 * 1024 * 1024;
 
 interface Waiting {
   resolve(value: unknown): void;
@@ -33,7 +30,6 @@ interface Waiting {
 class AppConnection {
   readonly nonce = randomHex();
   appNonce: string | null = null;
-  alive = true;
   /** Resolved with the app's answer to a pairing attempt. */
   answer: ((message: AppMessage | null) => void) | null = null;
 
@@ -44,41 +40,28 @@ class AppConnection {
   }
 }
 
-export interface BridgeOptions {
-  /** Ports to try, in order. */
-  ports?: readonly number[];
-  /** Where the app may be served from besides this computer, such as https://comics.example.com. */
-  origins?: readonly string[];
+export interface BridgeOptions extends SocketOptions {
   onChange?: () => void;
 }
 
-/** Only pages served from this computer (or an allowed site) may connect: any website can try. */
-export function originAllowed(origin: string | undefined, allowed: readonly string[] = []): boolean {
-  if (!origin) return false;
-  if (allowed.includes(origin)) return true;
-  try {
-    const { protocol, hostname } = new URL(origin);
-    return /^https?:$/.test(protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-  } catch {
-    return false;
-  }
-}
-
 export class Bridge {
-  port: number | null = null;
-  private http: Server | null = null;
-  private sockets: WebSocketServer | null = null;
+  private readonly sockets: LocalSocket;
   private readonly waiting = new Set<AppConnection>();
   private app: AppConnection | null = null;
   /** What a paired app comes back with after a reload. */
   private key: string | null = null;
   private readonly calls = new Map<number, Waiting>();
   private nextId = 1;
-  private heartbeat: NodeJS.Timeout | null = null;
   /** The agent's name, told to the app. */
   client = 'AI agent';
 
-  constructor(private readonly options: BridgeOptions = {}) {}
+  constructor(private readonly options: BridgeOptions = {}) {
+    this.sockets = new LocalSocket(AGENT_PATH, (ws) => this.accept(ws), options);
+  }
+
+  get port(): number | null {
+    return this.sockets.port;
+  }
 
   get connected(): boolean {
     return this.app !== null;
@@ -90,56 +73,13 @@ export class Bridge {
   }
 
   /** Listens on the first free port. Returns null when all are taken. */
-  async start(): Promise<number | null> {
-    for (const port of this.options.ports ?? BRIDGE_PORTS) {
-      const server = createServer((_req, res) => {
-        res
-          .writeHead(426, { 'content-type': 'text/plain' })
-          .end('This is the Comic Panel Manager agent bridge.');
-      });
-      const listening = await new Promise<boolean>((resolve) => {
-        server.once('error', () => resolve(false));
-        server.listen(port, '127.0.0.1', () => resolve(true));
-      });
-      if (!listening) continue;
-      const address = server.address();
-      this.port = typeof address === 'object' && address ? address.port : port;
-      this.http = server;
-      this.listen(server);
-      return this.port;
-    }
-    return null;
-  }
-
-  private listen(server: Server) {
-    const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
-    this.sockets = sockets;
-    server.on('upgrade', (req: IncomingMessage, socket, head) => {
-      // The Host check stops a website that points its own name at this computer.
-      const host = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '');
-      if (!host || req.url !== AGENT_PATH || !originAllowed(req.headers.origin, this.options.origins)) {
-        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-        return;
-      }
-      sockets.handleUpgrade(req, socket, head, (ws) => this.accept(ws));
-    });
-    this.heartbeat = setInterval(() => this.ping(), PING_MS);
-    this.heartbeat.unref();
-  }
-
-  private ping() {
-    for (const c of [...this.waiting, ...(this.app ? [this.app] : [])]) {
-      if (!c.alive) c.socket.terminate();
-      c.alive = false;
-      c.socket.ping();
-    }
+  start(): Promise<number | null> {
+    return this.sockets.start();
   }
 
   private accept(socket: WebSocket) {
     const c = new AppConnection(socket);
     this.waiting.add(c);
-    socket.on('pong', () => (c.alive = true));
-    socket.on('error', () => socket.terminate());
     socket.on('close', () => this.drop(c));
     socket.on('message', (data, binary) => {
       const message = binary ? null : parseMessage(AppMessageSchema, (data as Buffer).toString('utf8'));
@@ -279,13 +219,11 @@ export class Bridge {
   }
 
   close() {
-    if (this.heartbeat) clearInterval(this.heartbeat);
     for (const c of [...this.waiting, ...(this.app ? [this.app] : [])]) {
       if (c === this.app) c.send({ type: 'bye' });
       c.socket.close();
     }
-    this.sockets?.close();
-    this.http?.close();
+    this.sockets.close();
   }
 }
 

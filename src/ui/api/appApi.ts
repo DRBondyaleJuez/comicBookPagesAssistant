@@ -140,6 +140,12 @@ function checkSize(dpi: number, includeBleed: boolean) {
   throw new ApiError('too-large', `${dpi} DPI is more than the browser can draw`, `Use ${max} DPI or less.`);
 }
 
+async function storeImage(from: string, name?: string) {
+  const file = await fetchImage(from, name);
+  const settings = open?.store.project.settings ?? defaultSettings();
+  return getAssetManager().store(file, settings);
+}
+
 function appHost(repo: ProjectRepository, source: CommandSource): ApiHost {
   return {
     source,
@@ -153,11 +159,8 @@ function appHost(repo: ProjectRepository, source: CommandSource): ApiHost {
         elementIds: [...editor.selectedElementIds],
       };
     },
-    storeImage: async (from, name) => {
-      const file = await fetchImage(from, name);
-      const settings = open?.store.project.settings ?? defaultSettings();
-      return getAssetManager().store(file, settings);
-    },
+    // The assistant uses the images already in the comic; it can't make the app fetch addresses.
+    ...(source === 'assistant' ? {} : { storeImage }),
     listProjects: async () =>
       (await repo.list()).map((p) => ({
         id: p.id,

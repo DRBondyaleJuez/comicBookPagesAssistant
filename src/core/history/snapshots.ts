@@ -109,7 +109,7 @@ export class EditActivity {
     }
     this.last = now;
     let agentSession = false;
-    if (source === 'agent') {
+    if (source === 'agent' || source === 'assistant') {
       agentSession = this.lastAgent === null || now - this.lastAgent > this.agentGapMs;
       this.lastAgent = now;
     }

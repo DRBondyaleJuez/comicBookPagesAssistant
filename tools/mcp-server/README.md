@@ -61,6 +61,24 @@ Every change is saved to the file right away. Before the first one, a copy is ke
 
 Don't edit a file this way while the app is linked to it (File → Link to a folder): the app would write its own version over it. Use the live mode instead.
 
+## The app's own assistant
+
+The app also has a chat panel of its own (the wand in the top bar). It needs no MCP client: this program talks to the Claude API for it, so the browser never sees your credentials. It is off until you turn it on in the panel.
+
+1. Sign in to the Claude API on this computer, in one of these ways:
+   - `ant auth login` signs in with a [Claude Console](https://platform.claude.com) account, with no key to create. `ant` is the [Claude API's command line tool](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+   - Or set `ANTHROPIC_API_KEY` to an API key before the next step. A key overrides the sign-in.
+2. In this project's folder, run `npm run assistant` and leave it running. It shows a code.
+3. In the app, press **Assistant**, turn it on and type the code.
+
+What to know:
+
+- **What is sent.** Each message goes to the Claude API with the comic's name, the page on screen (panels, notes and lettering) and what is selected. The assistant can also read the rest of the open comic and look at pictures of its pages. Nothing is sent before your first message.
+- **What it costs.** Usage is billed to your Console account at [API prices](https://platform.claude.com/docs/en/about-claude/pricing); it is not part of a claude.ai plan. It uses Claude Opus 5.5. If the model declines a request, the API may try it once more with another Claude model.
+- **What it can do.** Only change the open comic, with the images already in its library. It can't open other comics, export, read files or web addresses, or run low-level commands.
+- **Undo.** Each change is one step marked as the assistant's in the History tab, and a version is saved before its first one. **Undo all assistant changes** goes back to before its first change since you opened the comic.
+- A chat lasts until you start a new one, reload or close the comic. The program keeps it in memory only.
+
 ## Tools
 
 | For                 | Tools                                                                                                                                                                         |
@@ -86,12 +104,14 @@ Resources: `comic://guide` (concepts and recipes), `comic://reference` (every me
 | `--file <path>`  | Open a `.cbpm` file right away                                                                                            |
 | `--port <n>`     | Listen on this port only. The app looks on ports 17870 to 17874; by default the server takes the first free one           |
 | `--origin <url>` | Also accept the app when it is served from this site, such as `https://comics.example.com` (separate several with commas) |
+| `--assistant`    | Serve the app's own assistant instead of an MCP client                                                                    |
 
 ## How the connection is protected
 
 - The server listens on `127.0.0.1` only, so other computers can't reach it.
 - Any website can try to open a connection to your computer, so only pages served from this computer (or a site allowed with `--origin`) are accepted.
 - An app has no access to the agent, nor the agent to the app, until each has proven that it knows the one-time code. The code itself is never sent. It stops working when used, when the dialog closes, or after five wrong tries.
+- The assistant works the other way round: the program shows the code and you type it in the app, because here the app is what could spend your API credit. A code works once, and changes after five wrong tries.
 - Reconnecting after a reload uses a key kept in the tab (`sessionStorage`), replaced on every connection.
 
 A connected agent can read and change every comic in the app, read images from paths it is given, and write exports into folders it names. Your agent's own permission settings decide which of these it asks you about.
@@ -100,4 +120,5 @@ A connected agent can read and change every comic in the app, read images from p
 
 - **“No app is waiting to connect”**: the dialog with the code has to stay open until the agent connects.
 - **The app never connects**: check that the agent has the server running (`/mcp` in Claude Code). If the app is on a website rather than `localhost`, start the server with `--origin`; the browser may also ask for permission to reach this computer. Safari doesn't allow this from `https` pages.
+- **“Assistant unavailable”**: sign in as described above and press **Check again**. If `ANTHROPIC_API_KEY` is set to an old key, it is used instead of the sign-in: remove it and start the program again.
 - **“Different version”**: run `npm run build:tools` and restart the agent.

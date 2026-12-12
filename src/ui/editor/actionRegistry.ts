@@ -25,6 +25,8 @@ import Settings from '@lucide/svelte/icons/settings';
 import Signpost from '@lucide/svelte/icons/signpost';
 import Bot from '@lucide/svelte/icons/bot';
 import { agentLink } from '../agent/agentLink.svelte';
+import { assistantLink } from '../assistant/assistantLink.svelte';
+import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 import Undo2 from '@lucide/svelte/icons/undo-2';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
@@ -416,6 +418,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     icon: SquareTerminal,
     keywords: 'api script javascript agent developer',
     run: () => (editor.consoleOpen = !editor.consoleOpen),
+  });
+  add({
+    id: 'assistant.toggle',
+    label: 'Assistant',
+    group: 'View',
+    icon: WandSparkles,
+    keywords: 'ai claude chat ask',
+    run: () => (assistantLink.panelOpen = !assistantLink.panelOpen),
   });
   add({
     id: 'agent.connect',

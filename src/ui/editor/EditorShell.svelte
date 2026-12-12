@@ -35,6 +35,8 @@
   import Console from '../console/Console.svelte';
   import { attachEditor } from '../api/appApi';
   import { agentLink } from '../agent/agentLink.svelte';
+  import AssistantPanel from '../assistant/AssistantPanel.svelte';
+  import { assistantLink } from '../assistant/assistantLink.svelte';
   import { tour } from '../tour/tourState.svelte';
 
   let { session }: { session: ProjectSession } = $props();
@@ -53,7 +55,13 @@
   // svelte-ignore state_referenced_locally
   const detach = attachEditor({ store: session.store, editor });
   $effect(() => detach);
-  $effect(() => session.store.subscribe((event) => agentLink.note(event)));
+  $effect(() =>
+    session.store.subscribe((event) => {
+      agentLink.note(event);
+      assistantLink.note(event);
+    }),
+  );
+  $effect(() => () => assistantLink.leave());
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());
@@ -264,11 +272,11 @@
       side="right"
       min={240}
       max={480}
-      label={tr('Resize inspector')}
+      label={assistantLink.panelOpen ? tr('Resize assistant') : tr('Resize inspector')}
       onresize={() => editor.persistLayout()}
     />
     <div class="side" style:width="{editor.rightWidth}px" data-tour="inspector">
-      <Inspector />
+      {#if assistantLink.panelOpen}<AssistantPanel />{:else}<Inspector />{/if}
     </div>
   </div>
   {#if editor.consoleOpen}<Console />{/if}

@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { Project } from '../model';
 
 /** Who caused a change. Shown in history and used to undo an agent's work. */
-export type CommandSource = 'ui' | 'api' | 'agent' | 'system';
+export type CommandSource = 'ui' | 'api' | 'agent' | 'assistant' | 'system';
 
 /** A serializable request to change the document. */
 export interface Command<T extends string = string, P = unknown> {

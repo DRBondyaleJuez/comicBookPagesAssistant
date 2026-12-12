@@ -26,6 +26,7 @@ import type { ProjectRepository } from '@services/storage';
 import { createAppApi, openEditor } from '../api/appApi';
 import { tr } from '../i18n';
 import { toasts } from '../components';
+import { showChanges } from './showChanges';
 
 export type AgentStatus = 'off' | 'waiting' | 'connected';
 
@@ -280,9 +281,7 @@ export class AgentLink {
     const pageId = shown?.pageId ?? null;
     this.lastChange = { label: event.label, pageId, page: pageId && pageNumber(event.project, pageId) };
     if (!editor || !shown) return;
-    const busy = editor.textEdit || editor.crop || editor.imageEdit || editor.view !== 'canvas';
-    if (this.follow && !busy && shown.pageId !== editor.currentPageId) editor.openPage(shown.pageId);
-    editor.agentFlash = { key: Date.now(), changes };
+    showChanges(editor, changes, shown.pageId, this.follow);
   }
 }
 

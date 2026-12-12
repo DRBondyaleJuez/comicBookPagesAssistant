@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tr, tx } from '@ui/i18n';
   import Bot from '@lucide/svelte/icons/bot';
+  import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
   import Download from '@lucide/svelte/icons/download';
   import FileStack from '@lucide/svelte/icons/file-stack';
   import FileDown from '@lucide/svelte/icons/file-down';
@@ -30,6 +31,7 @@
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
   import { agentLink } from '../agent/agentLink.svelte';
+  import { assistantLink } from '../assistant/assistantLink.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
   import ExportDialog from '../export/ExportDialog.svelte';
@@ -566,6 +568,13 @@
         onclick={() => editor.zoomBy(1.25)}
       />
     </div>
+    <IconButton
+      icon={WandSparkles}
+      label={tr('Assistant')}
+      active={assistantLink.panelOpen}
+      aria-pressed={assistantLink.panelOpen}
+      onclick={() => (assistantLink.panelOpen = !assistantLink.panelOpen)}
+    />
     <IconButton
       icon={Bot}
       label={agentLink.status === 'connected' ? tr('AI agent') : tr('Connect AI agent')}

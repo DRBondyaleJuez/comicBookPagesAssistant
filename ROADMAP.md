@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is in progress: 9.1–9.4 are done. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. The document schema is at version 15.
 
 ---
 
@@ -1101,7 +1101,7 @@ Add a declarative page spec.
 **Notes:** The format lives in `src/core/spec` and compiles to one command (`page.applySpec`), so a whole page is one undo step. A page is described by `rows` with height and width ratios, a `template`, or `dividers` for slanted layouts; a spec with only `panels` keeps the layout. Whatever an entry leaves out stays as the panel in that place had it, and `image: null` empties a panel. Decompiling picks rows when the layout is a grid of rows and dividers otherwise; all 20 templates and random layouts come back the same in both reading directions. Divider ends are matched exactly first and loosely (up to 2% of the page) only when nothing fits, so lines written by eye still join. Descriptions are the panels' notes, editable in the panel inspector and shown in empty panels on the canvas, never in exports. Styling and exact balloon positions are not part of a spec. MCP tools: `get_page_spec` and `apply_page_spec`. In the app: Lettering tools → Paste page spec…
 
 ### 9.5 Optional: in-app AI assistant
-- [ ] **What it does:** A chat panel inside the app ("lay out page 3 as a five-panel action sequence", "letter this script"). It runs through the local bridge so your API key never reaches the browser.
+- [x] **What it does:** A chat panel inside the app ("lay out page 3 as a five-panel action sequence", "letter this script"). It runs through the local bridge so your API key never reaches the browser.
 
 **Prompt**
 ```
@@ -1113,6 +1113,8 @@ Add an optional assistant panel that talks to Claude through the local bridge fr
 - Off by default; clearly labelled as sending page content to the API when enabled.
 ```
 **Commit:** `feat(assistant): add optional in-app AI assistant through the local bridge using the shared tool API`
+
+**Notes:** The assistant is a second mode of the 9.3 program: `npm run assistant` builds it and runs `--assistant`, with the SDK's beta Tool Runner and `betaZodTool` tools made from the same registry (43 methods plus `run_batch`). It stays inside the open comic: no other comics, exports, file or web images, or raw commands; the app checks this again on its side. Pairing is reversed: the terminal shows the one-time code and the person types it in the app. Every request sends the page on screen and the selection; `render_page_preview` pictures are limited to 1500 px. The panel takes the inspector's place: streamed text, a line for each change that shows it on the page, Stop, New chat and "Undo all assistant changes" (one undoable step back to before its first change; it asks first if you changed something since). Refusals use the API's server-side fallback, and a request the API did not take goes back in the box. Changes are marked "Assistant" in the history. Tested against a stand-in for the Claude API, not the real one. Left out: chats are not saved, and there is no model picker.
 
 ---
 

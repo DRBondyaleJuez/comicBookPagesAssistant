@@ -86,7 +86,7 @@ export const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z
 /** Shows that `side` knows `secret`, for this connection only. */
 export async function prove(
   secret: string,
-  side: 'server' | 'app',
+  side: 'server' | 'app' | 'assistant-server' | 'assistant-app',
   serverNonce: string,
   appNonce: string,
 ): Promise<string> {

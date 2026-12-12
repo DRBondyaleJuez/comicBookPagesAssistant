@@ -23,6 +23,7 @@ import { builtinTemplates } from '@core/layout';
 import guide from '../../../docs/agent/README.md';
 import { imageDataUrl } from '../../shared/images';
 import type { Bridge } from './bridge';
+import { splitDataUrl } from './dataUrl';
 import { FileComic } from './files';
 import {
   METHOD_TOOLS,
@@ -76,12 +77,6 @@ const RESOURCES = [
 const textResult = (value: unknown): CallToolResult => ({
   content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value ?? null) }],
 });
-
-/** Turns "data:image/png;base64,…" into its parts. */
-function splitDataUrl(url: string): { mimeType: string; data: string } {
-  const comma = url.indexOf(',');
-  return { mimeType: url.slice(5, comma).replace(/;.*$/, ''), data: url.slice(comma + 1) };
-}
 
 export class ComicServer {
   readonly server: Server;

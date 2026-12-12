@@ -12,14 +12,16 @@ const HELP = `MCP server for Comic Book Panel Manager. An MCP client starts it; 
   --file <path>     Open a .cbpm file right away (file mode)
   --port <n>        The port the app connects to (default: the first free one from 17870 to 17874)
   --origin <url>    Also accept the app from this site, such as https://comics.example.com
-                    (several can be separated with commas)`;
+                    (several can be separated with commas)
+  --assistant       Serve the app's own assistant instead of an MCP client. It talks to the
+                    Claude API with the sign-in of this computer`;
 
 // Standard output belongs to the MCP connection: everything else goes to standard error.
 const log = (text: string) => process.stderr.write(`${text}\n`);
 
 async function start() {
   const { options } = parseArgs(process.argv.slice(2), {
-    flags: ['help'],
+    flags: ['help', 'assistant'],
     values: ['file', 'port', 'origin'],
     short: { h: 'help' },
   });
@@ -31,10 +33,17 @@ async function start() {
   if (port !== null && (!Number.isInteger(port) || port < 0 || port > 65535)) {
     throw new UsageError('--port must be a number from 0 to 65535');
   }
-  const bridge = new Bridge({
+  const sockets = {
     ...(port !== null ? { ports: [port] } : {}),
     origins: typeof options.origin === 'string' ? options.origin.split(',').map((o) => o.trim()) : [],
-  });
+  };
+  if (options.assistant) {
+    // Loaded only here: an MCP session has no use for the Claude SDK.
+    const { runAssistant } = await import('./assistant');
+    await runAssistant(sockets, log);
+    return;
+  }
+  const bridge = new Bridge(sockets);
   const comics = new ComicServer(bridge, VERSION);
   if (typeof options.file === 'string') await comics.openFile(options.file);
 

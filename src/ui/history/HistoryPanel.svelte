@@ -5,17 +5,25 @@
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
   import Settings2 from '@lucide/svelte/icons/settings-2';
+  import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
   import type { CommandSource } from '@core/commands';
   import { Panel } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
 
   const doc = getDocumentContext();
 
-  const ICONS = { ui: MousePointer2, api: Code, agent: Bot, system: Settings2 } as const;
+  const ICONS = {
+    ui: MousePointer2,
+    api: Code,
+    agent: Bot,
+    assistant: WandSparkles,
+    system: Settings2,
+  } as const;
   const SOURCES: Record<CommandSource, string> = {
     ui: 'You',
     api: 'Automation API',
     agent: 'Agent',
+    assistant: 'Assistant',
     system: 'The app',
   };
 
