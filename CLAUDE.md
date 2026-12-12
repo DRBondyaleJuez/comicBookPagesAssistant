@@ -22,7 +22,7 @@ src/canvas    Konva renderer and tools (Phase 2)
 src/ui        theme, components, stores (Svelte adapters over the DocumentStore), editor shell, dev gallery
 src/services  storage, assets, export (Phase 1+)
 tools/        cli, mcp-server, shared (Node code for .cbpm files), api-docs
-tests/        unit (Vitest) · e2e (Playwright) · visual
+tests/        unit (Vitest) · e2e (Playwright) · visual (picture comparisons)
 ```
 
 ## Commands
@@ -30,6 +30,7 @@ tests/        unit (Vitest) · e2e (Playwright) · visual
 - `npm run dev`: dev server. `?gallery` shows the component gallery.
 - `npm run check`: svelte-check + TypeScript. `npm run lint`, `npm run format`.
 - `npm run build:tools`: bundles the Node tools into `tools/*/dist` (tsup). Code they share is in `tools/shared`.
+- `npm run visual`: compares rendered pages with `tests/visual/baselines` (Edge on Windows). After a change that is meant to look different, run `npm run visual:update` and look at the new pictures before committing them.
 - `npm test`: unit tests. `npm run e2e`: Playwright (uses the installed Microsoft Edge locally; CI installs Chromium). Vite allows only one dev server per project, so stop any running `npm run dev` before `npm run e2e`.
 
-Before committing: `npm run check && npm run lint && npm test && npm run e2e`.
+Before committing: `npm run check && npm run lint && npm test && npm run e2e && npm run visual`. `.github/workflows/ci.yml` runs the same.

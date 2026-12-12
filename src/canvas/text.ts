@@ -1,5 +1,5 @@
 import { cssFont, setTextMeasurer, type FontSpec, type TextLayout, type TextMeasurer } from '@core/text';
-import type { Element, TextStyle } from '@core/model';
+import type { Element, Project, TextStyle } from '@core/model';
 
 // ---------- measuring ----------
 
@@ -86,6 +86,14 @@ export function loadFonts(fonts: Iterable<Omit<FontSpec, 'size'>>): Promise<void
   }
   return Promise.all(waits).then(() => {});
 }
+
+/** The faces of a comic's text styles, which new balloons and text are measured with. */
+export const styleFonts = ({ textStyles }: Pick<Project, 'textStyles'>): Omit<FontSpec, 'size'>[] =>
+  textStyles.map(({ style }) => ({
+    family: style.fontFamily,
+    weight: style.fontWeight,
+    italic: style.italic,
+  }));
 
 /** Whether every face is ready to draw. */
 export function fontsReady(fonts: Iterable<Omit<FontSpec, 'size'>>): boolean {

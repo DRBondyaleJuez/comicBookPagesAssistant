@@ -158,6 +158,7 @@ export function createApi(host: ApiHost): Api {
       requireStore(host.store());
       const images: Images = new Map();
       await loadImages(host, method, input, images);
+      await host.fontsReady?.();
       const store = requireStore(host.store());
       const label = typeof method.label === 'function' ? method.label(input) : method.label;
       const result = store.transaction(label, (tx) => plain(method.run(actionContext(tx, images), input)), {
@@ -187,6 +188,7 @@ export function createApi(host: ApiHost): Api {
         }
         await loadImages(host, method, step.input, images);
       }
+      await host.fontsReady?.();
       const store = requireStore(host.store());
       const results = store.transaction(
         label ?? `Run ${list.length} actions`,

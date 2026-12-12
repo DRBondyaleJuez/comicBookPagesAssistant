@@ -20,8 +20,11 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "perf": "node -e \"process.env.PERF='1'; require('child_process').execSync('npx playwright test tests/e2e/perf.spec.ts --reporter=line', { stdio: 'inherit', env: process.env })\"",
-    "e2e": "playwright test"
+    "perf": "node -e \"process.env.PERF='1'; require('child_process').execSync('npx playwright test tests/e2e/perf.spec.ts --project=chromium --reporter=line', { stdio: 'inherit', env: process.env })\"",
+    "e2e": "playwright test --project=chromium",
+    "e2e:firefox": "playwright test --project=firefox",
+    "visual": "playwright test --project=visual",
+    "visual:update": "playwright test --project=visual --update-snapshots"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

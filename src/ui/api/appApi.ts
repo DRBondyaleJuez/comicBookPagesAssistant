@@ -16,6 +16,7 @@ import {
   safeFileName,
 } from '@core/export';
 import { defaultSettings } from '@core/model';
+import { loadFonts, styleFonts } from '@canvas/text';
 import {
   PageRenderer,
   buildZip,
@@ -150,6 +151,9 @@ function appHost(repo: ProjectRepository, source: CommandSource): ApiHost {
   return {
     source,
     store: () => open?.store ?? null,
+    fontsReady: async () => {
+      if (open) await loadFonts(styleFonts(open.store.project));
+    },
     selection: () => {
       const { editor } = requireOpen();
       return {

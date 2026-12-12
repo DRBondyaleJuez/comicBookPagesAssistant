@@ -102,6 +102,24 @@ describe('automation API', () => {
     expect(merged.panels).toHaveLength(1);
   });
 
+  it('waits for the fonts before it measures lettering', async () => {
+    const order: string[] = [];
+    const slow = createApi({
+      source: 'api',
+      store,
+      fontsReady: () =>
+        new Promise((done) =>
+          setTimeout(() => {
+            order.push(`fonts, ${store().history.entries.length} changes`);
+            done();
+          }, 5),
+        ),
+    });
+    await slow.addBalloon({ pageId, text: 'Hi', x: 50, y: 50 });
+    await slow.batch([{ method: 'addText', input: { pageId, text: 'Ho', x: 50, y: 90 } }]);
+    expect(order).toEqual(['fonts, 0 changes', 'fonts, 1 changes']);
+  });
+
   it('places balloons inside their panel, one after another', async () => {
     const { panels } = await api.splitPanel({ panelId: await firstPanel(), angle: 25 });
     const panelId = panels[0]!.id;

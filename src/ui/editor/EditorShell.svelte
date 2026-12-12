@@ -21,6 +21,7 @@
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
+  import { loadFonts, styleFonts } from '@canvas/text';
   import { getFontOutlines, getFontRegistry } from '@services/fonts';
   import { PageRenderer, type EncodeOptions } from '@services/export';
   import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
@@ -163,7 +164,9 @@
   const fontRegistry = getFontRegistry();
   const fontOutlines = getFontOutlines();
   $effect(() => {
-    void fontRegistry.sync({ fonts: doc.project.fonts });
+    const styles = { textStyles: doc.project.textStyles };
+    // Text styles' faces are loaded ahead, so the first balloon is measured with its own font.
+    void fontRegistry.sync({ fonts: doc.project.fonts }).then(() => loadFonts(styleFonts(styles)));
     fontOutlines.sync({ fonts: doc.project.fonts });
   });
 

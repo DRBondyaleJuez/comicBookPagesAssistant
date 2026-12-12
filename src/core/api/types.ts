@@ -58,6 +58,8 @@ export interface ApiHost {
   store(): DocumentStore | null;
   /** Who the changes are recorded as in the history. */
   source: CommandSource;
+  /** Waits until lettering can be measured with its real fonts, so that balloons fit their text. */
+  fontsReady?(): Promise<void>;
   /** Reads an image (data URL, web address or, in Node, a file path) and stores its bytes. */
   storeImage?(source: string, name?: string): Promise<StoredImage>;
   selection?(): ApiSelection;
