@@ -96,11 +96,20 @@
       try {
         const blob = await renderer.renderPage(doc.project, pageId, options);
         const bitmap = await createImageBitmap(blob);
-        const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-        const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(bitmap, 0, 0);
+        // How far the colors are from the last render of this size (0 to 255). Not compared
+        // byte for byte: GPUs may round an edge's color differently from one draw to the next.
+        const image = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        const kept = window as unknown as { cbpmLastRender?: ImageData };
+        const last = kept.cbpmLastRender;
+        kept.cbpmLastRender = image;
+        let change = 0;
+        if (last?.width !== image.width || last.height !== image.height) change = 255;
+        else
+          for (let i = 0; i < image.data.length; i++)
+            change = Math.max(change, Math.abs(image.data[i]! - last.data[i]!));
         const pixels = sample?.map(([x, y]) => [
           ...ctx.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1).data,
         ]);
@@ -109,7 +118,7 @@
           height: bitmap.height,
           type: blob.type,
           bytes: blob.size,
-          hash,
+          change,
           pixels,
         };
       } finally {

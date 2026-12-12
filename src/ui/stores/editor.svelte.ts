@@ -9,6 +9,7 @@ import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type Vie
 import type {
   Adjustment,
   BalloonElement,
+  ChapterId,
   EdgeId,
   Element,
   ElementId,
@@ -208,6 +209,8 @@ export class EditorState {
   exportOpen = $state(false);
   /** Open the Export dialog on its .cbpm tab (File > Save a copy). */
   exportNative = $state(false);
+  /** Open the Export dialog on this chapter (Export chapter…). */
+  exportChapterId = $state<ChapterId | null>(null);
   /** The weight dashboard drawer (status bar size chip). */
   weightOpen = $state(false);
   /** The automation console under the canvas (Ctrl+`). */

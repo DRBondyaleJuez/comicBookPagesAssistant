@@ -16,9 +16,10 @@
     onopen: () => void;
     onrename: (name: string) => void;
     onduplicate: () => void;
+    onexport: () => void;
     ondelete: () => void;
   }
-  let { summary, onopen, onrename, onduplicate, ondelete }: Props = $props();
+  let { summary, onopen, onrename, onduplicate, onexport, ondelete }: Props = $props();
 
   let menu = $state({ open: false, x: 0, y: 0 });
   let renaming = $state(false);
@@ -42,7 +43,7 @@
     { label: 'Open', icon: FolderOpen, run: () => onopen() },
     { label: 'Rename', icon: Pencil, run: () => void startRename() },
     { label: 'Duplicate', icon: Copy, run: () => onduplicate() },
-    { label: 'Export .cbpm (Phase 7)', icon: FileArchive, disabled: true, run: () => {} },
+    { label: 'Save a copy as .cbpm', icon: FileArchive, run: () => onexport() },
     { kind: 'separator' },
     { label: 'Delete', icon: Trash2, danger: true, run: () => ondelete() },
   ];

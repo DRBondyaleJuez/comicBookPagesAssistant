@@ -58,6 +58,7 @@ test('a full browser shows what to do and offers the comic as a file', async ({ 
   await expect(notice).toBeHidden();
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
   await page.reload();
+  await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
   await settle(page);
   await expect
     .poll(() => page.evaluate(() => JSON.stringify((window as unknown as Win).cbpmStore.project)))

@@ -5,20 +5,13 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Save from '@lucide/svelte/icons/save';
   import { addTemplate, applyLayoutTemplate, removeTemplate } from '@core/commands';
-  import {
-    builtinTemplates,
-    computeLayout,
-    instantiateLayout,
-    isBuiltinTemplate,
-    layoutHasContent,
-    normalizeLayout,
-    polygonPath,
-  } from '@core/layout';
+  import { builtinTemplates, isBuiltinTemplate, layoutHasContent, normalizeLayout } from '@core/layout';
   import { liveArea, newId, type LayoutGraph, type LayoutTemplate } from '@core/model';
   import { Button, IconButton, Modal, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
   import { getTemplateLibrary } from '../stores/templates.svelte';
+  import { templateThumbnail } from './thumbnail.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -69,19 +62,6 @@
         ? [editor.currentPageId]
         : [],
   );
-
-  // Thumbnails are laid out at the page's proportions; cached per template and page size.
-  const thumbs = new WeakMap<LayoutGraph, { key: string; paths: string[] }>();
-  function thumbnail(t: LayoutTemplate): string[] {
-    const rect = { x: 0, y: 0, width: live.width, height: live.height };
-    const key = `${rect.width}x${rect.height}`;
-    const hit = thumbs.get(t.layout);
-    if (hit?.key === key) return hit.paths;
-    const placed = instantiateLayout($state.snapshot(t.layout) as LayoutGraph, rect, settings.defaultGutter);
-    const paths = computeLayout(placed, rect).panels.map((p) => polygonPath(p.polygon));
-    thumbs.set(t.layout, { key, paths });
-    return paths;
-  }
 
   let confirming = $state<LayoutTemplate | null>(null);
   function choose(t: LayoutTemplate) {
@@ -168,7 +148,7 @@
       <li class="card">
         <button type="button" class="pick" onclick={() => choose(t)} aria-label={tr('Apply {0}', tx(t.name))}>
           <svg viewBox="-2 -2 {live.width + 4} {live.height + 4}" aria-hidden="true">
-            {#each thumbnail(t) as d, i (i)}
+            {#each templateThumbnail(t, settings) as d, i (i)}
               <path {d} />
             {/each}
           </svg>

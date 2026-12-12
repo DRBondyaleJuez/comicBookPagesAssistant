@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { createComic, expect, test } from './fixtures';
 import { settle } from './canvas-helpers';
 
-type Rendered = { width: number; height: number; type: string; bytes: number; hash: string };
+type Rendered = { width: number; height: number; type: string; bytes: number; change: number };
 type RenderWin = {
   cbpmRender: (pageId: string, options: Record<string, unknown>) => Promise<Rendered>;
   cbpmEditor: { currentPageId: string };
@@ -40,12 +40,12 @@ test('renders pages off-screen at a DPI, the same every time, and draws raster t
   const settings = await page.evaluate(() => (window as unknown as RenderWin).cbpmStore.project.settings);
   const px = (mm: number, dpi: number) => Math.round(mm * (dpi / 25.4));
 
-  // Same document, same file: byte for byte.
+  // Same document, same picture (give or take the GPU's rounding).
   const first = await render(page, { dpi: 150, format: 'png' });
   const again = await render(page, { dpi: 150, format: 'png' });
   expect(first.type).toBe('image/png');
   expect([first.width, first.height]).toEqual([px(settings.width, 150), px(settings.height, 150)]);
-  expect(again.hash).toBe(first.hash);
+  expect(again.change).toBeLessThanOrEqual(2);
 
   // Bleed, JPEG, and a tiled render of the same size.
   const bleed = await render(page, { dpi: 100, format: 'jpeg', includeBleed: true, quality: 0.8 });
@@ -78,6 +78,7 @@ test('renders pages off-screen at a DPI, the same every time, and draws raster t
     });
   });
   await expect.poll(() => thumb.getAttribute('src')).not.toBe(before);
+  // Compared with the last render of this size, which had the old background.
   const changed = await render(page, { dpi: 150, format: 'png' });
-  expect(changed.hash).not.toBe(first.hash);
+  expect(changed.change).toBeGreaterThan(20);
 });

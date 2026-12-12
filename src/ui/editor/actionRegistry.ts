@@ -98,7 +98,7 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
   });
 
   for (const t of TOOLS) {
-    if (t.comingIn || t.id === 'shape') continue;
+    if (t.id === 'shape') continue;
     add({
       id: `tool.${t.id}`,
       label: `${t.label} tool`,

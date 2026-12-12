@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, tx } from '@ui/i18n';
+  import { pagesText } from '../lib/format';
   import type { LucideIcon } from '@lucide/svelte';
   import FileText from '@lucide/svelte/icons/file-text';
   import Folder from '@lucide/svelte/icons/folder';
@@ -109,7 +110,7 @@
         key: `chapter:${c.id}`,
         label: tr('Chapter: {0}', c.title),
         keywords: 'go to open',
-        detail: tr('{0} pages', c.pageIds.length),
+        detail: pagesText(c.pageIds.length),
         group: 'Chapters',
         icon: Folder,
         run: () => {

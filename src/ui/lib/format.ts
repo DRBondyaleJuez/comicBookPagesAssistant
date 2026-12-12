@@ -27,3 +27,7 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   }
   return tr('just now');
 }
+
+export const pagesText = (n: number) => (n === 1 ? tr('1 page') : tr('{0} pages', n));
+export const chaptersText = (n: number) => (n === 1 ? tr('1 chapter') : tr('{0} chapters', n));
+export const wordsText = (n: number) => (n === 1 ? tr('1 word') : tr('{0} words', n));

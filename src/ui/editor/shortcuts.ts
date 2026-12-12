@@ -247,7 +247,7 @@ export function handleShortcut(
     editor.tool = 'shape';
     return true;
   }
-  const tool = TOOLS.find((t) => `tool.${t.id}` === id && !t.comingIn);
+  const tool = TOOLS.find((t) => `tool.${t.id}` === id);
   if (tool) {
     editor.tool = tool.id;
     return true;

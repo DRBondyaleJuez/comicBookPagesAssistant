@@ -373,10 +373,6 @@
       },
     ];
   });
-
-  function comingSoon(what: string, phase: string) {
-    toasts.show(`${what} arrives in ${phase} of the roadmap.`);
-  }
 </script>
 
 <header class="topbar">
@@ -456,20 +452,15 @@
     {#each TOOLS as tool (tool.id)}
       <IconButton
         icon={tool.icon}
-        label={tool.comingIn
-          ? tr('{0} (coming in {1})', tx(tool.label), tool.comingIn)
-          : tool.id === 'shape'
-            ? tr('Shapes: {0}', tx(shapeLabel))
-            : tool.id === 'balloon'
-              ? tr('Balloons: {0}', tx(balloonKindLabel(editor.balloonKind)))
-              : tool.label}
+        label={tool.id === 'shape'
+          ? tr('Shapes: {0}', tx(shapeLabel))
+          : tool.id === 'balloon'
+            ? tr('Balloons: {0}', tx(balloonKindLabel(editor.balloonKind)))
+            : tool.label}
         shortcut={keymap.label(tool.id === 'shape' ? `shape.${editor.shapeKind}` : `tool.${tool.id}`)}
         active={editor.tool === tool.id}
-        aria-disabled={tool.comingIn ? 'true' : undefined}
-        class={tool.comingIn ? 'soon' : ''}
         onclick={(e) => {
-          if (tool.comingIn) comingSoon(tool.label, tool.comingIn);
-          else if (tool.id === 'shape') {
+          if (tool.id === 'shape') {
             const r = e.currentTarget.getBoundingClientRect();
             editor.tool = 'shape';
             shapeMenu = { open: true, x: r.left, y: r.bottom + 6 };
@@ -715,9 +706,6 @@
     padding: var(--space-1);
     border-radius: var(--radius-lg);
     background: var(--color-surface-2);
-  }
-  .tools :global(.soon) {
-    opacity: 0.45;
   }
   .zoom {
     display: flex;

@@ -37,7 +37,7 @@
     STATUS_LABELS,
   } from '@core/model';
   import { ContextMenu, IconButton, PageThumbnail, toasts, tooltip, type MenuItem } from '../components';
-  import { formatBytes } from '../lib/format';
+  import { formatBytes, pagesText } from '../lib/format';
   import { getWeightContext } from '../stores/weight.svelte';
   import { wordWarnings } from '@core/lettering';
   import {
@@ -267,7 +267,14 @@
         run: (color) => doc.run(setChapterColor, { chapterId, color }),
       },
       { kind: 'separator' },
-      { label: 'Export chapter (Phase 7)', icon: Download, disabled: true, run: () => {} },
+      {
+        label: 'Export chapter…',
+        icon: Download,
+        run: () => {
+          editor.exportChapterId = chapterId;
+          editor.exportOpen = true;
+        },
+      },
       { kind: 'separator' },
       {
         label: 'Delete chapter, keep pages',
@@ -671,7 +678,7 @@
                 {chapter.title || tr('Untitled chapter')}
               </button>
             {/if}
-            <span class="count" aria-label={tr('{0} pages', chapter.pageIds.length)}>
+            <span class="count" aria-label={pagesText(chapter.pageIds.length)}>
               {chapter.pageIds.length}
             </span>
             <IconButton
@@ -780,7 +787,7 @@
   </div>
 
   <footer>
-    <span>{tr('{0} pages', ordered.length)}</span>
+    <span>{pagesText(ordered.length)}</span>
     {#if editor.selectedPageIds.length > 1}
       <span class="sel">{tr('{0} selected', editor.selectedPageIds.length)}</span>
     {/if}

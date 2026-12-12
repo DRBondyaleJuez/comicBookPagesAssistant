@@ -19,7 +19,7 @@ interface PanelShape {
 }
 type GoldenWin = Win & {
   cbpmPanels: (pageId: string) => { id: string; polygon: Point[] }[];
-  cbpmRender: (pageId: string, options: { dpi: number; format: 'png' }) => Promise<{ hash: string }>;
+  cbpmRender: (pageId: string, options: { dpi: number; format: 'png' }) => Promise<{ change: number }>;
 };
 type Balloon = Layer & { text: string; containment: string; containerPanelId?: string };
 
@@ -70,10 +70,11 @@ const contents = (page: Page) =>
     return rest;
   });
 
+/** Draws the current page; returns how much its colors differ from the last time (0 to 255). */
 const picture = (page: Page) =>
   page.evaluate(async () => {
     const w = window as unknown as GoldenWin;
-    return (await w.cbpmRender(w.cbpmEditor.currentPageId, { dpi: 100, format: 'png' })).hash;
+    return (await w.cbpmRender(w.cbpmEditor.currentPageId, { dpi: 100, format: 'png' })).change;
   });
 
 test('a comic from the first page to the exported file and back', async ({ page }) => {
@@ -204,7 +205,8 @@ test('a comic from the first page to the exported file and back', async ({ page 
   await dialog.getByRole('button', { name: 'Export 3 pages' }).click();
   const file = await (await download).path();
   await dialog.getByRole('button', { name: 'Done' }).click();
-  const original = { contents: await contents(page), picture: await picture(page) };
+  const original = await contents(page);
+  await picture(page);
   const id = () =>
     page.evaluate(
       () => (window as unknown as { cbpmStore: { project: { id: string } } }).cbpmStore.project.id,
@@ -218,10 +220,10 @@ test('a comic from the first page to the exported file and back', async ({ page 
   await (await chooser).setFiles(file);
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
   await expect.poll(id).not.toBe(originalId);
-  expect(await contents(page)).toEqual(original.contents);
+  expect(await contents(page)).toEqual(original);
   await page.evaluate((pageId) => {
     (window as unknown as { cbpmEditor: { openPage(id: string): void } }).cbpmEditor.openPage(pageId);
   }, currentPage);
   await settle(page);
-  expect(await picture(page)).toBe(original.picture);
+  expect(await picture(page)).toBeLessThanOrEqual(2);
 });

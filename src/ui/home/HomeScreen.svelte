@@ -30,6 +30,7 @@
   import Settings from '@lucide/svelte/icons/settings';
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
+  import { saveCopy } from '../files/saveCopy';
   import NewProjectWizard from './NewProjectWizard.svelte';
   import { isCbpmFile } from '@services/files';
   import { openCbpmFile, pickCbpmFile } from '../files/open';
@@ -138,6 +139,12 @@
     const copy = await repo.duplicate(summary.id);
     await refresh();
     if (copy) toasts.show(`Created “${copy.name}”`, { kind: 'success' });
+  }
+
+  async function exportCopy(summary: ProjectSummary) {
+    const loaded = await repo.load(summary.id);
+    // Changes a crash left unsaved are the newest ones.
+    if (loaded) await saveCopy(loaded.pending?.project ?? loaded.project);
   }
 
   async function remove(summary: ProjectSummary) {
@@ -259,6 +266,7 @@
             onopen={() => router.go({ name: 'project', id: summary.id })}
             onrename={(name) => void rename(summary, name)}
             onduplicate={() => void duplicate(summary)}
+            onexport={() => void exportCopy(summary)}
             ondelete={() => (confirmDelete = summary)}
           />
         {:else}

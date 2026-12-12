@@ -8,7 +8,7 @@
   import Scale from '@lucide/svelte/icons/scale';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { weightLevel } from '@core/metrics';
-  import { formatBytes } from '../lib/format';
+  import { chaptersText, formatBytes, pagesText, wordsText } from '../lib/format';
   import { getWeightContext } from '../stores/weight.svelte';
   import { fromMm, pageCount } from '@core/model';
   import { pageWords } from '@core/lettering';
@@ -84,7 +84,7 @@
 </script>
 
 <footer class="statusbar">
-  <span>{tr('{0} pages · {1} chapters', pageCount(doc.project), doc.project.chapters.length)}</span>
+  <span>{pagesText(pageCount(doc.project))} · {chaptersText(doc.project.chapters.length)}</span>
   <span class="sep"></span>
   <span class="mono" aria-label={tr('Cursor position')}>{cursorText}</span>
   <span class="sep"></span>
@@ -102,7 +102,7 @@
         placement: 'top',
       }}
     >
-      {tr('{0} words', words.total)}
+      {wordsText(words.total)}
     </span>
   {/if}
   {#if hints.length}
