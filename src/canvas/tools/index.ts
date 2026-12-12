@@ -14,3 +14,4 @@ export { BalloonTool } from './balloon';
 export { SfxTool } from './sfxTool';
 export * from './tails';
 export * from './fxCenter';
+export * from './gradientHandle';

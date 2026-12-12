@@ -16,6 +16,7 @@ export const ID_PREFIX = {
   preset: 'pst',
   exportPreset: 'exp',
   textStyle: 'tst',
+  gradient: 'grd',
   snapshot: 'snp',
 } as const;
 
@@ -33,6 +34,7 @@ export type AssetId = IdOf<'asset'>;
 export type FontId = IdOf<'font'>;
 export type TemplateId = IdOf<'template'>;
 export type AdjustmentId = IdOf<'adjustment'>;
+export type GradientId = IdOf<'gradient'>;
 export type TextStyleId = IdOf<'textStyle'>;
 export type ExportPresetId = IdOf<'exportPreset'>;
 

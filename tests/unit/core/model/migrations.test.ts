@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CURRENT_SCHEMA_VERSION, MigrationError, createProject, loadProject, migrate } from '@core/model';
+import {
+  CURRENT_SCHEMA_VERSION,
+  MigrationError,
+  createBalloonElement,
+  createGroupElement,
+  createProject,
+  createSfxElement,
+  createShapeElement,
+  createTextElement,
+  loadProject,
+  migrate,
+} from '@core/model';
 
 describe('migrations', () => {
   it('upgrades documents without a schemaVersion', () => {
@@ -25,6 +36,61 @@ describe('migrations', () => {
     for (const page of Object.values(loaded.pages)) {
       for (const panel of page.layout.panels) expect(panel.borderEffect).toEqual({ rough: 0, double: false });
     }
+  });
+
+  it('turns two-color and SFX gradients into the shared gradient (schema 15)', () => {
+    const project = createProject({ name: 'Old' });
+    const box = { x: 0, y: 0, width: 10, height: 10 };
+    const old = JSON.parse(JSON.stringify(project));
+    old.schemaVersion = 14;
+    delete old.gradients;
+    const two = { type: 'gradient', from: '#ff0000', to: '#0000ff', angle: 30 };
+    const raw = (e: object, change: object) => ({ ...JSON.parse(JSON.stringify(e)), ...change });
+    const text = raw(createTextElement(box, 'Hi'), {});
+    delete text.fill;
+    const stops = [
+      { offset: 1, color: '#222222' },
+      { offset: 0.2, color: '#111111' },
+    ];
+    const pageId = Object.keys(old.pages)[0]!;
+    const page = old.pages[pageId];
+    page.background = two;
+    page.layout.panels[0].fill = two;
+    page.elements = [
+      raw(createGroupElement([createShapeElement(box, 'rect')]), {
+        children: [raw(createShapeElement(box, 'rect'), { fill: two }), text],
+      }),
+      raw(createSfxElement(box, 'A'), { fill: { type: 'linear', stops, angle: 15 } }),
+      raw(createSfxElement(box, 'B'), { fill: { type: 'radial', stops } }),
+    ];
+    const { look, padding, aspect, stroke } = createBalloonElement(box, '');
+    old.balloonStyles = { speech: { fill: two, stroke, padding, look, aspect, shadow: null } };
+
+    const loaded = loadProject(old);
+    const shared = {
+      type: 'gradient',
+      kind: 'linear',
+      stops: [
+        { offset: 0, color: '#ff0000' },
+        { offset: 1, color: '#0000ff' },
+      ],
+      angle: 30,
+      center: { x: 0.5, y: 0.5 },
+      radius: 1,
+    };
+    const migrated = Object.values(loaded.pages).find((p) => p.id === pageId)!;
+    expect(migrated.background).toEqual(shared);
+    expect(migrated.layout.panels[0]!.fill).toEqual(shared);
+    const [group, linear, radial] = migrated.elements;
+    const children = group!.type === 'group' ? group!.children : [];
+    expect(children[0]).toMatchObject({ fill: shared });
+    expect(children[1]).toMatchObject({ type: 'text', fill: { type: 'none' } });
+    expect(linear).toMatchObject({ fill: { type: 'gradient', kind: 'linear', angle: 15 } });
+    expect(radial).toMatchObject({
+      fill: { type: 'gradient', kind: 'radial', radius: 1, stops: [stops[1], stops[0]] },
+    });
+    expect(loaded.balloonStyles.speech!.fill).toEqual(shared);
+    expect(loaded.gradients).toEqual([]);
   });
 
   it('leaves current documents unchanged', () => {

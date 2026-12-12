@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX), 8.4 (history panel and snapshots), 8.5 (PWA and performance) and 8.6 (Spanish, keyboard use and accessibility) are done; 8.7 (gradient fills everywhere) is next. The document schema is at version 14.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is under way: 8.1 (command palette, shortcuts and onboarding), 8.2 (spread view, reader mode and onion skin), 8.3 (comic FX), 8.4 (history panel and snapshots), 8.5 (PWA and performance), 8.6 (Spanish, keyboard use and accessibility) and 8.7 (gradient fills everywhere) are done; 8.8 (transparency gradients on image fills) is next. The document schema is at version 15.
 
 ---
 
@@ -995,7 +995,7 @@ Add i18n and accessibility.
 **Notes:** The English text is the message key; the Spanish catalog is `src/ui/i18n/es.ts` (loaded only when needed). Markup uses `tr('…', args)`, where a missing translation is a type error; text built in scripts and the core (command names, toasts, errors, presets) stays English there and goes through `tx()` when shown. `tools/i18n/messages.mjs` finds that text for `tests/unit/ui/i18n.test.ts`, so a new message without Spanish fails the tests. The app starts in the browser's language; App settings (home screen, File menu, palette) has Language and Theme (dark, light, high contrast). Dates, sizes and fields follow the language, including decimal commas. On the canvas, Tab goes through panels, elements and dividers, and arrows nudge elements or move a divider. With a drawing tool, or after C, the arrows move a keyboard pointer: Enter clicks, Space starts and ends a drag, Tab jumps to nodes and handles. A live region announces undo, redo, saves and what Tab selects. axe runs in Playwright on the home screen, editor, palette, dialogs and storyboard in the three themes with no serious or critical problems; that raised the contrast of secondary text and darkened the light theme's accent. Comic content, agent-facing errors and the developer overlays stay in English.
 
 ### 8.7 Gradient fills everywhere
-- [ ] **What it does:** Like PowerPoint's shape fill: any background (page, panel, free shape, frame shape, text box, balloon, SFX) can be a solid color or a gradient, from one shared fill picker. Gradients can be linear or radial, with any number of color stops, each with its own position and transparency.
+- [x] **What it does:** Like PowerPoint's shape fill: any background (page, panel, free shape, frame shape, text box, balloon, SFX) can be a solid color or a gradient, from one shared fill picker. Gradients can be linear or radial, with any number of color stops, each with its own position and transparency.
 
 **Prompt**
 ```
@@ -1010,7 +1010,7 @@ Generalize gradient fills and give every fill the same picker.
 ```
 **Commit:** `feat(fill): add linear and radial gradient fills with color stops and transparency for every background`
 
-**Notes:** Shapes already have a two-color linear gradient in the shape inspector (schema 12); this task generalizes it, so the old form is migrated rather than kept.
+**Notes:** Schema 15: one `Gradient` (linear or radial, 2–8 stops with alpha, angle, center, radius) replaces the old two-color gradient and the SFX stops, text boxes gain a background `fill`, and the project keeps saved `gradients`. The math and the 12 built-in presets are in `@core/fill`; `src/canvas/gradient.ts` draws them for the editor, export and raster thumbnails, and the SVG sketch uses the same geometry. A radius of 1 reaches the corners of the box from its middle. Agents use `fill.set` (any mix of `background`, `panel` and `element` targets) and `gradient.add` / `rename` / `remove`. The shared `FillPicker` replaces the old fill controls for panels, shapes, text boxes, balloons, SFX (image = tiled pattern) and the page, and also has a Tone tab for screentones; solid colors can be translucent too. With a radial gradient open, its center and radius can be dragged on the page. Merge keys containing `drag:` make a whole pointer drag one undo step however long it pauses. Balloons with a translucent fill are drawn in layers so the outline's inner half never shows through; the bridge between linked balloons still assumes an opaque fill. Transparent exports leave out page colors and gradients.
 
 ### 8.8 Transparency gradients on image fills
 - [ ] **What it does:** Fade an image that is the background of a shape, a panel or the page from opaque to transparent along a gradient, the way PowerPoint fades a picture's transparency, plus a flat transparency slider.

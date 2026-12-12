@@ -52,11 +52,12 @@
   // Whole pages at screen size: spread view, onion skin, chapter overview and reader.
   const pageImages = setPageImageContext(new PageImageState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => pageImages.dispose());
-  // Tests and agents render pages through this hook (returns the size and a hash of the file).
+  // Tests and agents render pages through this hook (returns the size and a hash of the file,
+  // and the RGBA at the points asked for, as shares of the width and height).
   if (import.meta.env.DEV) {
     (window as unknown as { cbpmRender?: unknown }).cbpmRender = async (
       pageId: PageId,
-      options: EncodeOptions,
+      { sample, ...options }: EncodeOptions & { sample?: [x: number, y: number][] },
     ) => {
       const renderer = new PageRenderer({ resolveUrl: (hash) => getAssetManager().imageUrl(hash) });
       try {
@@ -64,7 +65,20 @@
         const bitmap = await createImageBitmap(blob);
         const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
         const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-        return { width: bitmap.width, height: bitmap.height, type: blob.type, bytes: blob.size, hash };
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = sample?.map(([x, y]) => [
+          ...ctx.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1).data,
+        ]);
+        return {
+          width: bitmap.width,
+          height: bitmap.height,
+          type: blob.type,
+          bytes: blob.size,
+          hash,
+          pixels,
+        };
       } finally {
         renderer.dispose();
       }

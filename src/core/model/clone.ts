@@ -11,7 +11,7 @@ function cloneImage(image: ImageFill): ImageFill {
 }
 
 function cloneFill(fill: Fill): Fill {
-  return fill.type === 'image' ? { type: 'image', image: cloneImage(fill.image) } : { ...fill };
+  return fill.type === 'image' ? { type: 'image', image: cloneImage(fill.image) } : structuredClone(fill);
 }
 
 export interface LayoutIdMap {
@@ -77,6 +77,7 @@ export function cloneElementsWithNewIds(
         break;
       case 'balloon':
       case 'text':
+        copy.fill = cloneFill(copy.fill);
         if (copy.containerPanelId)
           copy.containerPanelId = panelIds.get(copy.containerPanelId) ?? copy.containerPanelId;
         break;

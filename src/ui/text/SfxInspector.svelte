@@ -11,16 +11,15 @@
   import {
     fromMm,
     toMm,
-    type GradientStop,
     type ShapeElement,
     type SfxElement,
-    type SfxFill,
     type SfxOutline,
     type SfxWarpKind,
   } from '@core/model';
   import { Button, ColorPicker, IconButton, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import FillPicker from '../fill/FillPicker.svelte';
   import FontPicker from './FontPicker.svelte';
   import FontManager from './FontManager.svelte';
 
@@ -65,35 +64,12 @@
 
   // ---------- fill ----------
 
-  const FILL_OPTIONS = [
-    { value: 'color', label: 'Solid color' },
-    { value: 'linear', label: 'Linear gradient' },
-    { value: 'radial', label: 'Radial gradient' },
-    { value: 'pattern', label: 'Image pattern' },
-  ];
   const assets = $derived(Object.values(doc.project.assets));
   const assetOptions = $derived(assets.map((a) => ({ value: a.id, label: a.name, raw: true })));
-  const stops = $derived<GradientStop[]>(
-    first.fill.type === 'linear' || first.fill.type === 'radial'
-      ? first.fill.stops
-      : [
-          { offset: 0, color: first.fill.type === 'color' ? first.fill.color : '#ffe14a' },
-          { offset: 1, color: '#ff7a1a' },
-        ],
-  );
-  function setFillType(type: string) {
-    const from = stops[0]!.color;
-    let fill: SfxFill | null = null;
-    if (type === 'color') fill = { type: 'color', color: from };
-    else if (type === 'linear') fill = { type: 'linear', stops: [...stops], angle: 90 };
-    else if (type === 'radial') fill = { type: 'radial', stops: [...stops] };
-    else if (type === 'pattern' && assets[0]) fill = { type: 'pattern', assetId: assets[0].id, size: 10 };
-    if (fill) patch({ fill });
-  }
-  function setStop(index: number, color: string) {
-    if (first.fill.type !== 'linear' && first.fill.type !== 'radial') return;
-    const next = first.fill.stops.map((s, i) => (i === index ? { ...s, color } : s));
-    patch({ fill: { ...first.fill, stops: next } }, `stop-${index}`);
+  function setPattern(assetId: string) {
+    const asset = assets.find((a) => a.id === assetId);
+    const size = first.fill.type === 'pattern' ? first.fill.size : 10;
+    if (asset) patch({ fill: { type: 'pattern', assetId: asset.id, size } });
   }
 
   // ---------- outlines ----------
@@ -245,48 +221,19 @@
   </div>
 </Panel>
 
-<Panel title={tr('Fill and outlines')}>
-  <div class="stack">
-    <Select label={tr('Fill')} value={first.fill.type} options={FILL_OPTIONS} onchange={setFillType} />
-    {#if first.fill.type === 'color'}
+{#snippet pattern()}
+  {#if assets.length}
+    <Select
+      label={tr('Image pattern')}
+      value={first.fill.type === 'pattern' ? first.fill.assetId : ''}
+      options={[
+        ...(first.fill.type === 'pattern' ? [] : [{ value: '', label: 'Choose an image…' }]),
+        ...assetOptions,
+      ]}
+      onchange={setPattern}
+    />
+    {#if first.fill.type === 'pattern'}
       {@const fill = first.fill}
-      <ColorPicker
-        label={tr('Color')}
-        value={fill.color}
-        onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
-      />
-    {:else if first.fill.type === 'linear' || first.fill.type === 'radial'}
-      {@const fill = first.fill}
-      <ColorPicker label={tr('From')} value={fill.stops[0]!.color} onchange={(c) => setStop(0, c)} />
-      <ColorPicker
-        label={tr('To')}
-        value={fill.stops[fill.stops.length - 1]!.color}
-        onchange={(c) => setStop(fill.stops.length - 1, c)}
-      />
-      {#if fill.type === 'linear'}
-        <Slider
-          label={tr('Angle')}
-          min={0}
-          max={360}
-          step={1}
-          precision={0}
-          defaultValue={90}
-          value={fill.angle}
-          oninput={(angle) => patch({ fill: { ...fill, angle } }, 'angle')}
-          onchange={(angle) => patch({ fill: { ...fill, angle } }, 'angle')}
-        />
-      {/if}
-    {:else if first.fill.type === 'pattern'}
-      {@const fill = first.fill}
-      <Select
-        label={tr('Image')}
-        value={fill.assetId}
-        options={assetOptions}
-        onchange={(assetId) => {
-          const asset = assets.find((a) => a.id === assetId);
-          if (asset) patch({ fill: { ...fill, assetId: asset.id } });
-        }}
-      />
       <NumberField
         label={tr('Tile width')}
         {unit}
@@ -297,8 +244,21 @@
         onchange={(v) => patch({ fill: { ...fill, size: Math.max(0.5, mm(v)) } })}
       />
     {/if}
-    {#if !assets.length}
-      <p class="note">{tr('Import an image to use it as a pattern.')}</p>
+  {:else}
+    <p class="note">{tr('Import an image to use it as a pattern.')}</p>
+  {/if}
+{/snippet}
+
+<Panel title={tr('Fill and outlines')}>
+  <div class="stack">
+    {#if pageId}
+      <FillPicker
+        {pageId}
+        targets={ids.map((id) => ({ kind: 'element' as const, id }))}
+        fill={first.fill}
+        kinds={['color', 'gradient', 'image']}
+        imageTab={pattern}
+      />
     {/if}
 
     {#each first.outlines as outline, i (i)}

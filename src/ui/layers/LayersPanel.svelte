@@ -21,7 +21,8 @@
   import type { LucideIcon } from '@lucide/svelte';
   import { placeElements } from '@core/commands';
   import { fillColor } from '@canvas/elements';
-  import type { Element, ElementId } from '@core/model';
+  import { fillCss } from '@core/fill';
+  import type { Element, ElementId, Fill } from '@core/model';
   import { ContextMenu, tooltip, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
@@ -101,15 +102,12 @@
     }
   }
 
+  const fillBackground = (fill: Fill) => fillCss(fill) ?? fillColor(fill);
+
   function swatch(e: Element): string | undefined {
-    if (e.type === 'shape' || e.type === 'balloon') return fillColor(e.fill);
+    if (e.type === 'shape' || e.type === 'balloon') return fillBackground(e.fill);
     if (e.type === 'text') return e.style.color;
-    if (e.type === 'sfx')
-      return e.fill.type === 'color'
-        ? e.fill.color
-        : e.fill.type === 'pattern'
-          ? undefined
-          : e.fill.stops[0]!.color;
+    if (e.type === 'sfx') return fillCss(e.fill);
     return undefined;
   }
 
@@ -444,8 +442,8 @@
           <span class="type"><LayoutPanelTop size={14} aria-hidden="true" /></span>
           <span
             class="thumb"
-            class:empty={!fillColor(row.panel.fill)}
-            style:background={fillColor(row.panel.fill)}
+            class:empty={!fillBackground(row.panel.fill)}
+            style:background={fillBackground(row.panel.fill)}
             aria-hidden="true"
           ></span>
           <span class="name">{tr('Panel {0}', row.index + 1)}</span>
@@ -462,8 +460,8 @@
           <span class="type"><PaintBucket size={14} aria-hidden="true" /></span>
           <span
             class="thumb"
-            class:empty={!fillColor(row.fill)}
-            style:background={fillColor(row.fill)}
+            class:empty={!fillBackground(row.fill)}
+            style:background={fillBackground(row.fill)}
             aria-hidden="true"
           ></span>
           <span class="name">{tr('Background')}</span>

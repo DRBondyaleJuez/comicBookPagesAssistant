@@ -186,6 +186,7 @@ export function createProject({
     assets: {},
     fonts: [],
     textStyles: defaultTextStyles(),
+    gradients: [],
     balloonStyles: {},
     containmentDefaults: {},
     wordLimits: { ...DEFAULT_WORD_LIMITS },

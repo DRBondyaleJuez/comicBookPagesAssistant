@@ -10,6 +10,7 @@ import {
   setPageTitle,
   updatePanels,
 } from '../commands';
+import { createGradient } from '../fill';
 import { boundingBox } from '../geometry/vec';
 import { builtinTemplates, computePanels, panelReadingOrder } from '../layout';
 import {
@@ -252,12 +253,8 @@ function buildItem(item: Item, box: Rect): Element {
         ...(item.font === 'Nosifer' || item.font === 'Creepster'
           ? {
               fill: {
-                type: 'linear',
-                stops: [
-                  { offset: 0, color: '#f2f2f2' },
-                  { offset: 1, color: '#b3121f' },
-                ],
-                angle: 90,
+                type: 'gradient',
+                ...createGradient('#f2f2f2', '#b3121f'),
               },
             }
           : {}),
@@ -266,7 +263,7 @@ function buildItem(item: Item, box: Rect): Element {
       return createShapeElement(place(box, item.at, item.size), 'star', {
         name: 'Burst',
         burst: { points: 18, innerRadius: 0.62, jitter: 0.35 },
-        fill: { type: 'gradient', from: item.from, to: item.to, angle: 90 },
+        fill: { type: 'gradient', ...createGradient(item.from, item.to) },
         stroke: { color: '#17161c', width: 0.6, dash: [] },
       });
     case 'title': {

@@ -6,6 +6,7 @@ import {
   containPlacement,
   panelUnder,
   setBalloonTails,
+  setFill,
   updateFx,
   swapPanelImages,
 } from '@core/commands';
@@ -37,6 +38,7 @@ import { layoutGuide, layoutSnapValues, snapValue } from './layoutSnap';
 import { snapMovingBox, snapTargets, type SnapContext } from './snapping';
 import { dragTail, selectedBalloon, tailGrabAt, type TailGrab } from './tails';
 import { dragFocusCenter, focusGrabAt, selectedFocus, type FocusElement } from './fxCenter';
+import { dragRadialHandle, radialGrabAt, type GradientGrab, type RadialHandle } from './gradientHandle';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
 /** Screen px the pointer must travel before a press becomes a drag. */
@@ -113,6 +115,16 @@ type Gesture =
       dragging: boolean;
     }
   | {
+      /** Dragging the center or radius of the radial gradient in the fill picker. */
+      kind: 'gradient';
+      pointerId: number;
+      startScreen: Point;
+      handle: RadialHandle;
+      part: GradientGrab;
+      merge: string;
+      dragging: boolean;
+    }
+  | {
       /** Alt-drag from a panel with an image onto another panel swaps their images. */
       kind: 'swap';
       pointerId: number;
@@ -175,7 +187,7 @@ export class SelectTool implements Tool {
         startScreen: p.screen,
         balloon,
         grab,
-        merge: `tail-${++this.tailDrags}`,
+        merge: `drag:tail-${++this.tailDrags}`,
         dragging: false,
       };
       return;
@@ -187,7 +199,21 @@ export class SelectTool implements Tool {
         pointerId: p.pointerId,
         startScreen: p.screen,
         fx: focus,
-        merge: `focus-${++this.tailDrags}`,
+        merge: `drag:focus-${++this.tailDrags}`,
+        dragging: false,
+      };
+      return;
+    }
+    const radial = ctx.gradientHandle;
+    const part = radial && radialGrabAt(radial, p.world, ctx.zoom);
+    if (radial && part) {
+      this.gesture = {
+        kind: 'gradient',
+        pointerId: p.pointerId,
+        startScreen: p.screen,
+        handle: radial,
+        part,
+        merge: `drag:gradient-${++this.tailDrags}`,
         dragging: false,
       };
       return;
@@ -301,6 +327,11 @@ export class SelectTool implements Tool {
       ctx.setLayoutHover({ panel: null, edge: null, node: null });
       return 'crosshair';
     }
+    const part = ctx.gradientHandle && radialGrabAt(ctx.gradientHandle, p.world, ctx.zoom);
+    if (part) {
+      ctx.setLayoutHover({ panel: null, edge: null, node: null });
+      return part === 'center' ? 'crosshair' : 'ew-resize';
+    }
     const page = ctx.pageId ? ctx.project.pages[ctx.pageId] : undefined;
     const hit = ctx.renderer.hitTest(p.screen, ctx.container);
     if (hit?.kind === 'element' && hit.layer === 'above') {
@@ -357,6 +388,18 @@ export class SelectTool implements Tool {
         pageId: ctx.pageId,
         ids: [g.fx.id],
         patch: { effect: { ...g.fx.effect, center: dragFocusCenter(g.fx, p.world) } },
+        merge: g.merge,
+      });
+      return;
+    }
+
+    if (g.kind === 'gradient') {
+      if (!g.dragging && travelled < DRAG_THRESHOLD) return;
+      g.dragging = true;
+      ctx.run(setFill, {
+        pageId: g.handle.pageId,
+        targets: [g.handle.target],
+        fill: dragRadialHandle(g.handle, g.part, p.world),
         merge: g.merge,
       });
       return;
@@ -457,7 +500,7 @@ export class SelectTool implements Tool {
     if (!g || g.pointerId !== p.pointerId) return;
     this.flush();
     this.gesture = null;
-    if (g.kind === 'tail' || g.kind === 'focus') return;
+    if (g.kind === 'tail' || g.kind === 'focus' || g.kind === 'gradient') return;
     if (g.kind === 'node') {
       ctx.renderer.setSmartGuides([]);
       ctx.setInvalidNode(null);
@@ -541,6 +584,15 @@ export class SelectTool implements Tool {
           pageId: ctx.pageId,
           ids: [g.fx.id],
           patch: { effect: g.fx.effect },
+          merge: g.merge,
+        });
+      }
+    } else if (g.kind === 'gradient') {
+      if (g.dragging) {
+        ctx.run(setFill, {
+          pageId: g.handle.pageId,
+          targets: [g.handle.target],
+          fill: g.handle.fill,
           merge: g.merge,
         });
       }

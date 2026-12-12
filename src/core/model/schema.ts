@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ID_PREFIX, type IdKind } from './ids';
 import { ColorSchema, PointSchema, TimestampSchema } from './primitives';
 
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 15;
 
 const idSchema = <K extends IdKind>(kind: K) => z.templateLiteral([`${ID_PREFIX[kind]}_`, z.string().min(1)]);
 
@@ -24,6 +24,7 @@ export const TemplateIdSchema = idSchema('template');
 export const AdjustmentIdSchema = idSchema('adjustment');
 export const ExportPresetIdSchema = idSchema('exportPreset');
 export const TextStyleIdSchema = idSchema('textStyle');
+export const GradientIdSchema = idSchema('gradient');
 
 const length = z.number().finite();
 const positiveLength = z.number().finite().positive();
@@ -175,11 +176,47 @@ export const ToneSchema = z.object({
 });
 export type Tone = z.infer<typeof ToneSchema>;
 
+export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
+export type GradientStop = z.infer<typeof GradientStopSchema>;
+
+/** A linear or radial gradient, relative to the box it fills. */
+const gradientShape = {
+  kind: z.enum(['linear', 'radial']),
+  /** 2 to 8 colors (alpha allowed) at offsets 0..1; kept in offset order. */
+  stops: z
+    .array(GradientStopSchema)
+    .min(2)
+    .max(8)
+    .overwrite((stops) =>
+      stops.every((s, i) => i === 0 || stops[i - 1]!.offset <= s.offset)
+        ? stops
+        : [...stops].sort((a, b) => a.offset - b.offset),
+    ),
+  /** Linear: direction in degrees (0 = left to right, clockwise); the gradient spans the box. */
+  angle: z.number().finite(),
+  /** Radial: the center as a fraction of the box (it may lie outside). */
+  center: z.object({ x: z.number().min(-2).max(3), y: z.number().min(-2).max(3) }),
+  /** Radial: 1 reaches the corners of the box from its middle. */
+  radius: z.number().min(0.01).max(4),
+};
+export const GradientSchema = z.object(gradientShape);
+export type Gradient = z.infer<typeof GradientSchema>;
+
+/** A gradient saved in the project by name, to reuse as a preset. */
+export const SavedGradientSchema = z.object({
+  id: GradientIdSchema,
+  name: z.string().trim().min(1).max(80),
+  gradient: GradientSchema,
+});
+export type SavedGradient = z.infer<typeof SavedGradientSchema>;
+
+export const GradientFillSchema = z.object({ type: z.literal('gradient'), ...gradientShape });
+export type GradientFill = z.infer<typeof GradientFillSchema>;
+
 export const FillSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({ type: z.literal('color'), color: ColorSchema }),
-  /** Two-color linear gradient across the box; angle in degrees (0 = left to right, clockwise). */
-  z.object({ type: z.literal('gradient'), from: ColorSchema, to: ColorSchema, angle: z.number().finite() }),
+  GradientFillSchema,
   z.object({ type: z.literal('image'), image: ImageFillSchema }),
   z.object({ type: z.literal('tone'), tone: ToneSchema }),
 ]);
@@ -412,6 +449,8 @@ export const TextElementSchema = z.object({
   type: z.literal('text'),
   text: z.string(),
   style: TextStyleSchema,
+  /** Background of the text box, behind the letters. */
+  fill: FillSchema,
   autoFit: AutoFitSchema,
   /** The project text style this text follows, if linked. */
   styleId: TextStyleIdSchema.optional(),
@@ -517,19 +556,9 @@ export const SfxWarpSchema = z.object({
 });
 export type SfxWarp = z.infer<typeof SfxWarpSchema>;
 
-export const GradientStopSchema = z.object({ offset: unitInterval, color: ColorSchema });
-export type GradientStop = z.infer<typeof GradientStopSchema>;
-
 export const SfxFillSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('color'), color: ColorSchema }),
-  /** Across the box at an angle (degrees, 0 = left to right, clockwise). */
-  z.object({
-    type: z.literal('linear'),
-    stops: z.array(GradientStopSchema).min(2).max(8),
-    angle: z.number().finite(),
-  }),
-  /** From the box center out to its corners. */
-  z.object({ type: z.literal('radial'), stops: z.array(GradientStopSchema).min(2).max(8) }),
+  GradientFillSchema,
   /** An image tiled across the letters; `size` is the tile width in mm. */
   z.object({ type: z.literal('pattern'), assetId: AssetIdSchema, size: z.number().positive() }),
 ]);
@@ -839,6 +868,8 @@ export const ProjectSchema = z.object({
   fonts: z.array(FontRefSchema),
   /** Named text styles ("Dialogue", "Caption", "SFX"). */
   textStyles: z.array(TextStyleDefSchema),
+  /** Gradients saved by name, offered next to the built-in presets. */
+  gradients: z.array(SavedGradientSchema),
   /** Default look of new balloons, per kind. */
   balloonStyles: z.partialRecord(BalloonKindSchema, BalloonStyleSchema),
   /** How new balloons of each kind (and new text, as "text") are placed in panels. */

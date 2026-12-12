@@ -1,6 +1,7 @@
 import Konva from 'konva';
 import { burstPoints, floatingImageFrame, maskRegions } from '@core/geometry';
 import { balloonTextArea, tracePath } from '@core/balloons';
+import { fillSampleColor } from '@core/fill';
 import { layoutBoxText, type TextLayout } from '@core/text';
 import type {
   AutoFit,
@@ -10,6 +11,7 @@ import type {
   Fill,
   ImageElement,
   Point,
+  Rect,
   ShapeElement,
   Stroke,
   TextElement,
@@ -21,31 +23,19 @@ import { drawTextLayout } from './text';
 import { balloonPaths, drawBalloonShape } from './balloons';
 import { drawSfx } from './sfx';
 import { fxNode, toneFillProps } from './fx';
+import { gradientProps } from './gradient';
 
+/** One color standing for a fill, for swatches; undefined when there is none. */
 export function fillColor(fill: Fill): string | undefined {
-  if (fill.type === 'color') return fill.color;
-  if (fill.type === 'gradient') return fill.from;
   if (fill.type === 'image') return IMAGE_PLACEHOLDER;
-  if (fill.type === 'tone') return fill.tone.color;
-  return undefined;
+  return fillSampleColor(fill) ?? undefined;
 }
 
-/** Konva fill settings for a fill inside a box (gradients run across the box at their angle). */
-export function fillProps(fill: Fill, box: { x: number; y: number; width: number; height: number }) {
+/** Konva fill settings for a fill inside a box. */
+export function fillProps(fill: Fill, box: Rect): Konva.ShapeConfig {
   if (fill.type === 'tone') return toneFillProps(fill.tone);
-  if (fill.type !== 'gradient') return { fill: fillColor(fill) };
-  const a = (fill.angle * Math.PI) / 180;
-  const dx = Math.cos(a);
-  const dy = Math.sin(a);
-  const half = (Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  return {
-    fillPriority: 'linear-gradient',
-    fillLinearGradientStartPoint: { x: cx - dx * half, y: cy - dy * half },
-    fillLinearGradientEndPoint: { x: cx + dx * half, y: cy + dy * half },
-    fillLinearGradientColorStops: [0, fill.from, 1, fill.to],
-  } satisfies Konva.ShapeConfig;
+  if (fill.type === 'gradient') return gradientProps(fill, box);
+  return { fill: fillColor(fill) };
 }
 
 /** Page context some elements need to draw themselves. */
@@ -96,6 +86,7 @@ export function buildElement(e: Element, look: ElementLook = DEFAULT_LOOK): Konv
       group.add(imageNode(e, look));
       break;
     case 'text':
+      if (e.fill.type !== 'none') group.add(textBackground(e, look));
       group.add(textShape(e.text, e.style, e, e.autoFit));
       break;
     case 'balloon':
@@ -287,6 +278,36 @@ function shapeNodes(e: ShapeElement, look: ElementLook): Konva.Shape[] {
     }),
   );
   return nodes;
+}
+
+/** The background behind a text box. Clicks land on the text's own hit area above it. */
+function textBackground(e: TextElement, look: ElementLook): Konva.Shape {
+  const box = { x: 0, y: 0, width: e.width, height: e.height };
+  const image = e.fill.type === 'image' ? e.fill.image : null;
+  return new Konva.Shape({
+    ...box,
+    x: e.x,
+    y: e.y,
+    name: 'text-background',
+    listening: false,
+    ...(image ? {} : fillProps(e.fill, box)),
+    sceneFunc(ctx, shape) {
+      if (image) {
+        const native = nativeContext(ctx as unknown as { _context: unknown });
+        native.save();
+        native.beginPath();
+        native.rect(0, 0, e.width, e.height);
+        native.clip();
+        paintImageFill(native, look.images, e.id, image, box);
+        native.restore();
+        return;
+      }
+      ctx.beginPath();
+      ctx.rect(0, 0, e.width, e.height);
+      ctx.closePath();
+      ctx.fillShape(shape);
+    },
+  });
 }
 
 /**

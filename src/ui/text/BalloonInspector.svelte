@@ -34,6 +34,7 @@
   } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import FillPicker from '../fill/FillPicker.svelte';
   import { elementLabel } from '../lib/layers';
 
   let { balloons }: { balloons: BalloonElement[] } = $props();
@@ -65,8 +66,6 @@
     electronic: { points: 'Teeth', depth: 'Tooth depth' },
   };
   const look = $derived(LOOK[first.kind]);
-
-  const fillColor = $derived(first.fill.type === 'color' ? first.fill.color : '#ffffff');
 
   const DEFAULT_SHADOW: Shadow = { color: '#000000', opacity: 0.35, blur: 1.5, offsetX: 1, offsetY: 1 };
   const shadow = $derived(first.shadow);
@@ -130,11 +129,14 @@
       options={KIND_OPTIONS}
       onchange={(kind) => patch({ kind })}
     />
-    <ColorPicker
-      label={tr('Fill')}
-      value={fillColor}
-      onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
-    />
+    {#if pageId}
+      <FillPicker
+        {pageId}
+        targets={ids.map((id) => ({ kind: 'element' as const, id }))}
+        fill={first.fill}
+        kinds={['none', 'color', 'gradient', 'image']}
+      />
+    {/if}
     <ColorPicker
       label={tr('Outline')}
       value={first.stroke.color}

@@ -38,6 +38,7 @@
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
   import { getElementActionsContext } from '../editor/elementActions';
+  import FillPicker from '../fill/FillPicker.svelte';
   import FontPicker from './FontPicker.svelte';
   import FontManager from './FontManager.svelte';
 
@@ -295,6 +296,14 @@
       >
         {tr('Convert to SFX lettering')}
       </Button>
+      {#if pageId}
+        <FillPicker
+          {pageId}
+          targets={texts.map((t) => ({ kind: 'element' as const, id: t.id }))}
+          fill={texts[0]!.fill}
+          colorLabel={tr('Box color')}
+        />
+      {/if}
     {/if}
 
     <div class="row">

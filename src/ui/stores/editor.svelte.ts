@@ -1,5 +1,6 @@
 import type { CbpmContents } from '@services/files';
 import { getContext, setContext } from 'svelte';
+import type { FillTarget } from '@core/commands';
 import type { CropView } from '@canvas/cropHandles';
 import type { OverlayOptions } from '@canvas/renderer';
 import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
@@ -175,6 +176,8 @@ export class EditorState {
   /** Panel or divider under the pointer, outlined on the canvas. */
   hoveredPanelId = $state<PanelId | null>(null);
   hoveredEdgeId = $state<EdgeId | null>(null);
+  /** The background being edited in the fill picker, for its handles on the page. */
+  fillTarget = $state.raw<{ pageId: PageId; target: FillTarget } | null>(null);
   /** The split tool cuts vertically when true (Tab toggles). */
   splitVertical = $state(false);
   /** Show every layout node's handle (N); otherwise only the selected dividers' nodes. */

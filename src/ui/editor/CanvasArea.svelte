@@ -14,6 +14,8 @@
     selectedBalloon,
     selectedFocus,
     focusCenter,
+    radialHandleOf,
+    radialHandlePoints,
     snapMovingBox,
     snapTargets,
     type CanvasToolId,
@@ -238,6 +240,9 @@
     get balloonKind() {
       return editor.balloonKind;
     },
+    get gradientHandle() {
+      return radialHandle;
+    },
     get editingShapeId() {
       return editor.editingShapeId;
     },
@@ -445,6 +450,19 @@
   $effect(() => {
     renderer?.setFocusHandle(focusFx ? focusCenter(focusFx) : null);
   });
+  /** The radial gradient open in the fill picker, with handles for its center and radius. */
+  const radialHandle = $derived(
+    editor.textEdit ||
+      editor.crop ||
+      pointerTool !== 'select' ||
+      !editor.fillTarget ||
+      editor.fillTarget.pageId !== editor.currentPageId
+      ? null
+      : radialHandleOf(doc.project, editor.fillTarget.pageId, editor.fillTarget.target),
+  );
+  $effect(() => {
+    renderer?.setRadialHandle(radialHandle ? radialHandlePoints(radialHandle) : null);
+  });
   let lastPointer: ToolPointer | null = null;
 
   // Switching tools clears the previous tool's hover feedback.
@@ -473,6 +491,9 @@
     return [
       ...(tailBalloon ? tailHandles(tailBalloon).flatMap((t) => [t.tip, t.bend]) : []),
       ...(focusFx ? [focusCenter(focusFx)] : []),
+      ...(radialHandle
+        ? [radialHandlePoints(radialHandle).center, radialHandlePoints(radialHandle).edge]
+        : []),
       ...nodes,
     ];
   }

@@ -227,6 +227,7 @@ export class Renderer {
   private shapeHandles: ShapePreview | null = null;
   private balloonHandles: BalloonHandles | null = null;
   private focusHandle: Point | null = null;
+  private radialHandle: { center: Point; edge: Point; radius: number } | null = null;
   /** Elements changed since the hit canvas was last drawn. */
   private hitStale = false;
   private imageLoader: ImageLoader | null = null;
@@ -697,6 +698,33 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** Shows the center and radius handles of a radial gradient (page mm); null hides them. */
+  setRadialHandle(handle: { center: Point; edge: Point; radius: number } | null) {
+    this.radialHandle = handle;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  private drawRadialHandle(h: { center: Point; edge: Point; radius: number }) {
+    const z = this.view.zoom;
+    const common = { stroke: this.colors.selection, strokeWidth: 1.25, strokeScaleEnabled: false };
+    this.layoutGroup.add(
+      new Konva.Circle({ ...common, ...h.center, radius: h.radius, dash: [4, 4] }),
+      new Konva.Line({ ...common, points: [h.center.x, h.center.y, h.edge.x, h.edge.y], dash: [4, 4] }),
+    );
+    this.drawFocusHandle(h.center);
+    this.layoutGroup.add(
+      new Konva.Circle({
+        ...common,
+        ...h.edge,
+        name: 'gradient-radius',
+        radius: 5 / z,
+        fill: '#ffffff',
+        strokeWidth: 1.5,
+      }),
+    );
+  }
+
   private drawFocusHandle(c: Point) {
     const z = this.view.zoom;
     const color = this.colors.selection;
@@ -844,6 +872,7 @@ export class Renderer {
     if (this.shapeHandles) this.drawShapePreview(this.shapeHandles);
     if (this.balloonHandles) this.drawBalloonHandles(this.balloonHandles);
     if (this.focusHandle) this.drawFocusHandle(this.focusHandle);
+    if (this.radialHandle) this.drawRadialHandle(this.radialHandle);
     if (this.shapePreview) this.drawShapePreview(this.shapePreview);
 
     const cut = this.splitPreview;

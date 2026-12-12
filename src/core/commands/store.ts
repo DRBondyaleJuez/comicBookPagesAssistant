@@ -276,7 +276,9 @@ export class DocumentStore {
     this.future = [];
 
     const last = this.past.at(-1);
-    if (meta.mergeKey && last && last.mergeKey === meta.mergeKey && time - last.time <= this.mergeWindowMs) {
+    // A "drag:" key names one pointer gesture: it merges however long the pointer rests.
+    const inWindow = !!last && (time - last.time <= this.mergeWindowMs || !!meta.mergeKey?.includes('drag:'));
+    if (meta.mergeKey && last && last.mergeKey === meta.mergeKey && inWindow) {
       last.patches = [...last.patches, ...patches];
       last.inverse = [...inverse, ...last.inverse];
       last.time = time;

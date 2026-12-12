@@ -17,6 +17,7 @@ import { fxCommands } from './handlers/fx';
 import { letteringCommands } from './handlers/lettering';
 import { exportCommands } from './handlers/export';
 import { fileCommands } from './handlers/files';
+import { fillCommands } from './handlers/fill';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -39,6 +40,7 @@ registerCommands([
   ...letteringCommands,
   ...exportCommands,
   ...fileCommands,
+  ...fillCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -52,6 +54,7 @@ export * from './handlers/templates';
 export * from './handlers/shapes';
 export * from './handlers/assets';
 export * from './handlers/images';
+export * from './handlers/fill';
 export * from './handlers/text';
 export * from './handlers/balloons';
 export * from './handlers/containment';

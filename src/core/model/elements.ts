@@ -1,3 +1,4 @@
+import { createGradient } from '../fill/gradient';
 import { DEFAULT_TEXT_STYLE, cloneTextStyle, createImageFill } from './factories';
 import { newId } from './ids';
 import type { Rect } from './primitives';
@@ -89,6 +90,7 @@ export function createTextElement(
     type: 'text',
     text,
     style: cloneTextStyle(DEFAULT_TEXT_STYLE),
+    fill: { type: 'none' },
     autoFit: 'none',
     containment: 'float',
     ...overrides,
@@ -164,12 +166,8 @@ export function createSfxElement(box: Rect, text: string, overrides: Partial<Sfx
     path: null,
     jitter: { rotation: 0, scale: 0, seed: 1 },
     fill: {
-      type: 'linear',
-      stops: [
-        { offset: 0, color: '#ffe14a' },
-        { offset: 1, color: '#ff7a1a' },
-      ],
-      angle: 90,
+      type: 'gradient',
+      ...createGradient('#ffe14a', '#ff7a1a'),
     },
     outlines: [{ color: '#17161c', width: 0.8 }],
     extrude: null,

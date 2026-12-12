@@ -119,7 +119,7 @@ test('screentones, panel shadows and paper textures from the gallery', async ({ 
   await expect.poll(async () => (await panel(2)).fill.tone?.value).toBe(0.3);
   // The panel inspector shows the tone, and edits it.
   const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  await expect(inspector.getByRole('switch', { name: 'Screentone' })).toBeChecked();
+  await expect(inspector.getByRole('radio', { name: 'Tone' })).toBeChecked();
   await inspector.getByRole('combobox', { name: 'Screen' }).selectOption('lines');
   await expect
     .poll(async () => (await panel(2)).fill)

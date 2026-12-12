@@ -3,11 +3,11 @@
   import { BLEND_OPTIONS } from '../lib/blendModes';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import { setElementLayer, updateElement, updateShapes } from '@core/commands';
-  import { fromMm, toMm, type Fill, type ShapeElement, type Stroke, type ZLayer } from '@core/model';
+  import { fromMm, toMm, type ShapeElement, type Stroke, type ZLayer } from '@core/model';
   import { Button, ColorPicker, NumberField, Panel, Select, Slider, Toggle } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
-  import ToneControls from '../fx/ToneControls.svelte';
+  import FillPicker from '../fill/FillPicker.svelte';
   import ShadowControls from '../fx/ShadowControls.svelte';
 
   let { shapes }: { shapes: ShapeElement[] } = $props();
@@ -28,45 +28,6 @@
   type Patch = Parameters<typeof updateShapes.apply>[1]['patch'];
   function patch(p: Patch, merge?: string) {
     if (pageId) doc.run(updateShapes, { pageId, ids, patch: p, merge: merge && `${merge}-${key}` });
-  }
-
-  // Fill
-  type FillKind = 'none' | 'color' | 'gradient' | 'image' | 'tone';
-  const fillKind = $derived<FillKind>(first.fill.type);
-  const baseColor = $derived(
-    first.fill.type === 'color'
-      ? first.fill.color
-      : first.fill.type === 'gradient'
-        ? first.fill.from
-        : first.fill.type === 'tone'
-          ? (first.fill.tone.background ?? '#ffffff')
-          : '#ffffff',
-  );
-  function setFillKind(kind: FillKind) {
-    if (kind === 'image') return;
-    const fill: Fill =
-      kind === 'none'
-        ? { type: 'none' }
-        : kind === 'color'
-          ? { type: 'color', color: baseColor }
-          : kind === 'tone'
-            ? {
-                type: 'tone',
-                tone: {
-                  pattern: 'dots',
-                  lpi: 50,
-                  angle: 45,
-                  value: 0.2,
-                  color: '#17161c',
-                  background: baseColor,
-                },
-              }
-            : { type: 'gradient', from: baseColor, to: '#17161c', angle: 90 };
-    patch({ fill });
-  }
-  function setGradient(change: Partial<{ from: string; to: string; angle: number }>, merge?: string) {
-    if (first.fill.type !== 'gradient') return;
-    patch({ fill: { ...first.fill, ...change } }, merge);
   }
 
   // Stroke (dash patterns are proportional to the width, as for panels)
@@ -115,47 +76,8 @@
 
 <Panel title={shapes.length > 1 ? tr('{0} shapes', shapes.length) : tr('Shape')}>
   <div class="stack">
-    <Select
-      label={tr('Fill')}
-      value={fillKind}
-      options={[
-        { value: 'none', label: tr('None') },
-        { value: 'color', label: tr('Color') },
-        { value: 'gradient', label: tr('Gradient') },
-        { value: 'tone', label: tr('Screentone') },
-        // Images are placed by dropping one on the shape.
-        ...(first.fill.type === 'image' ? [{ value: 'image' as const, label: tr('Image') }] : []),
-      ]}
-      onchange={setFillKind}
-    />
-    {#if first.fill.type === 'color'}
-      <ColorPicker
-        label={tr('Fill color')}
-        value={first.fill.color}
-        onchange={(color) => patch({ fill: { type: 'color', color } }, 'fill')}
-      />
-    {:else if first.fill.type === 'gradient'}
-      <ColorPicker
-        label={tr('From')}
-        value={first.fill.from}
-        onchange={(from) => setGradient({ from }, 'grad-from')}
-      />
-      <ColorPicker label={tr('To')} value={first.fill.to} onchange={(to) => setGradient({ to }, 'grad-to')} />
-      <NumberField
-        label={tr('Angle')}
-        unit="°"
-        min={-360}
-        max={360}
-        step={15}
-        precision={0}
-        value={first.fill.angle}
-        onchange={(angle) => setGradient({ angle })}
-      />
-    {:else if first.fill.type === 'tone'}
-      <ToneControls
-        tone={first.fill.tone}
-        onchange={(tone, merge) => patch({ fill: { type: 'tone', tone } }, merge)}
-      />
+    {#if pageId}
+      <FillPicker {pageId} targets={ids.map((id) => ({ kind: 'element' as const, id }))} fill={first.fill} />
     {/if}
 
     <div class="grid">

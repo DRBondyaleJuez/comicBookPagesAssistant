@@ -4,6 +4,7 @@
  * an export looks exactly like the canvas.
  */
 import Konva from 'konva';
+import { fillSampleColor, opaqueColor } from '@core/fill';
 import { boundingBox, pageToShapeFrame } from '@core/geometry';
 import { computePanels, panelOutlines } from '@core/layout';
 import {
@@ -25,11 +26,11 @@ import { nativeContext, paintImageFill, type ImageResolver } from './images';
 export interface SheetOptions {
   /** Drop shadow under the sheet (the editor's "paper on a desk" look). */
   shadow?: string | null;
-  /** Leave the page color out (transparent exports); a background image still draws. */
+  /** Leave the paper and page color or gradient out (transparent exports); a background image still draws. */
   transparent?: boolean;
 }
 
-/** The page sheet over the bleed area: its color, and its background image if any. */
+/** The page sheet over the bleed area: white paper, then its color, gradient, tone or image. */
 export function sheetNodes(
   settings: ProjectSettings,
   page: Page,
@@ -47,7 +48,8 @@ export function sheetNodes(
         width: b.width,
         height: b.height,
         listening: false,
-        fill: options.transparent ? undefined : bg.type === 'color' ? bg.color : '#ffffff',
+        // White paper, so translucent colors and gradients mix with it.
+        fill: options.transparent ? undefined : '#ffffff',
         ...(options.shadow
           ? {
               shadowColor: options.shadow,
@@ -59,6 +61,9 @@ export function sheetNodes(
           : {}),
       }),
     );
+  }
+  if (!options.transparent && bg.type !== 'image' && bg.type !== 'none') {
+    nodes.push(new Konva.Rect({ ...b, listening: false, ...fillProps(bg, { ...b, x: 0, y: 0 }) }));
   }
   if (bg.type === 'image') {
     nodes.push(
@@ -153,7 +158,7 @@ export function panelNodes(
 export function pageLook(page: Page, images: ImageResolver | undefined): ElementLook {
   return {
     gutter: page.layout.gutter,
-    paper: page.background.type === 'color' ? page.background.color : '#ffffff',
+    paper: opaqueColor(fillSampleColor(page.background) ?? '#ffffff'),
     images,
   };
 }
