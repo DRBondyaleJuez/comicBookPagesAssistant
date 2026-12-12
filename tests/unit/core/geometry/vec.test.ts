@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   centroid,
   closestOnSegment,
+  inscribedRect,
   interiorPoint,
   lineCrossings,
   pointOnSegmentT,
@@ -74,5 +75,33 @@ describe('polygons', () => {
 
   it('lists line crossings in order', () => {
     expect(lineCrossings(square, p(-5, 5), p(1, 0))).toEqual([5, 15]);
+  });
+});
+
+describe('inscribedRect', () => {
+  it('gives a rectangle its own box', () => {
+    expect(inscribedRect([p(0, 0), p(20, 0), p(20, 10), p(0, 10)])).toEqual({
+      x: 0,
+      y: 0,
+      width: 20,
+      height: 10,
+    });
+  });
+
+  it('finds a large rectangle inside a triangle', () => {
+    const tri = [p(0, 0), p(100, 0), p(0, 100)];
+    const r = inscribedRect(tri);
+    // The best possible is 50 × 50 = 2500; allow some slack for the search.
+    expect(r.width * r.height).toBeGreaterThan(2000);
+    for (const c of [
+      p(r.x, r.y),
+      p(r.x + r.width, r.y),
+      p(r.x, r.y + r.height),
+      p(r.x + r.width, r.y + r.height),
+    ]) {
+      expect(c.x + c.y).toBeLessThanOrEqual(100.001);
+      expect(c.x).toBeGreaterThanOrEqual(-0.001);
+      expect(c.y).toBeGreaterThanOrEqual(-0.001);
+    }
   });
 });

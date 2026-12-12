@@ -14,6 +14,8 @@ export const ID_PREFIX = {
   template: 'tpl',
   adjustment: 'adj',
   preset: 'pst',
+  exportPreset: 'exp',
+  textStyle: 'tst',
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIX;
@@ -30,6 +32,8 @@ export type AssetId = IdOf<'asset'>;
 export type FontId = IdOf<'font'>;
 export type TemplateId = IdOf<'template'>;
 export type AdjustmentId = IdOf<'adjustment'>;
+export type TextStyleId = IdOf<'textStyle'>;
+export type ExportPresetId = IdOf<'exportPreset'>;
 
 const random = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 12);
 

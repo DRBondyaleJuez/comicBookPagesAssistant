@@ -1,7 +1,18 @@
-import { MIN_PANEL_SIZE, moveDivider, moveElements, moveLayoutNodes, swapPanelImages } from '@core/commands';
+import {
+  MIN_PANEL_SIZE,
+  moveDivider,
+  moveElements,
+  moveLayoutNodes,
+  containPlacement,
+  panelUnder,
+  setBalloonTails,
+  swapPanelImages,
+} from '@core/commands';
+import { isContainable } from '@core/balloons';
 import { elementBounds, rectFromPoints, rectsIntersect, unionRects, type SnapGuide } from '@core/geometry';
 import {
   computeLayout,
+  computePanels,
   dividerMoves,
   moveNodes,
   relayout,
@@ -13,6 +24,7 @@ import {
   flattenElements,
   type EdgeId,
   type Element,
+  type BalloonElement,
   type ElementId,
   type LayoutGraph,
   type NodeId,
@@ -22,6 +34,7 @@ import {
 import { dividerAt, dividerCursor, dividerSegment, nodeAt, panelAt } from '../layoutHit';
 import { layoutGuide, layoutSnapValues, snapValue } from './layoutSnap';
 import { snapMovingBox, snapTargets, type SnapContext } from './snapping';
+import { dragTail, selectedBalloon, tailGrabAt, type TailGrab } from './tails';
 import type { Tool, ToolContext, ToolPointer } from './types';
 
 /** Screen px the pointer must travel before a press becomes a drag. */
@@ -79,6 +92,16 @@ type Gesture =
       keepAngle: boolean;
     }
   | {
+      /** Dragging the tip or bend handle of the selected balloon's tail. */
+      kind: 'tail';
+      pointerId: number;
+      startScreen: Point;
+      balloon: BalloonElement;
+      grab: TailGrab;
+      merge: string;
+      dragging: boolean;
+    }
+  | {
       /** Alt-drag from a panel with an image onto another panel swaps their images. */
       kind: 'swap';
       pointerId: number;
@@ -101,6 +124,7 @@ export class SelectTool implements Tool {
   /** Layout drags recompute at most once per animation frame. */
   private frame: number | null = null;
   private pending: (() => void) | null = null;
+  private tailDrags = 0;
 
   private schedule(work: () => void) {
     this.pending = work;
@@ -122,6 +146,29 @@ export class SelectTool implements Tool {
 
   down(ctx: ToolContext, p: ToolPointer) {
     if (p.button !== 0 || !ctx.pageId) return;
+    // Tail handles of the selected balloon sit on top of everything.
+    const balloon = selectedBalloon(ctx);
+    const grab = balloon && tailGrabAt(balloon, p.world, ctx.zoom);
+    if (balloon && grab) {
+      if (p.alt && grab.part === 'tip') {
+        ctx.run(setBalloonTails, {
+          pageId: ctx.pageId,
+          id: balloon.id,
+          tails: balloon.tails.filter((_, i) => i !== grab.index),
+        });
+        return;
+      }
+      this.gesture = {
+        kind: 'tail',
+        pointerId: p.pointerId,
+        startScreen: p.screen,
+        balloon,
+        grab,
+        merge: `tail-${++this.tailDrags}`,
+        dragging: false,
+      };
+      return;
+    }
     const hit = ctx.renderer.hitTest(p.screen, ctx.container);
     // Handles and guides are dragged by Konva itself.
     if (hit?.kind === 'transformer' || hit?.kind === 'guide') return;
@@ -220,6 +267,12 @@ export class SelectTool implements Tool {
   }
 
   hover(ctx: ToolContext, p: ToolPointer): string | null {
+    const balloon = selectedBalloon(ctx);
+    const grab = balloon && tailGrabAt(balloon, p.world, ctx.zoom);
+    if (grab) {
+      ctx.setLayoutHover({ panel: null, edge: null, node: null });
+      return p.alt && grab.part === 'tip' ? 'not-allowed' : grab.part === 'tip' ? 'crosshair' : 'pointer';
+    }
     const page = ctx.pageId ? ctx.project.pages[ctx.pageId] : undefined;
     const hit = ctx.renderer.hitTest(p.screen, ctx.container);
     if (hit?.kind === 'element' && hit.layer === 'above') {
@@ -256,6 +309,18 @@ export class SelectTool implements Tool {
     const g = this.gesture;
     if (!g || g.pointerId !== p.pointerId || !ctx.pageId) return;
     const travelled = Math.hypot(p.screen.x - g.startScreen.x, p.screen.y - g.startScreen.y);
+
+    if (g.kind === 'tail') {
+      if (!g.dragging && travelled < DRAG_THRESHOLD) return;
+      g.dragging = true;
+      ctx.run(setBalloonTails, {
+        pageId: ctx.pageId,
+        id: g.balloon.id,
+        tails: dragTail(g.balloon, g.grab, p.world),
+        merge: g.merge,
+      });
+      return;
+    }
 
     if (g.kind === 'divider' || g.kind === 'node') {
       if (!g.dragging && travelled < DRAG_THRESHOLD) return;
@@ -322,6 +387,26 @@ export class SelectTool implements Tool {
       if (!(p.shift && dy === 0)) dy += snap.dy;
       guides = snap.guides.filter((s) => (s.axis === 'x' ? !(p.shift && dx === 0) : !(p.shift && dy === 0)));
     }
+    // A balloon kept inside panels stays inside the panel it is over.
+    const only = moving.length === 1 ? moving[0]! : null;
+    if (
+      page &&
+      only &&
+      isContainable(only) &&
+      only.containment === 'contain' &&
+      page.elements.includes(only)
+    ) {
+      const panels = new Map(computePanels(page.layout, ctx.project.settings).map((s) => [s.id, s]));
+      const over = panelUnder(panels, {
+        x: only.x + only.width / 2 + dx,
+        y: only.y + only.height / 2 + dy,
+      });
+      const fit = over ? containPlacement(only, panels.get(over)!, { x: dx, y: dy }) : null;
+      if (fit && fit.scale === 1) {
+        dx += fit.move.x;
+        dy += fit.move.y;
+      }
+    }
     g.delta = { x: dx, y: dy };
     ctx.renderer.previewMove(g.ids, dx, dy);
     ctx.renderer.setSmartGuides(guides);
@@ -332,6 +417,7 @@ export class SelectTool implements Tool {
     if (!g || g.pointerId !== p.pointerId) return;
     this.flush();
     this.gesture = null;
+    if (g.kind === 'tail') return;
     if (g.kind === 'node') {
       ctx.renderer.setSmartGuides([]);
       ctx.setInvalidNode(null);
@@ -400,7 +486,16 @@ export class SelectTool implements Tool {
     ctx.renderer.setSmartGuides([]);
     ctx.setInvalidNode(null);
     ctx.setHint(null);
-    if (g.kind === 'move') ctx.renderer.endPreview();
+    if (g.kind === 'tail') {
+      if (g.dragging && ctx.pageId) {
+        ctx.run(setBalloonTails, {
+          pageId: ctx.pageId,
+          id: g.balloon.id,
+          tails: g.balloon.tails,
+          merge: g.merge,
+        });
+      }
+    } else if (g.kind === 'move') ctx.renderer.endPreview();
     else if (g.kind === 'divider' || g.kind === 'node') ctx.renderer.previewLayout(null);
     else if (g.kind === 'swap') ctx.renderer.setDropTarget(null);
     else ctx.setSelection(g.base);

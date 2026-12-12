@@ -9,3 +9,7 @@ export { LineTool } from './line';
 export { ShapeTool, DEFAULT_BURST, DEFAULT_SHAPE_SIZE } from './shape';
 export { PointsTool, pageNodes } from './points';
 export { CropTool } from './crop';
+export { TextTool, newTextStyle } from './text';
+export { BalloonTool } from './balloon';
+export { SfxTool } from './sfxTool';
+export * from './tails';

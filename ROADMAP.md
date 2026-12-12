@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Next up: 6.1. The document schema is at version 5.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Next up is Phase 8, starting with 8.1 (command palette, shortcuts and onboarding). The document schema is at version 12.
 
 ---
 
@@ -650,7 +650,7 @@ Build the Image Editor modal (opened from the inspector or by pressing I on a fi
 ## Phase 6: Text, balloons and lettering
 
 ### 6.1 Text boxes and fonts
-- [ ] **What it does:** Text boxes with font family, size, weight, italic, color, outline, shadow, alignment, spacing, vertical orientation, rotation and auto-fit, using bundled comic fonts or your own uploaded fonts.
+- [x] **What it does:** Text boxes with font family, size, weight, italic, color, outline, shadow, alignment, spacing, vertical orientation, rotation and auto-fit, using bundled comic fonts or your own uploaded fonts.
 
 **Prompt**
 ```
@@ -663,8 +663,19 @@ Add text elements and font management.
 ```
 **Commit:** `feat(text): add text boxes with rich typography, vertical text, auto-fit, custom fonts and text styles`
 
+**Notes:**
+- Schema 6: text styles gained `shadow`, letter spacing became a share of the font size, text got an `autoWidth` auto-fit mode and a `styleId` link, the project gained `textStyles` (seeded with Dialogue, Caption and SFX, fixed ids `tst_dialogue`, `tst_caption`, `tst_sfx`), and `FontRef` gained `hash`, `fileName`, `mime`, `bytes`, `weight` and `italic`.
+- Layout lives in `src/core/text` (pure): word wrap, justify, letter spacing, vertical columns read right to left, shrink-to-fit by binary search, and `fitText` for auto-width and grow-height boxes. Measuring is pluggable: Node uses rough per-character widths; the canvas installs a 2D-canvas measurer (`src/canvas/text.ts`).
+- Commands: `text.update`, `textStyle.add|update|remove` (updating a style restyles every linked text on every page), `font.add|remove`. `element.add` and `element.transform` refit auto-sized text; resizing auto-width text by hand turns it into grow-height. Restyling a linked text by hand detaches it.
+- Canvas text is drawn from the layout: the outline is stroked at twice its width under the fill so it sits outside the letters, and the shadow is drawn once underneath. Web fonts load on demand (`loadFonts`), and text is redrawn when they finish.
+- Text tool (T): click starts auto-width text anchored per alignment, drag draws a fixed box, click a text to edit it. Double-click or Enter edits in place with a `contenteditable="plaintext-only"` overlay (native spellcheck, plain-text paste). Esc, Ctrl+Enter or clicking outside finishes; an emptied text is deleted, and a new empty one is never added.
+- Inspector "Text" panel: text style (apply, save as new, rename, delete, update from selection, detach), font picker that shows each family in its own face (search, keyboard), size in pt, weight, italic, all caps, color, alignment, vertical alignment, line height, letter spacing, direction, box mode, outline, shadow.
+- Font manager: upload TTF/OTF/WOFF/WOFF2 (checked with the FontFace API, stored by hash with the images, family, weight and style guessed from the file name and editable before adding). `FontRegistry.sync` registers a project's fonts when the editor opens.
+- Page thumbnails draw real text (SVG) from the same layout. Exports (7.1) will call `loadFonts` and `FontRegistry.sync` before rendering.
+- Also fixed: small selections hide their side handles so a double-click reaches the element; pressing a handle without moving no longer adds an undo step; the document can no longer scroll behind the app (hidden labels in the inspector stretched it).
+
 ### 6.2 Speech balloons, thought clouds and captions
-- [ ] **What it does:** Balloon tools for speech (oval or rounded), thought clouds with trailing bubbles, caption boxes, shouts/bursts, whispers and electronic speech, with draggable curved tails and auto-sizing around the text.
+- [x] **What it does:** Balloon tools for speech (oval or rounded), thought clouds with trailing bubbles, caption boxes, shouts/bursts, whispers and electronic speech, with draggable curved tails and auto-sizing around the text.
 
 **Prompt**
 ```
@@ -678,8 +689,17 @@ Add balloon elements.
 ```
 **Commit:** `feat(balloons): add speech, thought, caption, shout, whisper and electronic balloons with draggable tails`
 
+**Notes:**
+- Schema 7: balloons gained `autoSize`, `aspect`, `look` (points, depth, jitter), `shadow` and `link` (bridge to another balloon); the kind list gained `narration`; the project gained `balloonStyles` (saved look per kind). Old balloons load at a fixed size.
+- Geometry lives in `src/core/balloons` (pure): bodies per kind as path commands (ellipse, rounded rect, cloud of cubic bumps, burst, zigzag, caption box, narration box with a tab), seeded by the balloon id so irregular outlines never change. Tails are tapered quadratic curves (electronic: a lightning bolt; thought: three shrinking bubbles), with the base hidden inside the body. `balloonTextArea` gives the box the text flows in, `fitBalloonBox` the body that fits a text block wrapped to the aspect preference (never narrower than the longest word), keeping the center. `pathToSvg` and `tracePath` draw the same paths in SVG and on canvas.
+- Drawing (`src/canvas/balloons.ts`): body and tails are stroked at twice the width and then filled, so they merge into one outline; the shadow is drawn on its own underneath. Linked balloons get a bridge drawn just above the higher one, covering both outlines where it joins them.
+- Commands: `balloon.update` (kind, fill, outline, padding, fit, aspect, look, shadow, speaker; a kind change resets the look and the whisper dash and adds a tail if needed), `balloon.setTails` (merges drags into one undo step; captions refuse tails), `balloon.link` (one bridge per pair), `balloon.setDefault`. Auto-sized balloons refit whenever their text or style changes; a manual resize turns fitting off and the text then shrinks to fit. Resizing or rotating a balloon no longer moves its tail tips (moving it, or scaling a group, still does).
+- Balloon tool (B, kind menu on the toolbar button): click adds a balloon that grows around the text as you type; drag draws a fixed size; click an existing balloon or text to edit it. A balloon left empty after clicking is removed again. New balloons take the kind's saved look and link the Caption or Dialogue text style.
+- With one balloon selected, each tail shows a tip dot (drag to point at the speaker, Alt-click to remove) and a bend ring. The inspector's Balloon panel has kind, fill, outline, padding, fit and shape, bumps/spikes/teeth, irregularity, shadow and "Use for new … balloons"; the Tails panel adds, removes, widens and bends tails; Linked balloon picks the balloon this one continues into.
+- Page thumbnails draw balloons from the same paths.
+
 ### 6.3 Contain-in-panel or float
-- [ ] **What it does:** Each balloon or text box can float above everything, be contained inside the panel behind it (kept inside its edges and following the panel when the layout changes), or be clipped by the panel edge.
+- [x] **What it does:** Each balloon or text box can float above everything, be contained inside the panel behind it (kept inside its edges and following the panel when the layout changes), or be clipped by the panel edge.
 
 **Prompt**
 ```
@@ -694,8 +714,16 @@ Implement balloon/text containment.
 ```
 **Commit:** `feat(balloons): add float, contain and clip modes with panel attachment that follows layout edits`
 
+**Notes:**
+- Schema 8: text elements gained `containment` and `containerPanelId` (balloons already had them); the project gained `containmentDefaults` (placement per balloon kind and for text). Old text loads as `float`. Built-in defaults: captions and narration `contain`, everything else `float`.
+- Clamping (`src/core/balloons/containment.ts`, pure): the allowed moves are found exactly with a Minkowski sum (clipper2-js) of the shape's outline along the panel outline, subtracted from the panel, so non-convex panels (L shapes, slants) work; `containFit` binary-searches the largest scale at which a too-big shape fits. Only the body is kept inside (1.5 mm margin); tails may leave the panel.
+- Attachment is a store fixup (`registerFixup`, new in `DocumentStore.commit`): after every command, contained and clipped top-level elements that moved, were added or changed mode attach to the panel under their center; the rest follow their panel's bounding-box change (contained ones move with their tails, clipped ones move and keep tails pinned), then contained ones are pushed back inside or shrunk (auto-sized balloons switch to fixed size, text to shrink-to-fit). The fixup's changes join the same undo step, so moving a divider and the captions that follow it undo together. Positions stay absolute in the document; following panel edits replaces storing them relative to the bbox. Templates re-link attached text as well as balloons.
+- Commands: `element.setContainment` (top-level balloons and text; grouped elements can only float) and `project.setContainmentDefault`.
+- Canvas: dragging a single contained element clamps it live; clipped elements are drawn through a clip of their panel's polygon (page thumbnails too).
+- UI: a Placement panel in the inspector (Float / Keep inside / Clip, plus "In panel N"); the layers panel lists attached elements under their panel; Project settings has a "Lettering placement" section with the default per kind and for text.
+
 ### 6.4 SFX lettering
-- [ ] **What it does:** Big sound-effect text: text on a path, arc, wave and perspective warps, gradient fill, and multiple outlines.
+- [x] **What it does:** Big sound-effect text: text on a path, arc, wave and perspective warps, gradient fill, and multiple outlines.
 
 **Prompt**
 ```
@@ -706,8 +734,16 @@ Add an SFX text type.
 ```
 **Commit:** `feat(text): add SFX lettering with warps, text on path, gradients and stacked outlines`
 
+**Notes:**
+- Schema 9: a new `sfx` element type with the words, font face, letter spacing, `warp` (none, arc, bulge, wave, rise, perspective, shake, with an amount from -1 to 1), `stretch`, `path` (a baseline normalized to the box, with a start offset), `jitter` (rotation, size, seed), `fill` (solid, linear or radial gradient with stops, or a tiled image pattern), up to three `outlines`, `extrude` and `shadow`. Older projects load unchanged.
+- Geometry (`src/core/sfx`, pure): letters are laid out in em units from an `SfxFont` (metrics, glyph outlines, kerning), jittered per letter from a seeded sequence (editing a letter does not reshuffle the others), flattened and bent by the warp, then fitted to the box (keeping proportions, or stretched). On a path, letters stand on the curve and span it from the start offset. Each glyph also gets the warp's local matrix so letters without outlines can be drawn as text.
+- Outlines come from the font files with opentype.js (`src/services/fonts/outlines.ts`): the bundled fonts' WOFF files, and uploaded TTF, OTF and WOFF fonts from the asset store. opentype.js cannot read WOFF2 (Inter, and uploaded WOFF2 files), so SFX in those fonts are drawn letter by letter as text through the per-glyph matrices. The canvas redraws once a face's outlines load.
+- Drawing (`src/canvas/sfx.ts`): shadow, then the extruded depth (the silhouette repeated along the direction), then the outlines from the outermost in (each stroked at the running width), then the fill. Page thumbnails draw the outlines when they are loaded.
+- Commands: `sfx.update` (merges drags), `text.toSfx` (same id and box; keeps font, color, outline and shadow), `sfx.attachPath` (takes the pen path's place and removes the shape; the box grows above the path by an estimate of the letter height), `sfx.detachPath`. Image patterns count as asset uses (the tile is the frame) and fall back to a color when the image is deleted. Page size changes scale outline widths, depth and tile size.
+- UI: the SFX tool (X) drops "BOOM!" with a box sized to the word, or draws a box; text boxes have "Convert to SFX lettering". The inspector has SFX (text, font, weight, italic, spacing), Shape (warp and amount, stretch, "Put on selected path" when a pen path is selected too, start along the path, jitter and shuffle), Fill and outlines, and Depth and shadow panels.
+
 ### 6.5 Lettering helpers and script import
-- [ ] **What it does:** Reading-order numbers, word counts with a density warning, find and replace across the project, and script import that turns a pasted script into balloons.
+- [x] **What it does:** Reading-order numbers, word counts with a density warning, find and replace across the project, and script import that turns a pasted script into balloons.
 
 **Prompt**
 ```
@@ -720,12 +756,21 @@ Add lettering productivity tools.
 ```
 **Commit:** `feat(lettering): add reading order, word counts, find and replace and script-to-balloons import`
 
+**Notes:**
+- Schema 10: pages have a `readingOrder` (hand-made panel and lettering orders, empty means automatic) and the project has `wordLimits` (25 words per balloon and 210 per page by default). Older projects get both on load. Duplicated pages keep their order with the new ids.
+- Reading order (`src/core/lettering/order.ts`, pure): panels are read in rows in the reading direction; balloons and text belong to the panel they are attached to, or the one under their center, and are read in rows inside it. A hand-made order puts the items it lists first; new items follow in automatic order. SFX are not counted as lettering.
+- Word counts: runs of letters and digits, with apostrophes and hyphens kept inside words. Counted per balloon, per panel and per page; the sorter shows a word badge on pages over a limit, the status bar shows the current page's words, the placement panel warns about long balloons. Limits are in Project settings.
+- Find and replace (Lettering tools menu, Ctrl+F): match case, whole word and regular expressions (with $1 captures), across balloons, text and SFX in the whole comic. Results jump to the element; Replace replaces one match (refused if the text changed since), Replace all is one undo step.
+- Spellcheck uses the browser's own spellcheck in the text editor.
+- Script import (Lettering tools → Import script…): reads PAGE, PANEL (the description goes to the panel notes), NAME: words, NAME (WHISPER/THOUGHT/SHOUT/RADIO): words, CAPTION/NARRATION and SFX lines, with continued lines and balloon numbers. The preview lists, per script page, the target page, what it adds, the layout template it switches to when the page has too few panels (the smallest with enough panels) and the lettering it keeps; pages missing at the end of the chapter are added. Import is one undo step. Lettering is laid out inside the largest rectangle that fits each panel (`inscribedRect`), so diagonal panels keep their balloons: captions in the top corner on the reading side, dialogue stepping down and across, SFX low in the panel. Speaker names are stored on the balloons.
+- The Page tab has a Lettering panel: words on the page against the limit, an overlay toggle for reading-order numbers on the canvas (also in the View menu), and the panel and lettering orders, reordered by dragging a number or with the arrow buttons, with "Back to automatic".
+
 ---
 
 ## Phase 7: Export, import and weight metrics
 
 ### 7.1 Offscreen renderer
-- [ ] **What it does:** Renders any page off-screen at the chosen DPI, with or without bleed and guides, in a Worker where possible. Used for exports and high-quality thumbnails.
+- [x] **What it does:** Renders any page off-screen at the chosen DPI, with or without bleed and guides, in a Worker where possible. Used for exports and high-quality thumbnails.
 
 **Prompt**
 ```
@@ -736,8 +781,17 @@ Build an export renderer in src/services/export.
 ```
 **Commit:** `feat(export): add offscreen page renderer with DPI control, tiling and bleed options`
 
+**Notes:**
+- One set of page builders (`src/canvas/page.ts`: sheet, panels, elements, balloon links, panel clips) now serves both the editor renderer and the export renderer, so exports look exactly like the canvas.
+- `PageRenderer` (`src/services/export/render.ts`): `renderCanvas(project, pageId, { dpi, includeBleed, transparent, tileSize, signal, onProgress })` and `renderPage(…, { format: 'png' | 'jpeg' | 'webp', quality })` → Blob. Before drawing it registers uploaded fonts, loads the web fonts and SFX glyph outlines the page uses, and draws the page twice off-screen so every image (then every adjusted copy) loads at full resolution. `measure()` gives the pixel size, whether it fits, and the highest DPI that does.
+- Big renders are drawn in tiles (4096 px by default) on a small detached stage at pixel ratio 1 and copied into one output canvas, so memory stays at one full-size canvas. Browsers cap a canvas at 16384 px a side and 268 M pixels; bigger renders are refused with the highest DPI that fits (`src/core/export/size.ts`, pure and unit-tested). Tiled and single-tile renders match to within 10/255 on a few resampled image pixels.
+- Transparent backgrounds leave out the page color (PNG and WebP; JPEG always has it). A browser that cannot write a format (WebP in Safari) gets a clear error.
+- It runs on the main thread, yielding between tiles: Konva text and the uploaded fonts need the document, which a Worker does not have.
+- Thumbnails: in the editor, `PageThumbnail` shows a raster image from this renderer (320 px wide, images decoded at most 1024 px) over the SVG sketch, which stays as the instant placeholder and for previews with other settings (project settings dialog, home screen). `ThumbnailService` queues changed pages and renders them one at a time when the browser is idle, 400 ms after the last change; the old image stays up until the new one is ready.
+- Tests and agents can render through the dev hook `window.cbpmRender(pageId, options)`, which returns the size, type, byte count and SHA-256 of the file. The e2e test checks that the same document gives the same PNG hash, and that sizes, bleed, JPEG, tiling, the size limit and thumbnail updates behave.
+
 ### 7.2 Image export (PNG, JPG) to a chosen folder
-- [ ] **What it does:** Export a page, a selection, a chapter or the whole project as PNG or JPG into a folder you pick (remembered for next time), with file naming templates. Falls back to a ZIP download.
+- [x] **What it does:** Export a page, a selection, a chapter or the whole project as PNG or JPG into a folder you pick (remembered for next time), with file naming templates. Falls back to a ZIP download.
 
 **Prompt**
 ```
@@ -750,8 +804,16 @@ Add the Export dialog (top bar button and Ctrl+E).
 ```
 **Commit:** `feat(export): add PNG/JPG/WebP export for page, chapter or project to a chosen folder with naming templates`
 
+**Notes:**
+- Schema 11: projects have `exportPresets` (name and export settings: format, quality, DPI, bleed, transparency, name template, zero padding, chapter folders), saved with `export.savePreset` (same id or name replaces) and removed with `export.deletePreset`. "Web preview" (JPG, 150 DPI) and "Print 300 DPI" (PNG with bleed, chapter folders) are built in and not stored. Older projects get an empty list.
+- The Export dialog (top bar button, Ctrl+E) picks the pages (current page, selected pages in the sorter, chosen chapters, or the whole comic), the format (PNG, JPG or WebP with quality), the resolution (72, 150, 300, 600 DPI or custom), bleed and transparency (PNG and WebP), and shows the pixel size per page; sizes over the browser's canvas limit are blocked with the highest DPI that fits.
+- File names come from a template with {project} {chapter} {chapterNo} {page} {pageNo} {title} {date} (chips insert them at the cursor). Numbers can be zero-padded, names are made safe for every file system and numbered when two would clash, and the first names are shown as you type (`src/core/export/naming.ts` and `plan.ts`, unit-tested).
+- Destination: in Chromium, a folder picked with the File System Access API. The handle is remembered per project in IndexedDB, permission is asked again when the browser has dropped it, and pages can go in a folder per chapter. Elsewhere, or by choice, the pages download as one ZIP built with JSZip in a Worker (images are stored, not recompressed). The dialog also remembers its last settings per project (outside the document and its undo history).
+- While exporting, a progress bar shows which page is rendering, and Cancel stops after the current tile. The summary gives the file count, total size and destination, and lists pages that failed.
+- The e2e test exports a chapter into a folder (the browser's private file system stands in for the picker), saves a preset, then downloads the whole comic as a ZIP and checks its contents.
+
 ### 7.3 PDF and CBZ export
-- [ ] **What it does:** Print-ready PDF (real page size, optional bleed and crop marks, spreads) and CBZ comic archives for comic readers.
+- [x] **What it does:** Print-ready PDF (real page size, optional bleed and crop marks, spreads) and CBZ comic archives for comic readers.
 
 **Prompt**
 ```
@@ -762,8 +824,15 @@ Add PDF and CBZ export using pdf-lib and JSZip in a Worker.
 ```
 **Commit:** `feat(export): add print-ready PDF with bleed and crop marks plus CBZ comic archive export`
 
+**Notes:**
+- Schema 12: PDF and CBZ are export formats, and export settings (and saved presets) gained `pageImage` (pages stored as JPEG or PNG), `cropMarks`, `spreads`, `author` and `documentName` (the file name template, `{project}` by default). Older presets get the defaults, and so do the dialog's remembered settings.
+- PDF (`src/core/export/pdf.ts` lays it out, pure and tested; pdf-lib builds it in a Worker): each sheet is the trim size in points; with bleed it grows by the bleed, and with crop marks by room for marks 2 mm outside the bleed. TrimBox and BleedBox are set. Facing pages put the first page alone as the cover and then pairs, the earlier page on the right in right-to-left projects; a spread keeps only its outer bleed (the images are cut at the fold) and gets fold marks. The document has title, author, creator and dates, and a bookmark per chapter that opens in the bookmarks panel.
+- CBZ: the pages as `001.jpg`, `002.jpg`… in reading order (optionally in chapter folders), with a ComicInfo.xml: title, series, writer, date, page count, manga (right-to-left) flag, the cover, and each chapter's title as a bookmark on its first page.
+- The Export dialog adds PDF and CBZ to the formats, with "Print PDF" (300 DPI, bleed, crop marks) and "Comic reader (CBZ)" (150 DPI JPEG) presets. For a single-file export the destination is a folder or a plain download, and the name field becomes the file name.
+- Tests: unit tests for the layout (boxes, margins, marks, spreads, right-to-left, bookmarks), a real PDF built in Node and read back with pdf-lib (boxes, metadata, outline, byte-identical rebuilds), ComicInfo.xml, entry names and the migration. The e2e test downloads a PDF with spreads and a CBZ and checks both files.
+
 ### 7.4 Native .cbpm project files
-- [ ] **What it does:** Save and open whole projects, chapters or single pages as `.cbpm` files (ZIP of JSON plus assets). Import pages from another file into the current project, with schema migrations.
+- [x] **What it does:** Save and open whole projects, chapters or single pages as `.cbpm` files (ZIP of JSON plus assets). Import pages from another file into the current project, with schema migrations.
 
 **Prompt**
 ```
@@ -777,8 +846,24 @@ Implement the native file format.
 ```
 **Commit:** `feat(files): add .cbpm native format with project/chapter/page export, import-merge and folder linking`
 
+**Notes:**
+- A `.cbpm` file is a ZIP with `manifest.json` (format, format version 1, app version, schema version, scope, creation time, name, page count, and the stored files by hash), `project.json`, `assets/<hash>.<ext>` and `fonts/<hash>.<ext>`. `src/core/files` describes the layout and cuts a project down to chosen chapters or pages: only their chapters, pages, images and uploaded fonts, plus the project's styles and settings. A whole project keeps everything, unused library images included. `writeCbpm` can add `thumbnails/cover.*`, but the app does not pass a cover yet.
+- Saving: File menu (top bar) > "Save a copy as .cbpm…" opens the Export dialog on its new ".cbpm" tab, with the same page choices (current page, selected pages, chapters, whole comic) and destinations (folder or download). Images missing from storage are left out with a warning.
+- Opening: "Open file…" on the home screen, or dropping a `.cbpm` on it, adds the file as a project. If the library already has that project id, the file gets a new id, so nothing is overwritten. Older schemas are migrated. A file that is not a `.cbpm`, comes from a newer version, or is damaged gets a message saying which. Files are judged by their contents, not their names. The PWA file handler comes with Phase 8.
+- Importing: File > "Import pages from a file…", or dropping a `.cbpm` anywhere in the editor, opens "Import pages". There you pick chapters, then add them as new chapters at the end or put them into a chapter at a position. The new `project.importFile` command (one undo step) handles this:
+  - Pages and their contents get new ids.
+  - An image is reused when this comic already has the same file (same hash); otherwise it is added, with a new id if its id is taken.
+  - Uploaded fonts the pages use come along, deduplicated by hash.
+  - Linked text styles map by id, then by name, otherwise they are added.
+  - Pages of another size are scaled to this comic's page size, and the dialog warns about it first.
+- Folder link (Chromium): File > "Link to a folder…". After each autosave (3 s later, one write at a time), the whole project is also written as `<name>.cbpm` into that folder. The link is remembered per project. When the browser forgets the permission, writing pauses, and the status bar chip asks for a click to allow it again. The chip also shows the file and writes it on click. "Unlink folder" stops it.
+- Tests:
+  - Unit, `.cbpm` files: a round trip (an equal document, the files, the cover), what chapter files keep, missing images, a schema-11 file migrated, and each error kind.
+  - Unit, import command: imported pages equal the originals apart from ids; reuse of images, fonts and styles; a clashing image id; inserting at a position with scaling; no pages; undo.
+  - E2E: saves a comic as a download, opens it from the home screen, and imports one of its chapters into the opened copy (the image is not added twice). A second test checks that a broken file gets a clear message.
+
 ### 7.5 Weight dashboard
-- [ ] **What it does:** Shows how heavy the comic is: total and per page/chapter/asset sizes, estimated export sizes for each format and DPI, browser storage quota, and one-click suggestions for making it smaller.
+- [x] **What it does:** Shows how heavy the comic is: total and per page/chapter/asset sizes, estimated export sizes for each format and DPI, browser storage quota, and one-click suggestions for making it smaller.
 
 **Prompt**
 ```
@@ -792,6 +877,30 @@ Build the Weight dashboard.
 - Follow the dataviz guidance: accessible palette, readable in both themes.
 ```
 **Commit:** `feat(metrics): add weight dashboard with size breakdowns, export size estimates, quota meter and optimizations`
+
+**Notes:**
+- `src/core/metrics` (pure, unit-tested) measures the comic:
+  - The total is the document's JSON plus each stored image and uploaded font counted once by hash.
+  - Each page's size is its own data plus its share of the images it shows (an image on three pages counts a third on each). A chapter's size is the sum of its pages.
+  - It lists images heaviest first, marks copies of the same file, and finds unused images.
+  - Levels: heavy from 200 MB, very heavy from 1 GB.
+- The status bar chip now shows that real total, with a warning icon and label when the comic is heavy. Clicking it opens the "Comic weight" drawer on the right of the canvas. The page sorter's per-page badge now shows real sizes, with the data/images split on hover.
+- The drawer contains:
+  - The total as a hero figure, and a tall segmented bar for images / fonts / pages and settings (categorical slots 1–3, checked with the dataviz validator against both themes' surfaces, with a legend and figures).
+  - By-chapter and by-page bars in one hue. Clicking a page row opens that page.
+  - The 10 heaviest images, with thumbnail, size, type and the pages that use them, plus the unused total.
+  - Look-alike images: same pixel size and a 64-bit difference hash at most 6 bits apart.
+  - An export-size table and a browser storage meter, described next.
+- Export sizes ("≈"): up to four sample pages are rendered at 24 and 48 DPI and saved as PNG and JPEG (90%). A curve `bytes = a·pixels^k` is fitted through the two sizes and extrapolated. Samples are cached per page content (page data, page size, image hashes, fonts).
+  - Rows: PNG, JPG, PDF and CBZ at 150 and 300 DPI, the .cbpm file, and the dialog's last export settings.
+  - On the test comic the estimates were within about 25% of real renders.
+- Browser storage: usage against quota on a meter, the persistence status, and a button to ask the browser to keep storage.
+- "Make it lighter" offers one-click fixes, each undoable, with the expected saving:
+  - Remove unused images.
+  - Downscale oversized images, reusing 4.1's sizing.
+  - Convert opaque PNGs to JPG at 92%, a new `asset.replace` reason. Suggested when the estimate saves at least 30% and 200 KB, and kept only if the file actually gets smaller.
+  - Bake adjustment stacks of 4 or more. This saves drawing and export time, not space.
+- Tests: unit tests for the weights, UTF-8 sizes, levels, content keys, each suggestion, look-alike grouping and the estimate math; an e2e test opens the dashboard, waits for the estimates, removes an unused image and opens a page from its row.
 
 ### ★ v1.0 milestone
 The full human workflow works, from idea, story organization, layout, art and lettering through to print-ready PDF or web images in a chosen folder, with saved, reopenable projects.

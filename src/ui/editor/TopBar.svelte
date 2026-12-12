@@ -1,5 +1,9 @@
 <script lang="ts">
   import Download from '@lucide/svelte/icons/download';
+  import FileStack from '@lucide/svelte/icons/file-stack';
+  import FileDown from '@lucide/svelte/icons/file-down';
+  import FileUp from '@lucide/svelte/icons/file-up';
+  import FolderSync from '@lucide/svelte/icons/folder-sync';
   import Eye from '@lucide/svelte/icons/eye';
   import Maximize from '@lucide/svelte/icons/maximize';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
@@ -10,9 +14,11 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Settings from '@lucide/svelte/icons/settings';
+  import BookText from '@lucide/svelte/icons/book-text';
   import Sun from '@lucide/svelte/icons/sun';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { clearGuides, renameProject } from '@core/commands';
+  import { BALLOON_KINDS, balloonKindLabel } from '@core/balloons';
   import { Button, ContextMenu, IconButton, toasts, tooltip, type MenuItem } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
@@ -20,6 +26,12 @@
   import { getSessionContext } from '../stores/session.svelte';
   import { theme } from '../theme/theme.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
+  import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
+  import ExportDialog from '../export/ExportDialog.svelte';
+  import ScriptImportDialog from '../lettering/ScriptImportDialog.svelte';
+  import ImportFileDialog from '../files/ImportFileDialog.svelte';
+  import { openCbpmForImport, pickCbpmFile } from '../files/open';
+  import { folderLinkSupported } from '@services/files';
   import { SHAPE_KINDS, TOOLS } from './tools';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import Images from '@lucide/svelte/icons/images';
@@ -47,7 +59,73 @@
     nameDraft = null;
   }
 
+  let fileMenu = $state({ open: false, x: 0, y: 0 });
+  const fileItems = $derived.by((): MenuItem[] => {
+    const link = session.linkStatus;
+    const items: MenuItem[] = [
+      {
+        label: 'Import pages from a file…',
+        icon: FileUp,
+        run: async () => {
+          const file = await pickCbpmFile();
+          if (file) await openCbpmForImport(file, editor);
+        },
+      },
+      {
+        label: 'Save a copy as .cbpm…',
+        icon: FileDown,
+        run: () => {
+          editor.exportNative = true;
+          editor.exportOpen = true;
+        },
+      },
+      { kind: 'separator' },
+    ];
+    if (link.state === 'off' && !folderLinkSupported()) {
+      items.push({
+        label: 'Link to a folder (Chrome and Edge only)',
+        icon: FolderSync,
+        disabled: true,
+        run: () => {},
+      });
+    } else if (link.state === 'off') {
+      items.push({
+        label: 'Link to a folder…',
+        icon: FolderSync,
+        run: () =>
+          void session.link.link().then(
+            (ok) =>
+              ok &&
+              toasts.show(
+                `Autosave now also writes ${session.linkStatus.file} to ${session.linkStatus.folder}`,
+              ),
+            (err: unknown) =>
+              toasts.show(err instanceof Error ? err.message : 'Could not link that folder', {
+                kind: 'error',
+              }),
+          ),
+      });
+    } else {
+      items.push({ kind: 'label', label: `Linked to ${link.folder}` });
+      if (link.state === 'paused') {
+        items.push({
+          label: 'Allow saving to the folder',
+          icon: FolderSync,
+          run: () => void session.link.resume(),
+        });
+      } else {
+        items.push({
+          label: 'Write the file now',
+          icon: FolderSync,
+          run: () => void session.link.writeNow(),
+        });
+      }
+      items.push({ label: 'Unlink folder', run: () => void session.link.unlink() });
+    }
+    return items;
+  });
   let viewMenu = $state({ open: false, x: 0, y: 0 });
+  let letteringMenu = $state({ open: false, x: 0, y: 0 });
   let shapeMenu = $state({ open: false, x: 0, y: 0 });
   const shapeItems = $derived<MenuItem[]>(
     SHAPE_KINDS.map((k) => ({
@@ -60,11 +138,22 @@
       },
     })),
   );
+  let balloonMenu = $state({ open: false, x: 0, y: 0 });
+  const balloonItems = $derived<MenuItem[]>(
+    BALLOON_KINDS.map((k) => ({
+      label: k.label,
+      checked: editor.tool === 'balloon' && editor.balloonKind === k.kind,
+      run: () => {
+        editor.balloonKind = k.kind;
+        editor.tool = 'balloon';
+      },
+    })),
+  );
   const shapeLabel = $derived(SHAPE_KINDS.find((k) => k.kind === editor.shapeKind)?.label ?? 'Shapes');
 
   function overlayItem(
     label: string,
-    key: 'trim' | 'bleed' | 'liveArea' | 'safeArea' | 'grid' | 'centerLines' | 'guides',
+    key: 'trim' | 'bleed' | 'liveArea' | 'safeArea' | 'grid' | 'centerLines' | 'guides' | 'readingOrder',
   ): MenuItem {
     return {
       label,
@@ -87,6 +176,13 @@
       },
     };
   }
+
+  const letteringItems = $derived.by((): MenuItem[] => [
+    { label: 'Find and replace…', shortcut: `${mod}F`, run: () => (editor.findOpen = true) },
+    { label: 'Import script…', run: () => (editor.scriptOpen = true) },
+    { kind: 'separator' },
+    overlayItem('Reading order numbers', 'readingOrder'),
+  ]);
 
   const viewItems = $derived.by((): MenuItem[] => {
     const pageId = editor.currentPageId;
@@ -126,6 +222,7 @@
       overlayItem('Live area (padding)', 'liveArea'),
       overlayItem('Safe area', 'safeArea'),
       overlayItem('Grid', 'grid'),
+      overlayItem('Reading order', 'readingOrder'),
       overlayItem('Center lines', 'centerLines'),
       overlayItem('Guides', 'guides'),
       {
@@ -231,6 +328,15 @@
       }}
       spellcheck="false"
     />
+    <IconButton
+      icon={FileStack}
+      label="File"
+      active={fileMenu.open}
+      onclick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        fileMenu = { open: true, x: r.left, y: r.bottom + 6 };
+      }}
+    />
     <div class="divider"></div>
     <IconButton
       icon={Undo2}
@@ -256,7 +362,9 @@
           ? `${tool.label} (coming in ${tool.comingIn})`
           : tool.id === 'shape'
             ? `Shapes: ${shapeLabel}`
-            : tool.label}
+            : tool.id === 'balloon'
+              ? `Balloons: ${balloonKindLabel(editor.balloonKind)}`
+              : tool.label}
         shortcut={tool.key}
         active={editor.tool === tool.id}
         aria-disabled={tool.comingIn ? 'true' : undefined}
@@ -267,6 +375,10 @@
             const r = e.currentTarget.getBoundingClientRect();
             editor.tool = 'shape';
             shapeMenu = { open: true, x: r.left, y: r.bottom + 6 };
+          } else if (tool.id === 'balloon') {
+            const r = e.currentTarget.getBoundingClientRect();
+            editor.tool = 'balloon';
+            balloonMenu = { open: true, x: r.left, y: r.bottom + 6 };
           } else editor.tool = tool.id;
         }}
       />
@@ -295,6 +407,15 @@
   </div>
 
   <div class="right">
+    <IconButton
+      icon={BookText}
+      label="Lettering tools"
+      active={letteringMenu.open}
+      onclick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        letteringMenu = { open: true, x: r.left, y: r.bottom + 6 };
+      }}
+    />
     <IconButton
       icon={Eye}
       label="View options"
@@ -344,17 +465,43 @@
       onclick={() => theme.toggle()}
     />
     <IconButton icon={Settings} label="Project settings" onclick={() => (settingsOpen = true)} />
-    <Button variant="primary" icon={Download} onclick={() => comingSoon('Export', 'Phase 7')}>Export</Button>
+    <Button
+      variant="primary"
+      icon={Download}
+      onclick={() => (editor.exportOpen = true)}
+      title="Export ({mod}E)"
+    >
+      Export
+    </Button>
   </div>
 </header>
 
 <ProjectSettingsDialog bind:open={settingsOpen} />
+<FindReplaceDialog bind:open={editor.findOpen} />
+<ExportDialog bind:open={editor.exportOpen} />
+<ScriptImportDialog bind:open={editor.scriptOpen} />
+<ImportFileDialog />
+<ContextMenu bind:open={fileMenu.open} x={fileMenu.x} y={fileMenu.y} items={fileItems} label="File" />
+<ContextMenu
+  bind:open={letteringMenu.open}
+  x={letteringMenu.x}
+  y={letteringMenu.y}
+  items={letteringItems}
+  label="Lettering"
+/>
 <ContextMenu
   bind:open={shapeMenu.open}
   x={shapeMenu.x}
   y={shapeMenu.y}
   items={shapeItems}
   label="Shape kind"
+/>
+<ContextMenu
+  bind:open={balloonMenu.open}
+  x={balloonMenu.x}
+  y={balloonMenu.y}
+  items={balloonItems}
+  label="Balloon kind"
 />
 <ContextMenu bind:open={viewMenu.open} x={viewMenu.x} y={viewMenu.y} items={viewItems} label="View options" />
 

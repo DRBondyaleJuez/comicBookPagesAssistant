@@ -6,22 +6,46 @@ import { getImagingPipeline, type ImagingPipeline } from '@services/imaging';
 /** Resolves an asset hash to a URL of its bytes. */
 export type ImageUrlResolver = (hash: string) => Promise<string | undefined>;
 
-/** Longest side of the copy kept for drawing on screen; export uses the full image. */
+/** Longest side of the copy kept for drawing on screen (exports keep the full image). */
 export const SCREEN_IMAGE_MAX = 2560;
 
 /**
  * Decodes asset images for the canvas, once per hash. Big images are kept as
  * a downsampled bitmap so panning and zooming stay smooth.
  */
+export interface ImageLoaderOptions {
+  /** Longest side kept (px); bigger images are downsampled. Infinity keeps them whole. */
+  maxSize?: number;
+  pipeline?: ImagingPipeline;
+}
+
 export class ImageLoader {
   private entries = new Map<string, { source: ImageBitmap | null }>();
   private disposed = false;
+  /** Loads and adjustment renders still running. */
+  private pending = new Set<Promise<unknown>>();
+  private readonly maxSize: number;
+  private readonly pipeline: ImagingPipeline;
 
   constructor(
     private readonly resolveUrl: ImageUrlResolver,
     private readonly onLoad: (hash: string) => void,
-    private readonly pipeline: ImagingPipeline = getImagingPipeline(),
-  ) {}
+    options: ImageLoaderOptions = {},
+  ) {
+    this.maxSize = options.maxSize ?? SCREEN_IMAGE_MAX;
+    this.pipeline = options.pipeline ?? getImagingPipeline();
+  }
+
+  private track<T>(p: Promise<T>): Promise<T> {
+    this.pending.add(p);
+    void p.finally(() => this.pending.delete(p)).catch(() => {});
+    return p;
+  }
+
+  /** Resolves once every image asked for so far has loaded (or failed), adjusted copies included. */
+  async idle(): Promise<void> {
+    while (this.pending.size) await Promise.allSettled([...this.pending]);
+  }
 
   /**
    * The image with its adjustments applied at screen resolution. While the
@@ -44,8 +68,7 @@ export class ImageLoader {
     };
     const ready = this.pipeline.peek(request);
     if (ready) return ready;
-    this.pipeline
-      .render(request)
+    this.track(this.pipeline.render(request))
       .then(() => {
         if (!this.disposed) this.onLoad(hash);
       })
@@ -61,7 +84,7 @@ export class ImageLoader {
     if (!entry) {
       entry = { source: null };
       this.entries.set(hash, entry);
-      void this.load(hash, entry);
+      void this.track(this.load(hash, entry));
     }
     return entry.source;
   }
@@ -74,8 +97,8 @@ export class ImageLoader {
       // Straight alpha, so the imaging pipeline gets the original colors.
       let bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none' });
       const long = Math.max(bitmap.width, bitmap.height);
-      if (long > SCREEN_IMAGE_MAX) {
-        const s = SCREEN_IMAGE_MAX / long;
+      if (long > this.maxSize) {
+        const s = this.maxSize / long;
         const small = await createImageBitmap(blob, {
           resizeWidth: Math.max(1, Math.round(bitmap.width * s)),
           resizeHeight: Math.max(1, Math.round(bitmap.height * s)),

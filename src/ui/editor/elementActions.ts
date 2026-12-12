@@ -106,6 +106,16 @@ export class ElementActions {
     return targets.filter((t) => imageTargetFill(this.doc.project, page.id, t)?.type === 'image');
   }
 
+  /** Starts typing into the single selected text or balloon. */
+  editText(): boolean {
+    const pageId = this.editor.currentPageId;
+    const selected = this.selectedElements;
+    const e = selected.length === 1 ? selected[0]! : null;
+    if (!pageId || !e || e.locked || (e.type !== 'text' && e.type !== 'balloon')) return false;
+    this.editor.textEdit = { pageId, element: e, isNew: false };
+    return true;
+  }
+
   /** Opens the image editor on the first selected image. */
   editImage(target = this.selectedImageTargets[0]): boolean {
     const pageId = this.editor.currentPageId;

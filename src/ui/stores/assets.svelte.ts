@@ -222,6 +222,66 @@ export class AssetManager {
     });
   }
 
+  /** Re-encodes opaque PNGs as JPEG (quality 0.92), as one undo step. Keeps only files that get smaller. */
+  async convertToJpeg(doc: DocumentState, ids: AssetId[]) {
+    const progress = toasts.show(`Converting ${plural(ids.length, 'image')}…`, { timeoutMs: 0 });
+    const changes: { id: AssetId; data: Parameters<typeof replaceAsset.apply>[1]['data'] }[] = [];
+    let saved = 0;
+    try {
+      for (const id of ids) {
+        const asset = doc.project.assets[id];
+        if (!asset || asset.hasAlpha) continue;
+        const blob = await this.service.getBlob(asset.hash);
+        if (!blob) continue;
+        const bitmap = await createImageBitmap(blob);
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, bitmap.width, bitmap.height);
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+        if (jpeg.size >= asset.bytes) continue;
+        const analyzed = await this.processor.analyze(jpeg);
+        const info = await this.service.put(jpeg, {
+          width: asset.width,
+          height: asset.height,
+          hasAlpha: false,
+        });
+        await this.service.putThumbnail(info.hash, analyzed.thumbnail);
+        saved += asset.bytes - info.bytes;
+        changes.push({
+          id,
+          data: {
+            hash: info.hash,
+            mime: info.mime,
+            bytes: info.bytes,
+            width: info.width,
+            height: info.height,
+            hasAlpha: false,
+          },
+        });
+      }
+    } catch {
+      toasts.show('Converting failed', { kind: 'error' });
+    } finally {
+      toasts.dismiss(progress);
+    }
+    if (!changes.length) {
+      toasts.show('JPEG would not make these images smaller');
+      return;
+    }
+    doc.transaction(
+      changes.length > 1 ? `Convert ${changes.length} images to JPG` : 'Convert image to JPG',
+      (tx) => {
+        for (const c of changes) tx.run(replaceAsset, { ...c, reason: 'convert' });
+      },
+    );
+    toasts.show(`Converted ${plural(changes.length, 'image')} to JPG, saved ${formatBytes(saved)}`, {
+      kind: 'success',
+    });
+  }
+
   /** The full-size image of an asset, decoded with straight alpha (for editing pixels). */
   async decode(hash: string): Promise<ImageBitmap | undefined> {
     const blob = await this.service.getBlob(hash);

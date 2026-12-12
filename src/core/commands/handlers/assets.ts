@@ -56,9 +56,14 @@ export const replaceAsset = defineCommand({
       hasAlpha: true,
     }),
     name: z.string().trim().min(1).max(200).optional(),
-    reason: z.enum(['replace', 'downscale']).optional(),
+    reason: z.enum(['replace', 'downscale', 'convert']).optional(),
   }),
-  label: (p) => (p.reason === 'downscale' ? 'Downscale image' : 'Replace image'),
+  label: (p) =>
+    p.reason === 'downscale'
+      ? 'Downscale image'
+      : p.reason === 'convert'
+        ? 'Convert image to JPG'
+        : 'Replace image',
   apply: (draft, { id, data, name }) => {
     const asset = requireAsset(draft, id);
     Object.assign(asset, data);
@@ -78,6 +83,8 @@ function stripElements(elements: Draft<Element>[], ids: Set<string>): Draft<Elem
       if (!e.children.length) continue;
     } else if ((e.type === 'shape' || e.type === 'balloon') && usesAny(e.fill, ids)) {
       e.fill = { type: 'none' };
+    } else if (e.type === 'sfx' && e.fill.type === 'pattern' && ids.has(e.fill.assetId)) {
+      e.fill = { type: 'color', color: '#ffe14a' };
     }
     kept.push(e);
   }

@@ -10,6 +10,7 @@
   import {
     ToolController,
     pageNodes,
+    selectedBalloon,
     snapMovingBox,
     snapTargets,
     type CanvasToolId,
@@ -18,6 +19,7 @@
     type ToolPointer,
   } from '@canvas/tools';
   import { screenToWorld } from '@canvas/viewport';
+  import { tailHandles } from '@core/balloons';
   import { toFrameSpace } from '@canvas/cropHandles';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
   import FlipVertical2 from '@lucide/svelte/icons/flip-vertical-2';
@@ -39,6 +41,7 @@
   import Unlink from '@lucide/svelte/icons/unlink';
   import { nodeAt, nodesOfEdges, panelAt } from '@canvas/layoutHit';
   import { computePanels } from '@core/layout';
+  import { readingBadges } from '@core/lettering';
   import {
     addElements,
     addGuide,
@@ -49,7 +52,9 @@
     moveGuide,
     removeGuide,
     setNodeLock,
+    removeElements,
     transformElements,
+    updateText,
   } from '@core/commands';
   import {
     bleedRect,
@@ -59,12 +64,14 @@
     formatLength,
     liveArea,
     type AssetId,
+    type BalloonElement,
     type ElementId,
     type ImageFill,
     type ImageTarget,
     type NodeId,
     type PageId,
     type Point,
+    type TextElement,
   } from '@core/model';
   import { Button, ContextMenu, IconButton, Kbd, type MenuItem } from '../components';
   import { getAssetManager } from '../stores/assets.svelte';
@@ -74,6 +81,7 @@
   import { getElementActionsContext, keepsRatio } from './elementActions';
   import { elementMenuItems } from './elementMenu';
   import Ruler from './Ruler.svelte';
+  import TextEditor from '../text/TextEditor.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -121,18 +129,30 @@
 
   function onTransformEnd(changes: ElementTransform[]) {
     const pageId = editor.currentPageId;
-    if (!pageId) return;
-    doc.run(transformElements, {
-      pageId,
-      changes: changes.map((c) => ({
-        id: c.id,
-        x: round(c.x),
-        y: round(c.y),
-        width: round(c.width),
-        height: round(c.height),
-        rotation: round(c.rotation),
-      })),
+    const page = pageId ? doc.project.pages[pageId] : undefined;
+    if (!pageId || !page) return;
+    const rounded = changes.map((c) => ({
+      id: c.id,
+      x: round(c.x),
+      y: round(c.y),
+      width: round(c.width),
+      height: round(c.height),
+      rotation: round(c.rotation),
+    }));
+    // A press on a handle without moving changes nothing: no undo step.
+    const same = (a: number, b: number) => Math.abs(a - b) < 1e-3;
+    const moved = rounded.some((c) => {
+      const e = findElement(page.elements, c.id)?.element;
+      return (
+        !e ||
+        !same(e.x, c.x) ||
+        !same(e.y, c.y) ||
+        !same(e.width, c.width) ||
+        !same(e.height, c.height) ||
+        !same(e.rotation, c.rotation)
+      );
     });
+    if (moved) doc.run(transformElements, { pageId, changes: rounded });
   }
 
   function snapContext(exclude: readonly ElementId[]): SnapContext | null {
@@ -202,6 +222,9 @@
     get shapeKind() {
       return editor.shapeKind;
     },
+    get balloonKind() {
+      return editor.balloonKind;
+    },
     get editingShapeId() {
       return editor.editingShapeId;
     },
@@ -218,6 +241,7 @@
       actions.finishCrop();
     },
     setSelection: (ids) => editor.selectElements(ids),
+    editText: (element, isNew, options) => startTextEdit(element, isNew, options?.created),
     setLayoutSelection: (selection) => editor.selectLayout(selection),
     setLayoutHover: (hover) => {
       if (hover.panel !== undefined && hover.panel !== editor.hoveredPanelId)
@@ -248,6 +272,8 @@
     });
     r.setImageSource((hash) => assets.imageUrl(hash));
     renderer = r;
+    // Tests inspect the canvas through this hook.
+    if (import.meta.env.DEV) (window as unknown as { cbpmRenderer?: Renderer }).cbpmRenderer = r;
     const ro = new ResizeObserver(([entry]) => {
       if (!entry) return;
       size = { width: entry.contentRect.width, height: entry.contentRect.height };
@@ -308,6 +334,13 @@
   });
 
   const currentPage = $derived(editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined);
+
+  // Reading-order numbers follow the page while that overlay is on.
+  $effect(() => {
+    const page = currentPage;
+    const on = editor.overlays.readingOrder;
+    renderer?.setReadingBadges(on && page ? readingBadges(page, doc.project.settings) : null);
+  });
   /** Node handles shown: all of them with N or the line tool, else the selected dividers' nodes. */
   const visibleNodes = $derived.by((): 'all' | NodeId[] => {
     if (editor.showNodes || editor.tool === 'line') return 'all';
@@ -350,7 +383,12 @@
       ? 'crop'
       : editor.editingShapeId && editor.tool === 'select'
         ? 'points'
-        : editor.tool === 'split' || editor.tool === 'line' || editor.tool === 'shape'
+        : editor.tool === 'split' ||
+            editor.tool === 'line' ||
+            editor.tool === 'shape' ||
+            editor.tool === 'text' ||
+            editor.tool === 'balloon' ||
+            editor.tool === 'sfx'
           ? editor.tool
           : 'select',
   );
@@ -366,6 +404,20 @@
   });
   $effect(() => {
     renderer?.setShapeHandles(editingShape ? { nodes: pageNodes(editingShape) } : null);
+  });
+
+  /** The selected balloon whose tails can be dragged (not while typing into it). */
+  const tailBalloon = $derived(
+    editor.textEdit || editor.crop || pointerTool !== 'select'
+      ? null
+      : selectedBalloon({
+          project: doc.project,
+          pageId: editor.currentPageId,
+          selection: editor.selectedElementIds,
+        }),
+  );
+  $effect(() => {
+    renderer?.setBalloonHandles(tailBalloon ? { tails: tailHandles(tailBalloon) } : null);
   });
   let lastPointer: ToolPointer | null = null;
 
@@ -388,6 +440,68 @@
     return group ? group.name.trim() || 'Group' : null;
   });
 
+  // ---------- typing text ----------
+
+  function startTextEdit(element: TextElement | BalloonElement, isNew: boolean, created = false) {
+    const pageId = editor.currentPageId;
+    if (!pageId) return;
+    actions.finishCrop();
+    if (!isNew) editor.selectElements([element.id]);
+    editor.textEdit = { pageId, element, isNew, created };
+    // Like other editors, the text tools hand over to Select once you type.
+    if (editor.tool === 'text' || editor.tool === 'balloon') editor.tool = 'select';
+  }
+
+  /** The text being edited as it is now (an existing one may change while typing, e.g. undo). */
+  const editingText = $derived.by(() => {
+    const edit = editor.textEdit;
+    if (!edit || edit.pageId !== editor.currentPageId) return null;
+    if (edit.isNew) return edit.element;
+    const page = doc.project.pages[edit.pageId];
+    const live = page ? findElement(page.elements, edit.element.id)?.element : undefined;
+    return live?.type === 'text' || live?.type === 'balloon' ? live : null;
+  });
+
+  $effect(() => {
+    const edit = editor.textEdit;
+    renderer?.setEditingText(edit && !edit.isNew ? edit.element.id : null);
+  });
+
+  let typingSession = 0;
+
+  /** Balloons take each change as you type, so their body grows around the text. */
+  function typeLive(text: string) {
+    const edit = editor.textEdit;
+    if (!edit || edit.isNew || edit.element.type !== 'balloon') return;
+    doc.run(updateText, {
+      pageId: edit.pageId,
+      ids: [edit.element.id],
+      patch: { text },
+      merge: `typing-${typingSession}`,
+    });
+  }
+
+  function finishTextEdit(text: string | null) {
+    typingSession++;
+    const edit = editor.textEdit;
+    editor.textEdit = null;
+    stageEl?.focus({ preventScroll: true });
+    if (!edit || text === null) return;
+    const { pageId, element, isNew } = edit;
+    if (isNew) {
+      if (!text.trim()) return;
+      const result = doc.run(addElements, { pageId, elements: [{ ...element, text }] });
+      if (result) editor.selectElements(result.ids);
+      return;
+    }
+    const current = editingText ?? element;
+    if ((current.type === 'text' || edit.created) && !text.trim()) {
+      doc.run(removeElements, { pageId, ids: [current.id] });
+      return;
+    }
+    if (text !== current.text) doc.run(updateText, { pageId, ids: [current.id], patch: { text } });
+  }
+
   /**
    * Double-click a group to edit inside it, an image to reframe it, a polygon
    * to edit its points; double-click empty space to step back out of a group.
@@ -396,10 +510,15 @@
     if (!renderer || handMode || pointerTool !== 'select') return;
     const hit = renderer.hitTest(local(e), editor.isolatedGroupId);
     const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    // Double-clicking the handles of a selected text types into it.
+    if (hit?.kind === 'transformer' && actions.editText()) return;
     if (hit?.kind === 'element') {
       const element = page ? findElement(page.elements, hit.id)?.element : undefined;
       if (element?.type === 'group' && !hit.locked) actions.enterGroup(hit.id);
-      else if (element?.type === 'shape' && element.fill.type === 'image' && !hit.locked) {
+      else if ((element?.type === 'text' || element?.type === 'balloon') && !hit.locked) {
+        editor.selectElements([hit.id]);
+        startTextEdit(element, false);
+      } else if (element?.type === 'shape' && element.fill.type === 'image' && !hit.locked) {
         editor.selectElements([hit.id]);
         actions.startCrop({ kind: 'shape', id: hit.id });
       } else if (
@@ -761,7 +880,12 @@
       e.stopImmediatePropagation();
       return;
     }
-    if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')) return;
+    if (
+      target?.closest(
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="listbox"]',
+      )
+    )
+      return;
     // Enter and Backspace go to the active tool first (finishing or trimming a line).
     if (
       down &&
@@ -905,6 +1029,17 @@
       if (!tools.busy) tools.leave();
     }}
   ></div>
+  {#if editingText && stageEl}
+    {#key editor.textEdit}
+      <TextEditor
+        element={editingText}
+        view={editor.viewTransform}
+        origin={{ x: stageEl.offsetLeft, y: stageEl.offsetTop }}
+        onfinish={finishTextEdit}
+        oninput={typeLive}
+      />
+    {/key}
+  {/if}
   {#if editor.crop}
     <div class="crop-bar" role="toolbar" aria-label="Crop image">
       <Button size="sm" variant="ghost" onclick={() => cropAction('cover')}>Fill</Button>
@@ -952,6 +1087,22 @@
   {:else if editingShape}
     <div class="tool-hint" role="status">
       Drag points and handles · <Kbd>Alt</Kbd> click a point to delete it · <Kbd>Esc</Kbd> done
+    </div>
+  {:else if editingText}
+    <div class="tool-hint" role="status">
+      Type your text · <Kbd>Enter</Kbd> new line · <Kbd>Esc</Kbd> or click outside to finish
+    </div>
+  {:else if editor.tool === 'text'}
+    <div class="tool-hint" role="status">
+      Click to type · drag to draw a text box · click a text or balloon to edit it
+    </div>
+  {:else if editor.tool === 'balloon'}
+    <div class="tool-hint" role="status">
+      Click to add a balloon that fits its text · drag for a fixed size · click a balloon to edit it
+    </div>
+  {:else if tailBalloon && tailBalloon.tails.length}
+    <div class="tool-hint" role="status">
+      Drag the dot to point the tail · drag the ring to bend it · <Kbd>Alt</Kbd> click the dot to remove it
     </div>
   {:else if editor.tool === 'shape'}
     <div class="tool-hint" role="status">

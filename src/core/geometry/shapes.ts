@@ -18,7 +18,8 @@ export type RotatedBox = Rect & { rotation: number };
 /** Smallest box side (mm) a drawn shape gets, so flat lines stay selectable. */
 export const MIN_SHAPE_SIZE = 1;
 
-function random(seed: string) {
+/** A repeatable pseudo-random sequence in [0, 1) for a seed string. */
+export function seededRandom(seed: string) {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
   let s = h >>> 0;
@@ -36,7 +37,7 @@ function random(seed: string) {
  * spike's length and angle, seeded so a shape always looks the same.
  */
 export function burstPoints(burst: Burst, seed: string): Point[] {
-  const next = random(seed);
+  const next = seededRandom(seed);
   const n = burst.points;
   const step = Math.PI / n;
   const out: Point[] = [];

@@ -1,7 +1,7 @@
 import Konva from 'konva';
 import type { DocumentStore } from '@core/commands';
-import { boundingBox, fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
-import { computeLayout, computePanels, panelOutlines } from '@core/layout';
+import { fromElementUnit, type PathNode, type SnapGuide } from '@core/geometry';
+import { computeLayout, computePanels } from '@core/layout';
 import {
   bleedRect,
   findElement,
@@ -22,7 +22,8 @@ import {
   type Rect,
 } from '@core/model';
 import { cropHandles, type CropView } from './cropHandles';
-import { buildElement, fillColor, tracePolygon, traceShape, type ElementLook } from './elements';
+import { buildElement, traceShape } from './elements';
+import { addBridges, applyPanelClip, pageLook, panelNodes, panelPolygons, sheetNodes } from './page';
 import {
   ImageLoader,
   nativeContext,
@@ -31,6 +32,9 @@ import {
   type ImageUrlResolver,
 } from './images';
 import { screenToWorld, worldToScreen, type View } from './viewport';
+import { fontsOf, fontsReady, installTextMeasurer, loadFonts, onFontsLoaded } from './text';
+import { resetSfxFallbacks } from './sfx';
+import { getFontOutlines } from '@services/fonts';
 
 export interface OverlayOptions {
   trim: boolean;
@@ -42,6 +46,14 @@ export interface OverlayOptions {
   gridSpacing: number;
   centerLines: boolean;
   guides: boolean;
+  /** Reading-order numbers on panels and lettering. */
+  readingOrder: boolean;
+}
+
+/** Reading-order numbers to draw (page mm). */
+export interface ReadingBadges {
+  panels: { id: string; label: string; at: { x: number; y: number } }[];
+  lettering: { id: string; label: string; at: { x: number; y: number } }[];
 }
 
 export interface CanvasColors {
@@ -113,6 +125,13 @@ export interface ShapePreview {
   active?: number | null;
 }
 
+/** The tail handles of the selected balloon, in page mm. */
+export interface BalloonHandles {
+  tails: readonly { tip: Point; bend: Point }[];
+  /** Handle being dragged or hovered. */
+  active?: { index: number; part: 'tip' | 'bend' } | null;
+}
+
 /** The divider path being drawn with the line tool. */
 export interface LinePreview {
   points: readonly Point[];
@@ -182,6 +201,8 @@ export class Renderer {
   private readonly elementNodes = new Map<ElementId, ElementNode>();
   /** Every element node, nested ones included, rebuilt with the elements. */
   private nodeIndex = new Map<ElementId, ElementNode>();
+  /** Bridges between linked balloons, rebuilt with the elements. */
+  private bridges: Konva.Shape[] = [];
   private readonly hoverRect: Konva.Rect = new Konva.Rect({
     visible: false,
     listening: false,
@@ -191,6 +212,9 @@ export class Renderer {
   private hoverId: ElementId | null = null;
   private isolatedId: ElementId | null = null;
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeFonts: () => void;
+  /** The text being edited in place; its canvas text is hidden under the editor. */
+  private editingTextId: ElementId | null = null;
   private readonly interaction = new Konva.Layer();
   private readonly transformer: Konva.Transformer;
   private readonly smartGroup = new Konva.Group({ listening: false });
@@ -200,6 +224,7 @@ export class Renderer {
   private linePreview: LinePreview | null = null;
   private shapePreview: ShapePreview | null = null;
   private shapeHandles: ShapePreview | null = null;
+  private balloonHandles: BalloonHandles | null = null;
   /** Elements changed since the hit canvas was last drawn. */
   private hitStale = false;
   private imageLoader: ImageLoader | null = null;
@@ -244,7 +269,9 @@ export class Renderer {
     gridSpacing: 10,
     centerLines: false,
     guides: true,
+    readingOrder: false,
   };
+  private readingBadges: ReadingBadges | null = null;
   private colors: CanvasColors = {
     bleedTint: 'rgba(255,92,108,0.5)',
     trim: 'rgba(255,92,108,0.8)',
@@ -314,10 +341,22 @@ export class Renderer {
     this.stage.add(this.interaction);
     this.applyColors();
     this.unsubscribe = store.subscribe(() => this.update());
+    installTextMeasurer();
+    // New font metrics: rebuild every text node.
+    const unsubscribeWebFonts = onFontsLoaded(() => {
+      resetSfxFallbacks();
+      this.redrawText();
+    });
+    const unsubscribeOutlines = getFontOutlines().onLoad(() => this.redrawText());
+    this.unsubscribeFonts = () => {
+      unsubscribeWebFonts();
+      unsubscribeOutlines();
+    };
   }
 
   destroy() {
     this.unsubscribe();
+    this.unsubscribeFonts();
     this.imageLoader?.dispose();
     this.stage.destroy();
     this.elementNodes.clear();
@@ -368,6 +407,7 @@ export class Renderer {
       this.drawSmartGuides();
       this.drawLayoutOverlay();
     }
+    this.fitAnchors();
     this.transformer.forceUpdate();
     this.stage.batchDraw();
   }
@@ -391,6 +431,13 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** The reading-order numbers shown when that overlay is on. */
+  setReadingBadges(badges: ReadingBadges | null) {
+    this.readingBadges = badges;
+    this.drawOverlays(true);
+    this.layers.overlays.batchDraw();
+  }
+
   setColors(colors: CanvasColors) {
     this.colors = { ...colors };
     this.applyColors();
@@ -405,6 +452,30 @@ export class Renderer {
       anchorFill: '#ffffff',
     });
     this.marquee.setAttrs({ stroke: this.colors.selection, fill: this.colors.selection, opacity: 1 });
+  }
+
+  /** Rebuilds the element nodes (fonts finished loading). */
+  private redrawText() {
+    const page = this.pageId ? this.store.project.pages[this.pageId] : undefined;
+    if (!page) return;
+    this.clearElements();
+    this.drawElements(page);
+    this.attachTransformer();
+    this.stage.batchDraw();
+  }
+
+  /** Hides an element's canvas text while it is edited in place; null shows it again. */
+  setEditingText(id: ElementId | null) {
+    this.editingTextId = id;
+    this.applyEditingText();
+    this.stage.batchDraw();
+  }
+
+  private applyEditingText() {
+    for (const { node, element } of this.nodeIndex.values()) {
+      if (element.type !== 'text' && element.type !== 'balloon') continue;
+      node.findOne('.text-content')?.visible(element.id !== this.editingTextId);
+    }
   }
 
   // ---------- selection & interaction ----------
@@ -423,8 +494,31 @@ export class Renderer {
     const locked = entries.some((e) => e.element.locked);
     this.transformer.nodes(entries.map((e) => e.node));
     this.transformer.setAttrs({ resizeEnabled: !locked, rotateEnabled: !locked });
+    this.fitAnchors();
     this.transformer.forceUpdate();
     this.drawMaskGuide();
+  }
+
+  /**
+   * Small selections (on screen) drop their side handles so the corners stay
+   * apart and the middle stays clickable (double-click to type, drag to move).
+   */
+  private fitAnchors() {
+    const nodes = this.transformer.nodes();
+    if (!nodes.length) return;
+    // Screen size of the selection (client rects include the zoom).
+    const rects = nodes.map((n) => n.getClientRect({ skipShadow: true, skipStroke: true }));
+    const width = Math.max(...rects.map((r) => r.x + r.width)) - Math.min(...rects.map((r) => r.x));
+    const height = Math.max(...rects.map((r) => r.y + r.height)) - Math.min(...rects.map((r) => r.y));
+    const SMALL = 36;
+    this.transformer.enabledAnchors([
+      'top-left',
+      'top-right',
+      'bottom-left',
+      'bottom-right',
+      ...(height < SMALL ? [] : ['middle-left', 'middle-right']),
+      ...(width < SMALL ? [] : ['top-center', 'bottom-center']),
+    ]);
   }
 
   /** Shows what a selected floating image's break-out mask keeps. */
@@ -558,6 +652,43 @@ export class Renderer {
     this.layers.overlays.batchDraw();
   }
 
+  /** Shows the tip and bend handles of a balloon's tails; null hides them. */
+  setBalloonHandles(handles: BalloonHandles | null) {
+    this.balloonHandles = handles;
+    this.drawLayoutOverlay();
+    this.layers.overlays.batchDraw();
+  }
+
+  private drawBalloonHandles(h: BalloonHandles) {
+    const z = this.view.zoom;
+    const color = this.colors.selection;
+    h.tails.forEach((t, index) => {
+      const on = (part: 'tip' | 'bend') => h.active?.index === index && h.active.part === part;
+      this.layoutGroup.add(
+        new Konva.Circle({
+          name: 'tail-bend',
+          x: t.bend.x,
+          y: t.bend.y,
+          radius: (on('bend') ? 4.5 : 3.5) / z,
+          fill: on('bend') ? color : '#ffffff',
+          stroke: color,
+          strokeWidth: 1.25,
+          strokeScaleEnabled: false,
+        }),
+        new Konva.Circle({
+          name: 'tail-tip',
+          x: t.tip.x,
+          y: t.tip.y,
+          radius: (on('tip') ? 6 : 5) / z,
+          fill: color,
+          stroke: '#ffffff',
+          strokeWidth: 1.5,
+          strokeScaleEnabled: false,
+        }),
+      );
+    });
+  }
+
   /** Shows the line tool's path; null hides it. */
   setLinePreview(preview: LinePreview | null) {
     this.linePreview = preview;
@@ -643,6 +774,7 @@ export class Renderer {
     this.drawNodeHandles(layout, positions);
     this.drawLinePreview();
     if (this.shapeHandles) this.drawShapePreview(this.shapeHandles);
+    if (this.balloonHandles) this.drawBalloonHandles(this.balloonHandles);
     if (this.shapePreview) this.drawShapePreview(this.shapePreview);
 
     const cut = this.splitPreview;
@@ -1077,97 +1209,16 @@ export class Renderer {
   private drawBackground(project: Project, page: Page) {
     const layer = this.backgroundGroup;
     layer.destroyChildren();
-    const b = bleedRect(project.settings);
-    const bg = page.background;
-    layer.add(
-      new Konva.Rect({
-        x: b.x,
-        y: b.y,
-        width: b.width,
-        height: b.height,
-        fill: bg.type === 'color' ? bg.color : '#ffffff',
-        shadowColor: this.colors.shadow,
-        shadowBlur: 24,
-        shadowOffsetY: 6,
-        shadowOpacity: 0.55,
-        shadowForStrokeEnabled: false,
-      }),
-    );
-    if (bg.type === 'image') {
-      const images = this.images;
-      layer.add(
-        new Konva.Shape({
-          ...b,
-          listening: false,
-          sceneFunc(ctx) {
-            const n = nativeContext(ctx as unknown as { _context: unknown });
-            n.save();
-            n.beginPath();
-            n.rect(0, 0, b.width, b.height);
-            n.clip();
-            paintImageFill(n, images, 'background', bg.image, { ...b, x: 0, y: 0 });
-            n.restore();
-          },
-        }),
-      );
+    for (const node of sheetNodes(project.settings, page, this.images, { shadow: this.colors.shadow })) {
+      layer.add(node);
     }
   }
 
   private drawPanels(project: Project, page: Page) {
     const layer = this.layers.panels;
     layer.destroyChildren();
-    const layout = this.layoutPreview ?? page.layout;
-    for (const shape of computePanels(layout, project.settings)) {
-      const panel = layout.panels.find((p) => p.id === shape.id);
-      if (!panel) continue;
-      const { outer, radius, inner, innerRadius } = panelOutlines(panel, shape.polygon);
-      const { width, color, dash } = panel.border;
-      const image = panel.fill.type === 'image' ? panel.fill.image : null;
-      const frame = boundingBox(shape.polygon);
-      const images = this.images;
-      layer.add(
-        new Konva.Shape({
-          id: panel.id,
-          name: 'panel',
-          listening: false,
-          fill: image ? undefined : fillColor(panel.fill),
-          stroke: width > 0 ? color : undefined,
-          strokeWidth: width,
-          strokeEnabled: width > 0,
-          dash: dash.length ? dash : undefined,
-          lineJoin: radius > 0 || panel.borderEffect.rough > 0 ? 'round' : 'miter',
-          sceneFunc(ctx, node) {
-            tracePolygon(ctx, outer, radius);
-            if (image) {
-              // The image is clipped to the panel; the border draws over it.
-              const n = nativeContext(ctx as unknown as { _context: unknown });
-              n.save();
-              n.clip();
-              paintImageFill(n, images, panel.id, image, frame);
-              n.restore();
-              tracePolygon(ctx, outer, radius);
-            }
-            ctx.fillStrokeShape(node);
-          },
-        }),
-      );
-      if (inner) {
-        layer.add(
-          new Konva.Shape({
-            name: 'panel-inner',
-            listening: false,
-            stroke: color,
-            strokeWidth: Math.max(width * 0.5, 0.15),
-            dash: dash.length ? dash : undefined,
-            lineJoin: 'round',
-            sceneFunc(ctx, node) {
-              tracePolygon(ctx, inner, innerRadius);
-              ctx.strokeShape(node);
-            },
-          }),
-        );
-      }
-    }
+    for (const node of panelNodes(this.layoutPreview ?? page.layout, project.settings, this.images))
+      layer.add(node);
   }
 
   private clearElements() {
@@ -1178,11 +1229,7 @@ export class Renderer {
 
   private drawElements(page: Page) {
     this.hitStale = true;
-    const look: ElementLook = {
-      gutter: page.layout.gutter,
-      paper: page.background.type === 'color' ? page.background.color : '#ffffff',
-      images: this.images,
-    };
+    const look = pageLook(page, this.images);
     const lookKey = `${look.gutter}|${look.paper}`;
     const seen = new Set<ElementId>();
     const order: Record<'below' | 'above', Konva.Group[]> = { below: [], above: [] };
@@ -1210,10 +1257,41 @@ export class Renderer {
         node.zIndex(z === 'below' ? i + 1 : i);
       });
     }
+    this.drawBridges(page);
+    this.applyPanelClips(page);
     this.nodeIndex = new Map();
     for (const entry of this.elementNodes.values()) this.indexNode(entry.element, entry.node);
     this.applyIsolation();
+    this.applyEditingText();
     this.drawHover();
+    // Web fonts load on demand; redraw once the page's fonts are in.
+    const fonts = fontsOf(page.elements);
+    if (!fontsReady(fonts)) {
+      void loadFonts(fonts).then(() => {
+        if (this.pageId === page.id) this.redrawText();
+      });
+    }
+  }
+
+  /** Balloons and text in "clip" mode are cut by the outline of their panel. */
+  private applyPanelClips(page: Page) {
+    const layout = this.layoutPreview ?? page.layout;
+    let panels: Map<string, Point[]> | null = null;
+    const polygons = () => (panels ??= panelPolygons(layout, this.store.project.settings));
+    for (const e of page.elements) {
+      const node = this.elementNodes.get(e.id)?.node;
+      if (node) applyPanelClip(node, e, polygons);
+    }
+  }
+
+  /** Draws each balloon link just above the higher of its two balloons. */
+  private drawBridges(page: Page) {
+    for (const b of this.bridges) b.destroy();
+    this.bridges = addBridges(
+      page,
+      (id) => this.elementNodes.get(id)?.node,
+      (n) => n.getParent() === this.layers.above,
+    );
   }
 
   private indexNode(element: Element, node: Konva.Group) {
@@ -1358,6 +1436,38 @@ export class Renderer {
     if (o.guides) {
       this.addGuides(project.guides, 'project', this.colors.projectGuide);
       this.addGuides(page.guides, 'page', this.colors.guide);
+    }
+
+    if (o.readingOrder && this.readingBadges) {
+      const badge = (at: { x: number; y: number }, label: string, big: boolean) => {
+        const r = px(big ? 11 : 8);
+        const g = new Konva.Group({ x: at.x, y: at.y, listening: false, name: 'reading-badge' });
+        g.add(
+          new Konva.Circle({
+            radius: r,
+            fill: big ? this.colors.selection : '#ffffff',
+            stroke: this.colors.selection,
+            strokeWidth: 1.5,
+            strokeScaleEnabled: false,
+          }),
+          new Konva.Text({
+            text: label,
+            x: -r,
+            y: -r,
+            width: r * 2,
+            height: r * 2,
+            align: 'center',
+            verticalAlign: 'middle',
+            fontSize: px(big ? 12 : 10),
+            fontStyle: 'bold',
+            fontFamily: 'Inter Variable, sans-serif',
+            fill: big ? '#ffffff' : this.colors.selection,
+          }),
+        );
+        group.add(g);
+      };
+      for (const b of this.readingBadges.panels) badge(b.at, b.label, true);
+      for (const b of this.readingBadges.lettering) badge(b.at, b.label, false);
     }
   }
 

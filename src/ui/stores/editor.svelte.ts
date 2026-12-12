@@ -1,3 +1,4 @@
+import type { CbpmContents } from '@services/files';
 import { getContext, setContext } from 'svelte';
 import type { CropView } from '@canvas/cropHandles';
 import type { OverlayOptions } from '@canvas/renderer';
@@ -5,6 +6,7 @@ import { DEFAULT_SNAP, type SnapSettings } from '@canvas/tools';
 import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type View } from '@canvas/viewport';
 import type {
   Adjustment,
+  BalloonElement,
   EdgeId,
   Element,
   ElementId,
@@ -16,6 +18,8 @@ import type {
   Point,
   Rect,
   ShapeKind,
+  BalloonKind,
+  TextElement,
 } from '@core/model';
 import { selectRange } from '../lib/sorter';
 
@@ -28,7 +32,16 @@ export interface CropSession extends CropView {
   original: ImageFill;
 }
 
-export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon';
+/** Text being edited in place: an existing text or balloon, or a new text not added yet. */
+export interface TextEditSession {
+  pageId: PageId;
+  element: TextElement | BalloonElement;
+  isNew: boolean;
+  /** A balloon the balloon tool just added: it is removed again if left empty. */
+  created?: boolean;
+}
+
+export type ToolId = 'select' | 'hand' | 'split' | 'line' | 'shape' | 'text' | 'balloon' | 'sfx';
 export type InspectorTab = 'design' | 'page' | 'layers';
 
 export type Overlays = OverlayOptions;
@@ -44,6 +57,7 @@ const DEFAULT_OVERLAYS: Overlays = {
   gridSpacing: 10,
   centerLines: false,
   guides: true,
+  readingOrder: false,
 };
 
 /** Screen px kept around the page when fitting. */
@@ -162,14 +176,30 @@ export class EditorState {
   templatesOpen = $state(false);
   /** The asset library drawer beside the canvas (shares the spot with the templates). */
   assetsOpen = $state(false);
+  /** The find and replace dialog (Ctrl+F). */
+  findOpen = $state(false);
+  /** The script import dialog. */
+  scriptOpen = $state(false);
+  /** The Export dialog. */
+  exportOpen = $state(false);
+  /** Open the Export dialog on its .cbpm tab (File > Save a copy). */
+  exportNative = $state(false);
+  /** The weight dashboard drawer (status bar size chip). */
+  weightOpen = $state(false);
+  /** A .cbpm file opened for "Import pages from a file", waiting in the import dialog. */
+  importFile = $state.raw<CbpmContents | null>(null);
   /** What the shape tool draws. */
   shapeKind = $state<ShapeKind>('rect');
+  /** What the balloon tool adds. */
+  balloonKind = $state<BalloonKind>('speech');
   /** Polygon or path in point-editing mode. */
   editingShapeId = $state<ElementId | null>(null);
   /** An image fill being reframed (crop mode). Replaced, never mutated. */
   crop = $state.raw<CropSession | null>(null);
   /** The image open in the image editor (filters, color to transparent). */
   imageEdit = $state.raw<{ pageId: PageId; target: ImageTarget } | null>(null);
+  /** Text being typed on the canvas. Replaced, never mutated. */
+  textEdit = $state.raw<TextEditSession | null>(null);
   /** An adjustment stack copied with "Copy adjustments". */
   adjustmentClipboard = $state.raw<Adjustment[] | null>(null);
   /** Where a dragged image would land, for the drop hint. */

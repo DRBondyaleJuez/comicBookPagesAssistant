@@ -6,7 +6,7 @@ import { SHAPE_KINDS, TOOLS } from './tools';
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
-  return !!el?.closest('input, textarea, select, [contenteditable="true"]');
+  return !!el?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
 }
 
 /** Widgets that use arrows, Delete or Ctrl+A themselves. */
@@ -134,6 +134,14 @@ export function handleShortcut(
     else doc.undo();
     return true;
   }
+  if (mod && key === 'f' && !e.shiftKey && !e.altKey) {
+    editor.findOpen = true;
+    return true;
+  }
+  if (mod && key === 'e' && !e.shiftKey && !e.altKey) {
+    editor.exportOpen = true;
+    return true;
+  }
   if (mod && key === 'y') {
     if (isTyping(e.target)) return false;
     doc.redo();
@@ -151,8 +159,9 @@ export function handleShortcut(
     editor.fit();
     return true;
   }
-  // Enter reframes the selected panel's or frame's image.
+  // Enter types into the selected text or balloon, or reframes the selected panel's or frame's image.
   if (key === 'enter' && !mod && !e.altKey && !isTyping(e.target) && editor.view === 'canvas' && actions) {
+    if (!editor.crop && actions.editText()) return true;
     const target = editor.crop ? null : actions.selectedImageTarget;
     if (editor.crop) return actions.finishCrop();
     if (target) return actions.startCrop(target);

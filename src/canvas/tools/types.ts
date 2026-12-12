@@ -1,5 +1,7 @@
 import type { CommandDefinition } from '@core/commands';
 import type {
+  BalloonElement,
+  BalloonKind,
   EdgeId,
   ElementId,
   ImageFill,
@@ -10,6 +12,7 @@ import type {
   Project,
   Rect,
   ShapeKind,
+  TextElement,
 } from '@core/model';
 import type { CropView } from '../cropHandles';
 import type { Renderer } from '../renderer';
@@ -57,6 +60,8 @@ export interface ToolContext {
   readonly visibleNodes: 'all' | readonly NodeId[];
   /** What the shape tool draws. */
   readonly shapeKind: ShapeKind;
+  /** What the balloon tool adds. */
+  readonly balloonKind: BalloonKind;
   /** The polygon or path whose points are being edited, if any. */
   readonly editingShapeId: ElementId | null;
   setEditingShape(id: ElementId | null): void;
@@ -67,6 +72,12 @@ export interface ToolContext {
   /** Ends crop mode, keeping the framing as one undo step. */
   finishCrop(): void;
   setSelection(ids: readonly ElementId[]): void;
+  /**
+   * Opens the in-place text editor on a text or balloon. New texts are added
+   * when typing ends; `created` marks a balloon just added, removed again if
+   * it is left empty.
+   */
+  editText(element: TextElement | BalloonElement, isNew: boolean, options?: { created?: boolean }): void;
   setLayoutSelection(selection: Partial<LayoutSelection>): void;
   /** Panel or divider under the pointer, for hover outlines. */
   setLayoutHover(hover: { panel?: PanelId | null; edge?: EdgeId | null; node?: NodeId | null }): void;

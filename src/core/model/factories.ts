@@ -11,6 +11,8 @@ import {
   type ProjectSettings,
   type Stroke,
   type TextStyle,
+  type TextStyleDef,
+  type WordLimits,
 } from './schema';
 import { liveArea } from './selectors';
 
@@ -25,6 +27,9 @@ export const CHAPTER_COLORS = [
   '#4fd1c5',
   '#c9a27e',
 ] as const;
+
+/** Default word-count warnings: per balloon and per page. */
+export const DEFAULT_WORD_LIMITS: WordLimits = { balloon: 25, page: 210 };
 
 export const DEFAULT_PANEL_BORDER: Stroke = { color: '#17161c', width: 0.5, dash: [] };
 
@@ -41,7 +46,40 @@ export const DEFAULT_TEXT_STYLE: TextStyle = {
   letterSpacing: 0,
   orientation: 'horizontal',
   outline: { color: '#ffffff', width: 0 },
+  shadow: null,
 };
+
+/** A deep copy of a text style (outline and shadow are objects). */
+export function cloneTextStyle(style: TextStyle): TextStyle {
+  return { ...style, outline: { ...style.outline }, shadow: style.shadow ? { ...style.shadow } : null };
+}
+
+/** Text styles every new project starts with. Fixed ids so migrations and tests agree. */
+export function defaultTextStyles(): TextStyleDef[] {
+  const base = cloneTextStyle(DEFAULT_TEXT_STYLE);
+  return [
+    { id: 'tst_dialogue', name: 'Dialogue', style: base },
+    {
+      id: 'tst_caption',
+      name: 'Caption',
+      style: { ...cloneTextStyle(base), fontWeight: 400, allCaps: false, italic: true, align: 'left' },
+    },
+    {
+      id: 'tst_sfx',
+      name: 'SFX',
+      style: {
+        ...cloneTextStyle(base),
+        fontFamily: 'Bangers',
+        fontSize: 36,
+        fontWeight: 400,
+        color: '#ff6a45',
+        letterSpacing: 0.04,
+        outline: { color: '#17161c', width: 0.8 },
+        shadow: { color: '#17161c', opacity: 1, blur: 0, offsetX: 0.8, offsetY: 0.8 },
+      },
+    },
+  ];
+}
 
 const now = () => new Date().toISOString();
 
@@ -104,6 +142,7 @@ export function createPage(settings: ProjectSettings, overrides: Partial<Page> =
     layout: createLayout(settings),
     elements: [],
     guides: { vertical: [], horizontal: [] },
+    readingOrder: { panels: [], lettering: [] },
     ...overrides,
   };
 }
@@ -145,6 +184,11 @@ export function createProject({
     pages: {},
     assets: {},
     fonts: [],
+    textStyles: defaultTextStyles(),
+    balloonStyles: {},
+    containmentDefaults: {},
+    wordLimits: { ...DEFAULT_WORD_LIMITS },
+    exportPresets: [],
     templates: [],
     guides: { vertical: [], horizontal: [] },
   };

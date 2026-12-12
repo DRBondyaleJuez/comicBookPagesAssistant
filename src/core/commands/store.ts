@@ -45,6 +45,25 @@ export interface ChangeEvent {
 
 export type ChangeListener = (event: ChangeEvent) => void;
 
+/**
+ * Keeps derived parts of the document in step after every command (such as
+ * balloons following the panel they are attached to). It sees the result and
+ * the previous project and returns more changes to make, or null. Its
+ * changes join the command's undo step.
+ */
+export type Fixup = (
+  next: Project,
+  previous: Project,
+  affected: AffectedParts,
+) => ((draft: Draft<Project>) => void) | null;
+
+const fixups: Fixup[] = [];
+
+/** Adds a fixup run after every dispatch and transaction. */
+export function registerFixup(fixup: Fixup): void {
+  if (!fixups.includes(fixup)) fixups.push(fixup);
+}
+
 export interface DispatchOptions {
   source?: CommandSource;
   /** Overrides the label of the history entry. */
@@ -222,10 +241,18 @@ export class DocumentStore {
   ): void {
     const time = this.clock();
     const ctx: CommandContext = { now: new Date(time).toISOString() };
-    const [produced, changes, undoChanges] = immer.produceWithPatches(this.current, (draft) => {
+    let [produced, changes, undoChanges] = immer.produceWithPatches(this.current, (draft) => {
       recipe(draft, ctx);
     });
     if (changes.length === 0) return;
+    for (const fixup of fixups) {
+      const fix = fixup(produced, this.current, affectedBy(changes));
+      if (!fix) continue;
+      const [fixed, more, undoMore] = immer.produceWithPatches(produced, fix);
+      produced = fixed;
+      changes = [...changes, ...more];
+      undoChanges = [...undoMore, ...undoChanges];
+    }
 
     // Stamp updatedAt as part of the same undo step.
     const stamp: Patch = { op: 'replace', path: ['updatedAt'], value: ctx.now };

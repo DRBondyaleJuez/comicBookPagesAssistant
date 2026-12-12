@@ -5,20 +5,30 @@ import { elementBounds, unionRects } from './rects';
  * Gives an element a new box and rotation. Groups scale and move their children
  * so they keep their place inside the group.
  */
-export function setElementBox(e: Element, box: Rect, rotation = e.rotation) {
+export function setElementBox(e: Element, box: Rect, rotation = e.rotation, inGroup = false) {
   if (e.type === 'group') {
     const sx = e.width > 0 ? box.width / e.width : 1;
     const sy = e.height > 0 ? box.height / e.height : 1;
     const map = (p: Point): Point => ({ x: box.x + (p.x - e.x) * sx, y: box.y + (p.y - e.y) * sy });
     for (const child of e.children) {
       const tl = map({ x: child.x, y: child.y });
-      setElementBox(child, { x: tl.x, y: tl.y, width: child.width * sx, height: child.height * sy });
+      setElementBox(
+        child,
+        { x: tl.x, y: tl.y, width: child.width * sx, height: child.height * sy },
+        child.rotation,
+        true,
+      );
     }
   } else if (e.type === 'balloon') {
     const sx = e.width > 0 ? box.width / e.width : 1;
     const sy = e.height > 0 ? box.height / e.height : 1;
-    for (const tail of e.tails) {
-      tail.tip = { x: box.x + (tail.tip.x - e.x) * sx, y: box.y + (tail.tip.y - e.y) * sy };
+    const sameSize = Math.abs(box.width - e.width) < 1e-9 && Math.abs(box.height - e.height) < 1e-9;
+    // Tails keep pointing at the speaker when the balloon alone is resized or
+    // rotated; they move with it when it is moved, and scale with a group.
+    if (inGroup || sameSize) {
+      for (const tail of e.tails) {
+        tail.tip = { x: box.x + (tail.tip.x - e.x) * sx, y: box.y + (tail.tip.y - e.y) * sy };
+      }
     }
   }
   e.x = box.x;

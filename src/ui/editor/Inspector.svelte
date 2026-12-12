@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { formatLength, liveArea } from '@core/model';
+  import {
+    formatLength,
+    liveArea,
+    type BalloonElement,
+    type ShapeElement,
+    type SfxElement,
+    type TextElement,
+  } from '@core/model';
   import { Panel, Tabs, Toggle } from '../components';
   import PageStoryPanel from '../story/PageStoryPanel.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
@@ -15,6 +22,11 @@
   import BackgroundInspector from '../assets/BackgroundInspector.svelte';
   import FloatingImageInspector from '../assets/FloatingImageInspector.svelte';
   import LayersPanel from '../layers/LayersPanel.svelte';
+  import TextInspector from '../text/TextInspector.svelte';
+  import BalloonInspector from '../text/BalloonInspector.svelte';
+  import PlacementPanel from '../text/PlacementPanel.svelte';
+  import SfxInspector from '../text/SfxInspector.svelte';
+  import ReadingOrderPanel from '../lettering/ReadingOrderPanel.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -38,6 +50,21 @@
 
   const selectedShapes = $derived(selectedElements.filter((e) => e.type === 'shape'));
   const selectedImages = $derived(selectedElements.filter((e) => e.type === 'image'));
+  const selectedTexts = $derived(
+    selectedElements.filter(
+      (e): e is TextElement | BalloonElement => e.type === 'text' || e.type === 'balloon',
+    ),
+  );
+  const selectedBalloons = $derived(
+    selectedElements.filter((e): e is BalloonElement => e.type === 'balloon'),
+  );
+  const selectedSfx = $derived(selectedElements.filter((e): e is SfxElement => e.type === 'sfx'));
+  /** A pen path selected together with one SFX, to set the letters on. */
+  const sfxPath = $derived.by(() => {
+    if (selectedSfx.length !== 1 || selectedElements.length !== 2) return null;
+    const other = selectedElements.find((e) => e.type !== 'sfx');
+    return other?.type === 'shape' && other.shape === 'path' ? (other as ShapeElement) : null;
+  });
   const page = $derived(pageId ? doc.project.pages[pageId] : undefined);
   const selectedPanels = $derived(
     page ? page.layout.panels.filter((p) => editor.selectedPanelIds.includes(p.id)) : [],
@@ -60,11 +87,14 @@
 
   <div class="scroll">
     {#if editor.inspectorTab === 'page' && pageId}
-      {#key pageId}<PageStoryPanel {pageId} />{/key}
+      {#key pageId}<PageStoryPanel {pageId} /><ReadingOrderPanel {pageId} />{/key}
     {:else if editor.inspectorTab === 'design'}
       {#if selectedElements.length}
         <TransformPanel elements={selectedElements} />
         <ArrangePanel elements={selectedElements} />
+      {/if}
+      {#if selectedSfx.length && (selectedSfx.length === selectedElements.length || sfxPath)}
+        <SfxInspector elements={selectedSfx} pathShape={sfxPath} />
       {/if}
       {#if selectedShapes.length && selectedShapes.length === selectedElements.length}
         <ShapeInspector shapes={selectedShapes} />
@@ -75,6 +105,13 @@
             image={selectedShapes[0]!.fill.image}
           />
         {/if}
+      {/if}
+      {#if selectedBalloons.length && selectedBalloons.length === selectedElements.length}
+        <BalloonInspector balloons={selectedBalloons} />
+      {/if}
+      {#if selectedTexts.length && selectedTexts.length === selectedElements.length}
+        <PlacementPanel elements={selectedTexts} />
+        <TextInspector elements={selectedTexts} />
       {/if}
       {#if selectedImages.length && selectedImages.length === selectedElements.length && pageId}
         <FloatingImageInspector {pageId} images={selectedImages} />
@@ -153,6 +190,8 @@
     border-bottom: 1px solid var(--color-border);
   }
   .scroll {
+    /* Contains absolutely positioned bits (visually hidden labels) so they never stretch the page. */
+    position: relative;
     flex: 1;
     overflow: auto;
   }

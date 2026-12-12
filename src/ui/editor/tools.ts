@@ -6,6 +6,7 @@ import PenLine from '@lucide/svelte/icons/pen-line';
 import Shapes from '@lucide/svelte/icons/shapes';
 import SquareSplitHorizontal from '@lucide/svelte/icons/square-split-horizontal';
 import Type from '@lucide/svelte/icons/type';
+import Zap from '@lucide/svelte/icons/zap';
 import type { ShapeKind } from '@core/model';
 import type { ToolId } from '../stores/editor.svelte';
 
@@ -39,6 +40,7 @@ export const TOOLS: readonly ToolInfo[] = [
   { id: 'split', label: 'Split panels', key: 'S', icon: SquareSplitHorizontal },
   { id: 'line', label: 'Divider lines', key: 'L', icon: PenLine },
   { id: 'shape', label: 'Shapes', key: 'R', icon: Shapes },
-  { id: 'text', label: 'Text', key: 'T', icon: Type, comingIn: 'Phase 6' },
-  { id: 'balloon', label: 'Balloons', key: 'B', icon: MessageCircle, comingIn: 'Phase 6' },
+  { id: 'text', label: 'Text', key: 'T', icon: Type },
+  { id: 'balloon', label: 'Balloons', key: 'B', icon: MessageCircle },
+  { id: 'sfx', label: 'SFX lettering', key: 'X', icon: Zap },
 ];

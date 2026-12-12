@@ -1,10 +1,16 @@
 <script lang="ts">
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import CloudCheck from '@lucide/svelte/icons/cloud-check';
+  import FolderSync from '@lucide/svelte/icons/folder-sync';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Scale from '@lucide/svelte/icons/scale';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import { weightLevel } from '@core/metrics';
+  import { formatBytes } from '../lib/format';
+  import { getWeightContext } from '../stores/weight.svelte';
   import { fromMm, pageCount } from '@core/model';
+  import { pageWords } from '@core/lettering';
   import { tooltip } from '../components';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
@@ -23,15 +29,15 @@
     return `${f(c.x)}, ${f(c.y)} ${settings.unit}`;
   });
 
-  // Rough JSON size until the weight dashboard (Phase 7) measures assets too.
-  const jsonBytes = $derived(new Blob([JSON.stringify(doc.project)]).size);
-  const weight = $derived(
-    jsonBytes < 1024
-      ? `${jsonBytes} B`
-      : jsonBytes < 1024 ** 2
-        ? `${(jsonBytes / 1024).toFixed(1)} KB`
-        : `${(jsonBytes / 1024 ** 2).toFixed(1)} MB`,
-  );
+  const weights = getWeightContext();
+  const total = $derived(weights.weight?.total ?? 0);
+  const level = $derived(weightLevel(total));
+  const levelText = { light: '', heavy: 'Heavy', 'very-heavy': 'Very heavy' } as const;
+
+  const words = $derived.by(() => {
+    const page = editor.currentPageId ? doc.project.pages[editor.currentPageId] : undefined;
+    return page ? pageWords(page, settings, doc.project.wordLimits) : null;
+  });
 
   const saveText = {
     saved: 'Saved',
@@ -41,6 +47,30 @@
   } as const;
   const saveIcons = { saved: CloudCheck, saving: LoaderCircle, unsaved: Pencil, error: CircleAlert } as const;
   const SaveIcon = $derived(saveIcons[session.saveState]);
+
+  const link = $derived(session.linkStatus);
+  const linkText = $derived(
+    link.state === 'paused'
+      ? `Allow saving to ${link.folder}`
+      : link.state === 'writing'
+        ? `Writing ${link.file}…`
+        : link.state === 'error'
+          ? `Could not write to ${link.folder}`
+          : `${link.folder}/${link.file}`,
+  );
+  const linkTip = $derived(
+    link.state === 'paused'
+      ? 'The browser needs your permission again to write the linked file. Click to allow it.'
+      : link.state === 'error'
+        ? `${link.error ?? ''} Click to try again.`
+        : link.savedAt
+          ? `Linked folder. Written at ${new Date(link.savedAt).toLocaleTimeString()}. Click to write now.`
+          : 'Linked folder: autosave also writes this file. Click to write now.',
+  );
+  function onLinkClick() {
+    if (link.state === 'paused') void session.link.resume();
+    else void session.link.writeNow();
+  }
 </script>
 
 <footer class="statusbar">
@@ -49,11 +79,56 @@
   <span class="mono" aria-label="Cursor position">{cursorText}</span>
   <span class="sep"></span>
   <span class="mono">{Math.round((editor.zoom / PX_PER_MM_AT_100) * 100)}%</span>
+  {#if words}
+    <span class="sep"></span>
+    <span
+      class:warn={words.overPage || words.overBalloons.length > 0}
+      use:tooltip={{
+        text: `Limit ${doc.project.wordLimits.page} per page, ${doc.project.wordLimits.balloon} per balloon`,
+        placement: 'top',
+      }}
+    >
+      {words.total} words
+    </span>
+  {/if}
   <span class="spacer"></span>
-  <span class="chip" use:tooltip={{ text: 'Project data size (images not included yet)', placement: 'top' }}>
-    <Scale size={12} aria-hidden="true" />
-    {weight}
-  </span>
+  <button
+    type="button"
+    class="chip"
+    class:heavy={level === 'heavy'}
+    class:very-heavy={level === 'very-heavy'}
+    aria-pressed={editor.weightOpen}
+    aria-label="Comic size {formatBytes(total)}{levelText[level]
+      ? ` (${levelText[level].toLowerCase()})`
+      : ''}"
+    use:tooltip={{
+      text: 'Comic size: data, images and fonts. Click for the weight dashboard.',
+      placement: 'top',
+    }}
+    onclick={() => (editor.weightOpen = !editor.weightOpen)}
+  >
+    {#if level === 'light'}
+      <Scale size={12} aria-hidden="true" />
+    {:else}
+      <TriangleAlert size={12} aria-hidden="true" />
+      {levelText[level]} ·
+    {/if}
+    {formatBytes(total)}
+  </button>
+  {#if link.state !== 'off'}
+    <button
+      type="button"
+      class="link"
+      class:warn={link.state === 'error'}
+      class:attention={link.state === 'paused'}
+      use:tooltip={{ text: linkTip, placement: 'top' }}
+      onclick={onLinkClick}
+      data-testid="folder-link"
+    >
+      <FolderSync size={12} aria-hidden="true" />
+      {linkText}
+    </button>
+  {/if}
   <span
     class="save"
     class:warn={session.saveState === 'error'}
@@ -90,15 +165,53 @@
     flex: 1;
   }
   .chip,
-  .save {
+  .save,
+  .link {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
   }
   .chip {
     padding: 1px var(--space-4);
+    border: none;
     border-radius: var(--radius-full);
     background: var(--color-surface-2);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .chip:hover,
+  .chip[aria-pressed='true'] {
+    background: var(--color-surface-3);
+    color: var(--color-text);
+  }
+  .chip.heavy {
+    box-shadow: inset 0 0 0 1px var(--color-warning);
+    color: var(--color-text);
+  }
+  .chip.very-heavy {
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+    color: var(--color-text);
+  }
+  .link {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px var(--space-3);
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .link:hover {
+    background: var(--color-surface-2);
+    color: var(--color-text);
+  }
+  .link.attention {
+    background: var(--color-accent-soft);
+    color: var(--color-text);
   }
   .warn {
     color: var(--color-danger);

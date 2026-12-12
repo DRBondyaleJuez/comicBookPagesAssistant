@@ -2,6 +2,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Circle from '@lucide/svelte/icons/circle';
   import Eye from '@lucide/svelte/icons/eye';
+  import Zap from '@lucide/svelte/icons/zap';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Group from '@lucide/svelte/icons/group';
   import Image from '@lucide/svelte/icons/image';
@@ -89,6 +90,8 @@
         return Type;
       case 'balloon':
         return MessageCircle;
+      case 'sfx':
+        return Zap;
       case 'group':
         return Group;
     }
@@ -97,6 +100,12 @@
   function swatch(e: Element): string | undefined {
     if (e.type === 'shape' || e.type === 'balloon') return fillColor(e.fill);
     if (e.type === 'text') return e.style.color;
+    if (e.type === 'sfx')
+      return e.fill.type === 'color'
+        ? e.fill.color
+        : e.fill.type === 'pattern'
+          ? undefined
+          : e.fill.stops[0]!.color;
     return undefined;
   }
 

@@ -9,6 +9,13 @@ import { templateCommands } from './handlers/templates';
 import { shapeCommands } from './handlers/shapes';
 import { assetCommands } from './handlers/assets';
 import { imageCommands } from './handlers/images';
+import { textCommands } from './handlers/text';
+import { balloonCommands } from './handlers/balloons';
+import { containmentCommands } from './handlers/containment';
+import { sfxCommands } from './handlers/sfx';
+import { letteringCommands } from './handlers/lettering';
+import { exportCommands } from './handlers/export';
+import { fileCommands } from './handlers/files';
 import { registerCommands } from './registry';
 
 registerCommands([
@@ -23,6 +30,13 @@ registerCommands([
   ...shapeCommands,
   ...assetCommands,
   ...imageCommands,
+  ...textCommands,
+  ...balloonCommands,
+  ...containmentCommands,
+  ...sfxCommands,
+  ...letteringCommands,
+  ...exportCommands,
+  ...fileCommands,
 ]);
 
 export * from './handlers/chapter';
@@ -36,6 +50,13 @@ export * from './handlers/templates';
 export * from './handlers/shapes';
 export * from './handlers/assets';
 export * from './handlers/images';
+export * from './handlers/text';
+export * from './handlers/balloons';
+export * from './handlers/containment';
+export * from './handlers/sfx';
+export * from './handlers/lettering';
 export { getCommand, listCommandTypes } from './registry';
 export * from './store';
 export * from './types';
+export * from './handlers/export';
+export * from './handlers/files';

@@ -45,9 +45,10 @@ export function elementLabel(e: Element): string {
     case 'group':
       return 'Group';
     case 'text':
-    case 'balloon': {
+    case 'balloon':
+    case 'sfx': {
       const text = e.text.replace(/\s+/g, ' ').trim();
-      if (!text) return e.type === 'text' ? 'Text' : 'Balloon';
+      if (!text) return e.type === 'text' ? 'Text' : e.type === 'sfx' ? 'SFX' : 'Balloon';
       return text.length > 28 ? `${text.slice(0, 27)}…` : text;
     }
   }
@@ -100,9 +101,20 @@ export function layerRows(
         addElements(element.children, depth + 1, element.id, zLayer, hidden);
     }
   };
+  // Balloons and text kept in or clipped by a panel are listed under that panel.
+  const panelIds = new Set(page.layout.panels.map((p) => p.id));
+  const attachedTo = (e: Element) =>
+    (e.type === 'balloon' || e.type === 'text') &&
+    e.containment !== 'float' &&
+    e.containerPanelId &&
+    panelIds.has(e.containerPanelId)
+      ? e.containerPanelId
+      : null;
   for (const section of ['above', 'panels', 'below', 'background'] as const) {
     const top =
-      section === 'above' || section === 'below' ? page.elements.filter((e) => e.zLayer === section) : [];
+      section === 'above' || section === 'below'
+        ? page.elements.filter((e) => e.zLayer === section && !attachedTo(e))
+        : [];
     const count =
       section === 'panels' ? page.layout.panels.length : section === 'background' ? 1 : top.length;
     const isCollapsed = collapsed.has(section);
@@ -112,7 +124,23 @@ export function layerRows(
     if (isCollapsed) continue;
     if (section === 'above' || section === 'below') addElements(top, 1, null, section, false);
     else if (section === 'panels') {
-      page.layout.panels.forEach((panel, index) => rows.push({ kind: 'panel', key: panel.id, panel, index }));
+      page.layout.panels.forEach((panel, index) => {
+        rows.push({ kind: 'panel', key: panel.id, panel, index });
+        for (let i = page.elements.length - 1; i >= 0; i--) {
+          const element = page.elements[i]!;
+          if (attachedTo(element) !== panel.id) continue;
+          rows.push({
+            kind: 'element',
+            key: element.id,
+            element,
+            depth: 2,
+            parentId: null,
+            zLayer: element.zLayer,
+            hidden: !element.visible,
+            expanded: false,
+          });
+        }
+      });
     } else rows.push({ kind: 'background', key: 'background', fill: page.background });
   }
   return rows;

@@ -1,15 +1,17 @@
-import { DEFAULT_TEXT_STYLE, createImageFill } from './factories';
+import { DEFAULT_TEXT_STYLE, cloneTextStyle, createImageFill } from './factories';
 import { newId } from './ids';
 import type { Rect } from './primitives';
 import type {
   BalloonElement,
   BalloonKind,
+  BalloonLook,
   Element,
   AssetRef,
   GroupElement,
   ImageElement,
   ShapeElement,
   ShapeKind,
+  SfxElement,
   TextElement,
 } from './schema';
 
@@ -80,13 +82,34 @@ export function createTextElement(
   overrides: Partial<TextElement> = {},
 ): TextElement {
   return {
-    ...base(box, 'Text'),
+    // Unnamed: the layers panel shows the text itself.
+    ...base(box, ''),
     type: 'text',
     text,
-    style: { ...DEFAULT_TEXT_STYLE, outline: { ...DEFAULT_TEXT_STYLE.outline } },
+    style: cloneTextStyle(DEFAULT_TEXT_STYLE),
     autoFit: 'none',
+    containment: 'float',
     ...overrides,
   };
+}
+
+/** Default outline look per balloon kind. */
+export function defaultBalloonLook(kind: BalloonKind): BalloonLook {
+  switch (kind) {
+    case 'thought':
+      return { points: 11, depth: 0.5, jitter: 0.35 };
+    case 'shout':
+      return { points: 16, depth: 0.55, jitter: 0.45 };
+    case 'electronic':
+      return { points: 18, depth: 0.35, jitter: 0 };
+    default:
+      return { points: 12, depth: 0.5, jitter: 0 };
+  }
+}
+
+/** Kinds that point at a speaker (captions and narration boxes do not). */
+export function balloonHasTails(kind: BalloonKind): boolean {
+  return kind !== 'caption' && kind !== 'narration';
 }
 
 export function createBalloonElement(
@@ -95,17 +118,60 @@ export function createBalloonElement(
   kind: BalloonKind = 'speech',
   overrides: Partial<BalloonElement> = {},
 ): BalloonElement {
+  const tails = balloonHasTails(kind)
+    ? [
+        {
+          tip: { x: box.x + box.width * 0.3, y: box.y + box.height + Math.max(8, box.height * 0.6) },
+          baseWidth: kind === 'thought' ? 4 : 6,
+          bend: kind === 'thought' ? 0 : 0.25,
+        },
+      ]
+    : [];
   return {
-    ...base(box, 'Balloon'),
+    ...base(box, ''),
     type: 'balloon',
     kind,
     text,
-    style: { ...DEFAULT_TEXT_STYLE, outline: { ...DEFAULT_TEXT_STYLE.outline } },
+    style: cloneTextStyle(DEFAULT_TEXT_STYLE),
     fill: { type: 'color', color: '#ffffff' },
-    stroke: { color: '#17161c', width: 0.4, dash: [] },
-    padding: 3,
-    tails: [{ tip: { x: box.x + box.width * 0.3, y: box.y + box.height * 1.6 }, baseWidth: 6, bend: 0 }],
+    stroke: { color: '#17161c', width: 0.4, dash: kind === 'whisper' ? [1.2, 0.8] : [] },
+    padding: kind === 'caption' || kind === 'narration' ? 2 : 2.5,
+    autoSize: true,
+    aspect: kind === 'caption' || kind === 'narration' ? 3 : 1.6,
+    look: defaultBalloonLook(kind),
+    shadow: null,
+    link: null,
+    tails,
     containment: 'float',
+    ...overrides,
+  };
+}
+
+/** A sound-effect word: bold letters, a dark outline, no warp yet. */
+export function createSfxElement(box: Rect, text: string, overrides: Partial<SfxElement> = {}): SfxElement {
+  return {
+    ...base(box, ''),
+    type: 'sfx',
+    text,
+    fontFamily: 'Bangers',
+    fontWeight: 400,
+    italic: false,
+    letterSpacing: 0.02,
+    warp: { kind: 'none', amount: 0.5 },
+    stretch: false,
+    path: null,
+    jitter: { rotation: 0, scale: 0, seed: 1 },
+    fill: {
+      type: 'linear',
+      stops: [
+        { offset: 0, color: '#ffe14a' },
+        { offset: 1, color: '#ff7a1a' },
+      ],
+      angle: 90,
+    },
+    outlines: [{ color: '#17161c', width: 0.8 }],
+    extrude: null,
+    shadow: null,
     ...overrides,
   };
 }

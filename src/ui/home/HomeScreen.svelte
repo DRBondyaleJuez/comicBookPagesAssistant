@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Moon from '@lucide/svelte/icons/moon';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
@@ -9,6 +10,8 @@
   import { router } from '../router.svelte';
   import { theme } from '../theme/theme.svelte';
   import NewProjectWizard from './NewProjectWizard.svelte';
+  import { isCbpmFile } from '@services/files';
+  import { openCbpmFile, pickCbpmFile } from '../files/open';
   import ProjectCard from './ProjectCard.svelte';
 
   let { repo }: { repo: ProjectRepository } = $props();
@@ -42,6 +45,38 @@
     router.go({ name: 'project', id: project.id });
   }
 
+  let opening = $state(false);
+  async function openFile(file: File | null) {
+    if (!file || opening) return;
+    opening = true;
+    try {
+      const project = await openCbpmFile(file, repo);
+      if (!project) return;
+      void requestPersistence();
+      toasts.show(`Opened “${project.name}”`, { kind: 'success' });
+      router.go({ name: 'project', id: project.id });
+    } finally {
+      opening = false;
+    }
+  }
+
+  let fileDrag = $state(0);
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  function ondragover(e: DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  }
+  function ondrop(e: DragEvent) {
+    fileDrag = 0;
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    const file = files.find(isCbpmFile);
+    if (file) void openFile(file);
+    else if (files[0]) toasts.show(`${files[0].name} is not a .cbpm file.`, { kind: 'error' });
+  }
+
   async function rename(summary: ProjectSummary, name: string) {
     await repo.rename(summary.id, name);
     await refresh();
@@ -71,7 +106,17 @@
   }
 </script>
 
+<svelte:window
+  {ondragover}
+  {ondrop}
+  ondragenter={(e) => hasFiles(e) && fileDrag++}
+  ondragleave={(e) => hasFiles(e) && (fileDrag = Math.max(0, fileDrag - 1))}
+/>
+
 <div class="home">
+  {#if fileDrag > 0}
+    <div class="drop-hint" aria-hidden="true"><span>Drop a .cbpm file to open it</span></div>
+  {/if}
   <header>
     <div class="brand">
       <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
@@ -107,7 +152,18 @@
   <main>
     <div class="title-row">
       <h1>Your comics</h1>
-      <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+      <div class="actions">
+        <Button
+          variant="secondary"
+          size="lg"
+          icon={FolderOpen}
+          disabled={opening}
+          onclick={async () => openFile(await pickCbpmFile())}
+        >
+          Open file…
+        </Button>
+        <Button variant="primary" size="lg" icon={Plus} onclick={() => (wizardOpen = true)}>New comic</Button>
+      </div>
     </div>
 
     {#if projects && projects.length > 0}
@@ -232,6 +288,28 @@
     max-width: 1240px;
     margin: 0 auto;
     padding: var(--space-8) var(--space-9) var(--space-10);
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-4);
+  }
+  .drop-hint {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    display: grid;
+    place-items: center;
+    border: 3px dashed var(--color-accent);
+    background: var(--color-overlay);
+    pointer-events: none;
+  }
+  .drop-hint span {
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-md);
+    box-shadow: var(--shadow-lg);
   }
   .title-row {
     display: flex;

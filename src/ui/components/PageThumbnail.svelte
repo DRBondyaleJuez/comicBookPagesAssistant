@@ -1,7 +1,20 @@
 <script lang="ts">
   import { burstPoints } from '@core/geometry';
+  import { balloonBody, balloonTails, balloonTextArea, pathToSvg } from '@core/balloons';
   import { computePanels, polygonPath } from '@core/layout';
-  import { bleedRect, type Element, type Page, type ProjectSettings } from '@core/model';
+  import {
+    bleedRect,
+    type AutoFit,
+    type Element,
+    type Page,
+    type ProjectSettings,
+    type Rect,
+    type TextStyle,
+  } from '@core/model';
+  import { fontStack, layoutBoxText } from '@core/text';
+  import { sfxFace, sfxGeometry } from '@core/sfx';
+  import { getFontOutlines } from '@services/fonts';
+  import { getThumbnailContext } from '../stores/thumbnails.svelte';
 
   interface Props {
     page: Page;
@@ -34,82 +47,200 @@
     return e.shape === 'path' && !e.closed ? path.slice(0, -1) : path;
   }
 
+  /** SFX letters as SVG path data in page mm, when the font's outlines are loaded. */
+  function sfxPath(e: Element): string | null {
+    if (e.type !== 'sfx') return null;
+    const font = getFontOutlines().get(sfxFace(e));
+    if (!font) return null;
+    const r = (v: number) => Math.round(v * 100) / 100;
+    return sfxGeometry(e, font)
+      .glyphs.flatMap((g) => g.contours ?? [])
+      .map((poly) => `M${poly.map((p) => `${r(e.x + p.x)} ${r(e.y + p.y)}`).join('L')}Z`)
+      .join('');
+  }
+  function sfxColor(e: Element): string {
+    if (e.type !== 'sfx') return '#17161c';
+    if (e.fill.type === 'color') return e.fill.color;
+    return e.fill.type === 'pattern' ? '#b9b2a6' : e.fill.stops[0]!.color;
+  }
+
+  const uid = $props.id();
+
+  // In the editor, a raster thumbnail from the export renderer covers this
+  // SVG sketch once it is ready (it shows real images and effects).
+  const thumbnails = getThumbnailContext();
+  const raster = $derived(showBleed ? null : (thumbnails?.url(page, settings) ?? null));
+  $effect(() => {
+    if (!showBleed) thumbnails?.request(page, settings);
+  });
+  /** Balloons and text in "clip" mode are cut by their panel's outline. */
+  function clipOf(e: Element): string | undefined {
+    if ((e.type !== 'balloon' && e.type !== 'text') || e.containment !== 'clip' || !e.containerPanelId)
+      return undefined;
+    return panels.some((p) => p.id === e.containerPanelId) ? `url(#${uid}-${e.containerPanelId})` : undefined;
+  }
+
   function fillOf(e: Element): string {
     if (e.type === 'shape' && e.fill.type === 'color') return e.fill.color;
     if (e.type === 'shape' && e.fill.type === 'gradient') return e.fill.from;
-    if (e.type === 'balloon') return '#ffffff';
+    if (e.type === 'balloon')
+      return e.fill.type === 'color' ? e.fill.color : e.fill.type === 'none' ? 'none' : '#ffffff';
     if (e.type === 'image') return '#b9b2a6';
     return 'none';
   }
 </script>
 
+{#snippet text(content: string, style: TextStyle, area: Rect, fit: AutoFit)}
+  {@const layout = layoutBoxText(content, style, area, fit)}
+  <text
+    font-family={fontStack(style.fontFamily)}
+    font-size={layout.font.size}
+    font-weight={style.fontWeight}
+    font-style={style.italic ? 'italic' : 'normal'}
+    fill={style.color}
+    stroke={style.outline.width > 0 ? style.outline.color : 'none'}
+    stroke-width={style.outline.width * 2 * layout.scale}
+    stroke-linejoin="round"
+    paint-order="stroke"
+    dominant-baseline="central"
+    text-anchor={layout.vertical ? 'middle' : 'start'}
+  >
+    {#each layout.runs as run, i (i)}
+      <tspan
+        x={run.chars ? run.chars.map((c) => area.x + run.x + c).join(' ') : area.x + run.x}
+        y={area.y + run.y}
+      >
+        {run.text}
+      </tspan>
+    {/each}
+  </text>
+{/snippet}
+
 {#snippet element(e: Element)}
   {#if e.visible}
-    <g transform="rotate({e.rotation} {e.x + e.width / 2} {e.y + e.height / 2})" opacity={e.opacity}>
-      {#if (e.type === 'shape' && e.shape === 'ellipse') || e.type === 'balloon'}
-        <ellipse
-          cx={e.x + e.width / 2}
-          cy={e.y + e.height / 2}
-          rx={e.width / 2}
-          ry={e.height / 2}
-          fill={fillOf(e)}
-          stroke="#17161c"
-          stroke-width="0.6"
-        />
-      {:else if outline(e) && e.type === 'shape'}
-        <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
-      {:else if e.type === 'text'}
-        {#each [0.3, 0.55, 0.8] as f (f)}
-          <line
-            x1={e.x + e.width * 0.1}
-            x2={e.x + e.width * 0.9}
-            y1={e.y + e.height * f}
-            y2={e.y + e.height * f}
-            stroke={e.style.color}
-            stroke-width={Math.max(0.6, e.height * 0.08)}
+    <g clip-path={clipOf(e)}>
+      <g transform="rotate({e.rotation} {e.x + e.width / 2} {e.y + e.height / 2})" opacity={e.opacity}>
+        {#if e.type === 'balloon'}
+          {@const parts = [balloonBody(e), ...balloonTails(e)].map(pathToSvg)}
+          {@const d = parts.join('')}
+          <!-- Merged outline: stroke at twice the width, then fill over the inner half. -->
+          <path
+            {d}
+            fill="none"
+            stroke={e.stroke.color}
+            stroke-width={e.stroke.width * 2}
+            stroke-linejoin="round"
           />
-        {/each}
-      {:else}
-        <rect
-          x={e.x}
-          y={e.y}
-          width={e.width}
-          height={e.height}
-          fill={fillOf(e)}
-          stroke={e.type === 'shape' ? e.stroke.color : 'none'}
-          stroke-width={e.type === 'shape' ? e.stroke.width : 0}
-        />
-      {/if}
+          <!-- Each part filled on its own, so overlapping parts never cancel out. -->
+          {#each parts as part, i (i)}<path d={part} fill={fillOf(e)} />{/each}
+          {@render text(e.text, e.style, balloonTextArea(e), 'shrinkText')}
+        {:else if e.type === 'shape' && e.shape === 'ellipse'}
+          <ellipse
+            cx={e.x + e.width / 2}
+            cy={e.y + e.height / 2}
+            rx={e.width / 2}
+            ry={e.height / 2}
+            fill={fillOf(e)}
+            stroke="#17161c"
+            stroke-width="0.6"
+          />
+        {:else if outline(e) && e.type === 'shape'}
+          <path d={outline(e)} fill={fillOf(e)} stroke={e.stroke.color} stroke-width={e.stroke.width} />
+        {:else if e.type === 'text'}
+          {@render text(e.text, e.style, e, e.autoFit)}
+        {:else if e.type === 'sfx'}
+          {@const d = sfxPath(e)}
+          {@const outline = e.outlines.reduce((sum, o) => sum + o.width, 0)}
+          {#if d}
+            {#if outline > 0}
+              <path
+                {d}
+                fill="none"
+                stroke={e.outlines.at(-1)!.color}
+                stroke-width={outline * 2}
+                stroke-linejoin="round"
+              />
+            {/if}
+            <path {d} fill={sfxColor(e)} />
+          {:else}
+            <text
+              x={e.x + e.width / 2}
+              y={e.y + e.height * 0.8}
+              text-anchor="middle"
+              font-family={fontStack(e.fontFamily)}
+              font-weight={e.fontWeight}
+              font-size={e.height * 0.9}
+              textLength={e.width}
+              lengthAdjust="spacingAndGlyphs"
+              fill={sfxColor(e)}
+            >
+              {e.text}
+            </text>
+          {/if}
+        {:else}
+          <rect
+            x={e.x}
+            y={e.y}
+            width={e.width}
+            height={e.height}
+            fill={fillOf(e)}
+            stroke={e.type === 'shape' ? e.stroke.color : 'none'}
+            stroke-width={e.type === 'shape' ? e.stroke.width : 0}
+          />
+        {/if}
+      </g>
     </g>
   {/if}
 {/snippet}
 
-<svg
-  class="thumb"
-  viewBox="{box.x} {box.y} {box.width} {box.height}"
-  preserveAspectRatio="xMidYMid meet"
-  role={label ? 'img' : undefined}
-  aria-label={label}
-  aria-hidden={label ? undefined : 'true'}
->
-  <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
-  {#each below as e (e.id)}{@render element(e)}{/each}
-  {#each panels as shape (shape.id)}
-    {@const panel = panelData.get(shape.id)}
-    <path
-      d={polygonPath(shape.polygon)}
-      fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
-      stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
-      stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
-    />
-  {/each}
-  {#each above as e (e.id)}{@render element(e)}{/each}
-</svg>
+<div class="thumb">
+  <svg
+    class="sketch"
+    viewBox="{box.x} {box.y} {box.width} {box.height}"
+    preserveAspectRatio="xMidYMid meet"
+    role={label ? 'img' : undefined}
+    aria-label={label}
+    aria-hidden={label ? undefined : 'true'}
+  >
+    <defs>
+      {#each panels as shape (shape.id)}
+        <clipPath id="{uid}-{shape.id}"><path d={polygonPath(shape.polygon)} /></clipPath>
+      {/each}
+    </defs>
+    <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={background} />
+    {#each below as e (e.id)}{@render element(e)}{/each}
+    {#each panels as shape (shape.id)}
+      {@const panel = panelData.get(shape.id)}
+      <path
+        d={polygonPath(shape.polygon)}
+        fill={panel?.fill.type === 'color' ? panel.fill.color : 'none'}
+        stroke={panel && panel.border.width <= 0 ? 'none' : (panel?.border.color ?? '#17161c')}
+        stroke-width={Math.max(panel?.border.width ?? 0.5, settings.width / 160)}
+      />
+    {/each}
+    {#each above as e (e.id)}{@render element(e)}{/each}
+  </svg>
+  {#if raster}<img class="raster" src={raster} alt="" draggable="false" />{/if}
+</div>
 
 <style>
   .thumb {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .sketch {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .raster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
   }
 </style>

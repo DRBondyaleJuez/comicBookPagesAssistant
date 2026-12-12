@@ -1,5 +1,5 @@
 import { newId } from './ids';
-import type { EdgeId, NodeId, PanelId } from './ids';
+import type { EdgeId, ElementId, NodeId, PanelId } from './ids';
 import type { Adjustment, Element, Fill, ImageFill, LayoutGraph, Page } from './schema';
 
 function cloneAdjustments(list: Adjustment[]): Adjustment[] {
@@ -52,17 +52,22 @@ export function cloneLayoutWithNewIds(layout: LayoutGraph): { layout: LayoutGrap
   };
 }
 
-/** Deep-copies elements with fresh ids; balloon panel references are remapped with `panelIds`. */
+/**
+ * Deep-copies elements with fresh ids; balloon and text panel references are
+ * remapped with `panelIds`. Old → new element ids are added to `elementIds`.
+ */
 export function cloneElementsWithNewIds(
   elements: Element[],
   panelIds = new Map<PanelId, PanelId>(),
+  elementIds = new Map<ElementId, ElementId>(),
 ): Element[] {
   return elements.map((el): Element => {
     const copy = structuredClone(el);
     copy.id = newId('element');
+    elementIds.set(el.id, copy.id);
     switch (copy.type) {
       case 'group':
-        copy.children = cloneElementsWithNewIds(el.type === 'group' ? el.children : [], panelIds);
+        copy.children = cloneElementsWithNewIds(el.type === 'group' ? el.children : [], panelIds, elementIds);
         break;
       case 'image':
         copy.image = cloneImage(copy.image);
@@ -71,10 +76,11 @@ export function cloneElementsWithNewIds(
         copy.fill = cloneFill(copy.fill);
         break;
       case 'balloon':
+      case 'text':
         if (copy.containerPanelId)
           copy.containerPanelId = panelIds.get(copy.containerPanelId) ?? copy.containerPanelId;
         break;
-      case 'text':
+      case 'sfx':
         break;
     }
     return copy;
@@ -84,11 +90,18 @@ export function cloneElementsWithNewIds(
 /** A copy of a page with fresh ids for the page and everything on it. */
 export function clonePageWithNewIds(page: Page): Page {
   const { layout, ids } = cloneLayoutWithNewIds(page.layout);
+  const elementIds = new Map<ElementId, ElementId>();
+  const elements = cloneElementsWithNewIds(page.elements, ids.panels, elementIds);
+  const remap = <T>(list: readonly T[], map: Map<T, T>) => list.flatMap((id) => map.get(id) ?? []);
   return {
     ...structuredClone(page),
     id: newId('page'),
     background: cloneFill(page.background),
     layout,
-    elements: cloneElementsWithNewIds(page.elements, ids.panels),
+    elements,
+    readingOrder: {
+      panels: remap(page.readingOrder.panels, ids.panels),
+      lettering: remap(page.readingOrder.lettering, elementIds),
+    },
   };
 }

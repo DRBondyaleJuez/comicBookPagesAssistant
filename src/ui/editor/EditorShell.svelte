@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { isCbpmFile } from '@services/files';
+  import { openCbpmForImport } from '../files/open';
   import { untrack } from 'svelte';
-  import { allElementIds, orderedPageIds } from '@core/model';
+  import { allElementIds, orderedPageIds, type PageId } from '@core/model';
   import { Resizer } from '../components';
   import { DocumentState, setDocumentContext } from '../stores/document.svelte';
   import { EditorState, setEditorContext } from '../stores/editor.svelte';
@@ -17,6 +19,11 @@
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
+  import { getFontOutlines, getFontRegistry } from '@services/fonts';
+  import { PageRenderer, type EncodeOptions } from '@services/export';
+  import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
+  import { WeightState, setWeightContext } from '../stores/weight.svelte';
+  import WeightDashboard from '../metrics/WeightDashboard.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -27,8 +34,30 @@
   const doc = setDocumentContext(new DocumentState(session.store));
   const editor = setEditorContext(new EditorState());
   const actions = setElementActionsContext(new ElementActions(doc, editor));
+  setWeightContext(new WeightState(doc));
   // Tests read the view and selection through this hook.
   if (import.meta.env.DEV) (window as unknown as { cbpmEditor?: EditorState }).cbpmEditor = editor;
+  // Raster page thumbnails, drawn by the export renderer.
+  const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
+  $effect(() => () => thumbnails.dispose());
+  // Tests and agents render pages through this hook (returns the size and a hash of the file).
+  if (import.meta.env.DEV) {
+    (window as unknown as { cbpmRender?: unknown }).cbpmRender = async (
+      pageId: PageId,
+      options: EncodeOptions,
+    ) => {
+      const renderer = new PageRenderer({ resolveUrl: (hash) => getAssetManager().imageUrl(hash) });
+      try {
+        const blob = await renderer.renderPage(doc.project, pageId, options);
+        const bitmap = await createImageBitmap(blob);
+        const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+        const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        return { width: bitmap.width, height: bitmap.height, type: blob.type, bytes: blob.size, hash };
+      } finally {
+        renderer.dispose();
+      }
+    };
+  }
 
   // Keep the current page and the selection valid as pages are added, removed or undone.
   $effect(() => {
@@ -69,6 +98,7 @@
         editor.canvasHint = null;
         editor.isolatedGroupId = null;
         editor.editingShapeId = null;
+        editor.textEdit = null;
         actions.cancelCrop();
         return;
       }
@@ -84,6 +114,15 @@
       if (editor.isolatedGroupId && !ids.has(editor.isolatedGroupId)) editor.isolatedGroupId = null;
       editor.selectElements(editor.selectedElementIds.filter((id) => ids.has(id)));
     });
+  });
+
+  // Uploaded fonts are registered with the browser so text can use them.
+  // SFX lettering reads glyph outlines from the same files.
+  const fontRegistry = getFontRegistry();
+  const fontOutlines = getFontOutlines();
+  $effect(() => {
+    void fontRegistry.sync({ fonts: doc.project.fonts });
+    fontOutlines.sync({ fonts: doc.project.fonts });
   });
 
   // Image files dropped or pasted anywhere in the editor go into the asset library.
@@ -118,9 +157,19 @@
     e.preventDefault();
     void importFiles(Array.from(e.dataTransfer?.files ?? []));
   }
+  /** A .cbpm dropped anywhere opens "Import pages" (before the canvas or sorter sees the drop). */
+  function ondropcapture(e: DragEvent) {
+    const file = Array.from(e.dataTransfer?.files ?? []).find(isCbpmFile);
+    if (!file) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fileDrag = 0;
+    editor.dropTarget = null;
+    void openCbpmForImport(file, editor);
+  }
   function onpaste(e: ClipboardEvent) {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
     const files = imageFiles(e.clipboardData?.files);
     if (!files.length) return;
     e.preventDefault();
@@ -139,6 +188,7 @@
   {ondragleave}
   {ondragover}
   {ondrop}
+  {ondropcapture}
   {onpaste}
   ondragend={() => (editor.dropTarget = null)}
 />
@@ -164,6 +214,7 @@
         <CanvasArea />
         {#if editor.templatesOpen}<TemplateGallery />{/if}
         {#if editor.assetsOpen}<AssetLibrary />{/if}
+        {#if editor.weightOpen}<WeightDashboard />{/if}
       </div>
     {/if}
     <Resizer
@@ -183,7 +234,9 @@
     {#if editor.imageEdit}<ImageEditor />{/if}
   {/key}
   {#if fileDrag > 0 && !editor.dropTarget}
-    <div class="drop-hint" aria-hidden="true"><span>Drop images to add them to the library</span></div>
+    <div class="drop-hint" aria-hidden="true">
+      <span>Drop images to add them to the library, or a .cbpm file to import its pages</span>
+    </div>
   {/if}
 </div>
 

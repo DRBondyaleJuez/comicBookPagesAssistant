@@ -15,11 +15,11 @@ import { CommandError, defineCommand } from '../types';
 import { requirePage } from './helpers';
 import { MIN_PANEL_SIZE } from './layout';
 
-/** Points balloons tied to a panel at the panel that replaced it (or unties them). */
+/** Points balloons and text tied to a panel at the panel that replaced it (or unties them). */
 function relinkBalloons(elements: Draft<Element>[], moved: Map<PanelId, PanelId>) {
   for (const e of elements) {
     if (e.type === 'group') relinkBalloons(e.children, moved);
-    else if (e.type === 'balloon' && e.containerPanelId) {
+    else if ((e.type === 'balloon' || e.type === 'text') && e.containerPanelId) {
       const next = moved.get(e.containerPanelId);
       if (next) e.containerPanelId = next;
       else delete e.containerPanelId;

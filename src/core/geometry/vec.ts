@@ -272,3 +272,80 @@ export function interiorPoint(poly: readonly Point[]): Point {
   }
   return best?.p ?? c;
 }
+
+/**
+ * A large axis-aligned rectangle inside the polygon (approximate: the best of
+ * a few centers and shapes). A rectangle polygon gives back its own box.
+ */
+export function inscribedRect(poly: readonly Point[]): Rect {
+  const box = boundingBox(poly);
+  if (box.width <= 0 || box.height <= 0) return box;
+  if (polygonArea(poly) >= box.width * box.height * 0.999) return box;
+  const inside = (r: Rect) => {
+    const { x, y, width: w, height: h } = r;
+    const pts = [
+      { x, y },
+      { x: x + w, y },
+      { x: x + w, y: y + h },
+      { x, y: y + h },
+      { x: x + w / 2, y },
+      { x: x + w, y: y + h / 2 },
+      { x: x + w / 2, y: y + h },
+      { x, y: y + h / 2 },
+    ];
+    return pts.every((p) => polygonContains(poly, p));
+  };
+  const centers = [centroid(poly)];
+  for (let i = 1; i < 6; i++) {
+    for (let j = 1; j < 6; j++)
+      centers.push({ x: box.x + (box.width * i) / 6, y: box.y + (box.height * j) / 6 });
+  }
+  const aspect = box.width / box.height;
+  const grow = (c: Point, k: number): Rect => {
+    const rect = (h: number): Rect => ({
+      x: c.x - (h * aspect * k) / 2,
+      y: c.y - h / 2,
+      width: h * aspect * k,
+      height: h,
+    });
+    let lo = 0;
+    let hi = box.height;
+    for (let n = 0; n < 16; n++) {
+      const mid = (lo + hi) / 2;
+      if (inside(rect(mid))) lo = mid;
+      else hi = mid;
+    }
+    return rect(lo);
+  };
+  const area = (r: Rect) => r.width * r.height;
+  let best = { c: centers[0]!, k: 1, r: { x: centers[0]!.x, y: centers[0]!.y, width: 0, height: 0 } as Rect };
+  for (const c of centers.filter((c) => polygonContains(poly, c))) {
+    for (const k of [0.4, 0.6, 0.8, 1, 1.25, 1.6, 2.5]) {
+      const r = grow(c, k);
+      if (area(r) > area(best.r)) best = { c, k, r };
+    }
+  }
+  // Refine around the best one: nudge the center and shape while it helps.
+  let step = Math.max(box.width, box.height) / 12;
+  for (let round = 0; round < 24 && step > 0.01; round++) {
+    let improved = false;
+    const tries = [
+      { c: { x: best.c.x + step, y: best.c.y }, k: best.k },
+      { c: { x: best.c.x - step, y: best.c.y }, k: best.k },
+      { c: { x: best.c.x, y: best.c.y + step }, k: best.k },
+      { c: { x: best.c.x, y: best.c.y - step }, k: best.k },
+      { c: best.c, k: best.k * 1.1 },
+      { c: best.c, k: best.k / 1.1 },
+    ];
+    for (const t of tries) {
+      if (!polygonContains(poly, t.c)) continue;
+      const r = grow(t.c, t.k);
+      if (area(r) > area(best.r)) {
+        best = { ...t, r };
+        improved = true;
+      }
+    }
+    if (!improved) step /= 2;
+  }
+  return best.r;
+}
