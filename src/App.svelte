@@ -6,6 +6,8 @@
   import Gallery from '@ui/dev/Gallery.svelte';
   import EditorRoute from '@ui/editor/EditorRoute.svelte';
   import HomeScreen from '@ui/home/HomeScreen.svelte';
+  import ErrorBoundary from '@ui/errors/ErrorBoundary.svelte';
+  import { installErrorMessages } from '@ui/errors/global';
   import { router } from '@ui/router.svelte';
   import { handleLaunchFiles, registerServiceWorker } from '@ui/pwa';
   import { installAppApi } from '@ui/api/appApi';
@@ -18,6 +20,7 @@
   const route = $derived(router.route);
 
   if (!showGallery) {
+    installErrorMessages();
     registerServiceWorker();
     handleLaunchFiles(repo);
     installAppApi(repo);
@@ -33,7 +36,12 @@
     <EditorRoute id={route.id} {repo} />
   {/key}
 {:else}
-  <HomeScreen {repo} />
+  <ErrorBoundary
+    area="home"
+    actions={[{ label: 'Reload the app', run: () => location.reload(), keep: true }]}
+  >
+    <HomeScreen {repo} />
+  </ErrorBoundary>
 {/if}
 {#if !showGallery}
   <AppSettingsDialog />

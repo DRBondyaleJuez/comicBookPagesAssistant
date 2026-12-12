@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Draft } from 'immer';
 import {
+  LayoutError,
   addPath,
   horizontalEdges,
   deleteNode,
@@ -67,10 +68,19 @@ function ensureValid(layout: LayoutGraph, live: Rect) {
 
 function edit<R>(layout: LayoutGraph, live: Rect, change: (before: OldPanel[]) => R): R {
   const before = snapshotPanels(layout, live);
-  const result = change(before);
-  relayout(layout, live, before);
-  ensureValid(layout, live);
-  return result;
+  try {
+    const result = change(before);
+    relayout(layout, live, before);
+    ensureValid(layout, live);
+    return result;
+  } catch (err) {
+    if (!(err instanceof LayoutError)) throw err;
+    throw new CommandError(
+      'invalid-layout',
+      'That would leave dividers that rest on each other in a loop',
+      'Move one of their ends to another divider first.',
+    );
+  }
 }
 
 const direction = PointSchema.refine((d) => Math.hypot(d.x, d.y) > 1e-9, 'Direction must not be zero');

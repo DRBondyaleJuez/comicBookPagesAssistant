@@ -104,6 +104,11 @@
 
   let stageEl: HTMLDivElement | undefined = $state();
   let renderer = $state.raw<Renderer | null>(null);
+  // An error while drawing is thrown again here, where the error boundary around the canvas sees it.
+  let drawError = $state.raw<{ error: unknown } | null>(null);
+  $effect(() => {
+    if (drawError) throw drawError.error;
+  });
   /** ?perf in the address shows frame times and cache sizes. */
   const showPerf = new URLSearchParams(location.search).has('perf');
   let size = $state({ width: 0, height: 0 });
@@ -285,6 +290,7 @@
     const el = stageEl;
     if (!el) return;
     const r = new Renderer(el, doc.store, {
+      onError: (error) => (drawError ??= { error }),
       onGuideChange,
       onTransformEnd,
       snapPoint,

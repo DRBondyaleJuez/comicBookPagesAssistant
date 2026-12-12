@@ -1,4 +1,5 @@
 import type { AssetRecord, CbpmDatabase } from './db';
+import { watchQuota } from './quota';
 
 /** What is already known about an image when it is stored. */
 export interface ImageMeta {
@@ -47,7 +48,11 @@ export class AssetService {
     const data = await blob.arrayBuffer();
     const hash = await sha256Hex(data);
     const existing = await this.db.assets.get(hash);
-    if (existing) return withoutData(existing);
+    if (existing) {
+      // Used again: it counts as new, so a clean-up leaves it alone until its comic is saved.
+      const createdAt = new Date().toISOString();
+      if (await this.db.assets.update(hash, { createdAt })) return withoutData({ ...existing, createdAt });
+    }
     const { width, height } = meta ?? (await this.readDimensions(blob));
     const record: AssetRecord = {
       hash,
@@ -59,7 +64,7 @@ export class AssetService {
       ...(meta?.hasAlpha !== undefined && { hasAlpha: meta.hasAlpha }),
       createdAt: new Date().toISOString(),
     };
-    await this.db.assets.put(record);
+    await watchQuota(this.db.assets.put(record));
     return withoutData(record);
   }
 
@@ -73,7 +78,7 @@ export class AssetService {
     return record ? new Blob([record.data], { type: record.mime }) : undefined;
   }
 
-  /** A cached object URL for the asset, valid until revoke() or gc(). */
+  /** A cached object URL for the asset, valid until revoke(). */
   async getUrl(hash: string): Promise<string | undefined> {
     const cached = this.urls.get(hash);
     if (cached) return cached;
@@ -85,7 +90,8 @@ export class AssetService {
   }
 
   async putThumbnail(hash: string, blob: Blob): Promise<void> {
-    await this.db.thumbnails.put({ hash, data: await blob.arrayBuffer(), mime: blob.type || 'image/png' });
+    const data = await blob.arrayBuffer();
+    await watchQuota(this.db.thumbnails.put({ hash, data, mime: blob.type || 'image/png' }));
   }
 
   async getThumbnail(hash: string): Promise<Blob | undefined> {
@@ -108,15 +114,6 @@ export class AssetService {
       count++;
     });
     return { count, bytes };
-  }
-
-  /** Deletes every asset whose hash is not in `keep`. Returns the number deleted. */
-  async gc(keep: Set<string>): Promise<number> {
-    const unused = (await this.db.assets.toCollection().primaryKeys()).filter((h) => !keep.has(h));
-    for (const hash of unused) this.revoke(hash);
-    await this.db.assets.bulkDelete(unused);
-    await this.db.thumbnails.bulkDelete(unused);
-    return unused.length;
   }
 }
 

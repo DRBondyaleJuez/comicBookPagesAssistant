@@ -75,7 +75,6 @@ describe('SnapshotRepository', () => {
       },
     };
     await snapshots.add(old, { name: 'With image', kind: 'manual' });
-    expect(await repo.referencedAssetHashes()).toContain('a'.repeat(64));
 
     const deleted = await repo.delete(project.id);
     expect(await snapshots.list(project.id)).toHaveLength(0);

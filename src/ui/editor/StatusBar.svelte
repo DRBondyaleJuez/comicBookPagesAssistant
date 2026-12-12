@@ -19,6 +19,7 @@
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { getSessionContext } from '../stores/session.svelte';
+  import { storageFull } from '../stores/storageFull.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -153,15 +154,29 @@
       {tx(linkText)}
     </button>
   {/if}
-  <span
-    class="save"
-    class:warn={session.saveState === 'error'}
-    use:tooltip={session.saveError ? { text: tx(session.saveError), placement: 'top' } : undefined}
-    data-testid="save-state"
-  >
-    <SaveIcon size={12} aria-hidden="true" />
-    {tx(saveText[session.saveState])}
-  </span>
+  {#if session.saveState === 'error'}
+    <button
+      type="button"
+      class="link save warn"
+      use:tooltip={{
+        text: `${tx(session.saveError ?? '')}. ${tr('Click to try again.')}`,
+        placement: 'top',
+      }}
+      onclick={() => {
+        if (storageFull.full) editor.weightOpen = true;
+        void session.flush();
+      }}
+      data-testid="save-state"
+    >
+      <SaveIcon size={12} aria-hidden="true" />
+      {tx(saveText.error)}
+    </button>
+  {:else}
+    <span class="save" data-testid="save-state">
+      <SaveIcon size={12} aria-hidden="true" />
+      {tx(saveText[session.saveState])}
+    </span>
+  {/if}
 </footer>
 
 <style>

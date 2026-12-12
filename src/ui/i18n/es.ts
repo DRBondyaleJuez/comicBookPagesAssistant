@@ -2023,4 +2023,32 @@ export const labels = {
   'You also changed the comic after the assistant started. Going back to before its first change undoes your changes too. You can bring everything back with Undo.':
     'Tú también cambiaste el cómic después de que empezara el asistente. Volver a antes de su primer cambio deshace también los tuyos. Puedes recuperarlo todo con Deshacer.',
   'Undo both': 'Deshacer ambos',
+  'That would leave dividers that rest on each other in a loop':
+    'Eso dejaría divisores que se apoyan unos en otros en bucle',
+  'Move one of their ends to another divider first.': 'Mueve antes uno de sus extremos a otro divisor.',
+  'This part stopped working': 'Esta parte ha dejado de funcionar',
+  'The rest of the app and your comic are still here. Try again, or use one of the other buttons.':
+    'El resto de la aplicación y tu cómic siguen aquí. Inténtalo de nuevo o usa uno de los otros botones.',
+  'Try again': 'Reintentar',
+  'Report details': 'Detalles para el informe',
+  'Nothing is sent. The text counts what is in your comic but quotes none of it.':
+    'No se envía nada. El texto cuenta lo que hay en tu cómic, pero no cita nada de su contenido.',
+  'Copy details': 'Copiar detalles',
+  'There is no room left in this browser': 'No queda espacio en este navegador',
+  'Your latest changes are not saved yet. Save a copy as a file now, then make room.':
+    'Tus últimos cambios aún no se han guardado. Guarda ahora una copia como archivo y después haz sitio.',
+  'The last files could not be stored. Make room and add them again.':
+    'Los últimos archivos no se pudieron guardar. Haz sitio y añádelos de nuevo.',
+  'To make room, use the suggestions below, delete old versions in History or comics you no longer need, or free space on the disk.':
+    'Para hacer sitio, usa las sugerencias de abajo, borra versiones antiguas en Historial o cómics que ya no necesites, o libera espacio en el disco.',
+  'Try saving again': 'Intentar guardar de nuevo',
+  'Details copied. Paste them into your report.': 'Detalles copiados. Pégalos en tu informe.',
+  'Something went wrong. You can go on working.': 'Algo ha fallado. Puedes seguir trabajando.',
+  'Undo the last change': 'Deshacer el último cambio',
+  'Reload the app': 'Recargar la aplicación',
+  'Saved {0}': 'Guardado: {0}',
+  'The file could not be saved': 'No se pudo guardar el archivo',
+  'No room in this browser for {0}': 'No hay espacio en este navegador para {0}',
+  'There is no room left in this browser. Delete comics you no longer need to make some.':
+    'No queda espacio en este navegador. Borra cómics que ya no necesites para hacer sitio.',
 } as const;

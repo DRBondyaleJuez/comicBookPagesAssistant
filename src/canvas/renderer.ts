@@ -162,6 +162,8 @@ export interface SplitPreview {
 }
 
 export interface RendererOptions {
+  /** Drawing failed outside a call from the app, after a change of the document or a loaded font. */
+  onError?: (error: unknown) => void;
   /** Called when the user finishes dragging a guide. */
   onGuideChange?: (change: GuideChange) => void;
   /** Called once when a resize or rotation with the handles ends. */
@@ -358,18 +360,28 @@ export class Renderer {
     this.stage.add(this.interaction);
     this.applyColors();
     this.measureDraws();
-    this.unsubscribe = store.subscribe(() => this.update());
+    this.unsubscribe = store.subscribe(() => this.guard(() => this.update()));
     installTextMeasurer();
     // New font metrics: rebuild every text node.
     const unsubscribeWebFonts = onFontsLoaded(() => {
       resetSfxFallbacks();
-      this.redrawText();
+      this.guard(() => this.redrawText());
     });
-    const unsubscribeOutlines = getFontOutlines().onLoad(() => this.redrawText());
+    const unsubscribeOutlines = getFontOutlines().onLoad(() => this.guard(() => this.redrawText()));
     this.unsubscribeFonts = () => {
       unsubscribeWebFonts();
       unsubscribeOutlines();
     };
+  }
+
+  /** Hands an error to the app when it wants them, so one bad page does not break the change itself. */
+  private guard(draw: () => void) {
+    try {
+      draw();
+    } catch (err) {
+      if (!this.options.onError) throw err;
+      this.options.onError(err);
+    }
   }
 
   destroy() {

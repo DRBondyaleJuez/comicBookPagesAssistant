@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 (quality and release) is in progress: 10.1 is done. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 (quality and release) is in progress: 10.1 and 10.2 are done. The document schema is at version 15.
 
 ---
 
@@ -1135,7 +1135,7 @@ Strengthen automated testing.
 **Notes:** `tests/e2e/golden.spec.ts` makes a comic through the interface (chapter, pages, template, split, divider, dropped image, crop, contained balloon, smaller panel), exports it as a ZIP without folder access, and checks that its `.cbpm` opens as the same document and renders the same picture. `npm run visual` draws the 20 templates, 8 balloon kinds, 18 adjustments and the sample comic with the export renderer and compares them with `tests/visual/baselines`; line art may differ by 40 pixels, so a balloon moved by 1 mm fails. The baselines come from Edge on Windows and CI compares them on a Windows runner. `.github/workflows/ci.yml` runs everything on pull requests and on `main`. Firefox covers the main workflows but has not been run yet, so its job reports without blocking. The suite found a bug, now fixed: a balloon added before its comic font had loaded was sized for a fallback font.
 
 ### 10.2 Performance and robustness pass
-- [ ] **What it does:** Stress tests, memory checks, error boundaries and graceful handling when storage runs out.
+- [x] **What it does:** Stress tests, memory checks, error boundaries and graceful handling when storage runs out.
 
 **Prompt**
 ```
@@ -1146,6 +1146,8 @@ Do a robustness pass.
 - Fuzz the layout engine with random node drags for 10k iterations: no exceptions, always valid faces.
 ```
 **Commit:** `perf: profile large projects, add error boundaries, quota handling and layout fuzzing`
+
+**Notes:** `npm run perf` now also measures editing once per frame, saves and loads; `docs/perf.md` has the results and what changed. Recovery copies no longer queue up (1.7 s of blocking in 3 s of slider movement down to 0.2 s) and a save no longer reads the old copy back. Every part of the editor and every dialog has an error boundary (`src/ui/errors`) with Try again, undo or save-a-copy buttons, and report details to copy; failures in the background show a message with the same details. When the browser refuses to store more, the weight dashboard opens with a notice, a one-click `.cbpm` copy that does not touch storage, and the suggestions; leaving the page asks first. Files nothing uses are now deleted from the home screen (before, deleting a comic freed no space). The layout fuzz test makes 10,000 random edits and found one bug, fixed. A failing view no longer stops autosave from hearing about a change.
 
 ### 10.3 Documentation
 - [ ] **What it does:** User guide, agent guide and a polished README with screenshots and GIFs.

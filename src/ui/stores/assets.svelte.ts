@@ -12,7 +12,7 @@ import {
 } from '@core/model';
 import { getImageProcessor, importType, prepareImage, type ImageProcessor } from '@services/assets';
 import { getImagingPipeline } from '@services/imaging';
-import { AssetService, getDatabase } from '@services/storage';
+import { AssetService, getDatabase, isQuotaError } from '@services/storage';
 import { toasts } from '../components';
 import { formatBytes } from '../lib/format';
 import type { DocumentState } from './document.svelte';
@@ -111,6 +111,7 @@ export class AssetManager {
     const result: AssetRef[] = [];
     const added: AssetRef[] = [];
     const failed: string[] = [];
+    let unstored = 0;
     try {
       for (const [i, file] of images.entries()) {
         if (progress) toasts.update(progress, `Importing ${i + 1} of ${images.length} images…`);
@@ -131,7 +132,12 @@ export class AssetManager {
           };
           added.push(ref);
           result.push(ref);
-        } catch {
+        } catch (err) {
+          // Without room for this one there is none for the rest; the weight dashboard says what to do.
+          if (isQuotaError(err)) {
+            unstored = images.length - i;
+            break;
+          }
           failed.push(file.name || 'pasted image');
         }
       }
@@ -141,8 +147,9 @@ export class AssetManager {
     if (added.length) doc.run(addAssets, { assets: added });
     const imported = added.filter((a) => doc.project.assets[a.id]);
     if (imported.length) toasts.show(`Imported ${plural(imported.length, 'image')}`, { kind: 'success' });
-    else if (result.length && !failed.length) toasts.show('Already in the library');
+    else if (result.length && !failed.length && !unstored) toasts.show('Already in the library');
     if (failed.length) toasts.show(`Couldn't read ${failed.join(', ')}`, { kind: 'error' });
+    if (unstored) toasts.show(`No room in this browser for ${plural(unstored, 'image')}`, { kind: 'error' });
     if (skipped) toasts.show(`Skipped ${plural(skipped, 'file')} that are not images`, { kind: 'warning' });
     this.offerDownscale(doc, imported);
     return result.filter((a) => doc.project.assets[a.id]);

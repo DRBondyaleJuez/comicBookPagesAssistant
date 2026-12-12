@@ -1,8 +1,18 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentStore, renameProject, setPageNotes } from '@core/commands';
-import { createProject, newId, orderedPageIds, type AssetId, type Project } from '@core/model';
-import { AssetService, CbpmDatabase, ProjectRepository, sha256Hex } from '@services/storage';
+import { createProject, newId, orderedPageIds, type Project } from '@core/model';
+import {
+  AssetService,
+  CbpmDatabase,
+  ProjectRepository,
+  SnapshotRepository,
+  deleteUnusedFiles,
+  isQuotaError,
+  onStorageFull,
+  sha256Hex,
+  watchQuota,
+} from '@services/storage';
 
 let db: CbpmDatabase;
 let repo: ProjectRepository;
@@ -93,30 +103,6 @@ describe('ProjectRepository', () => {
     expect(copy?.id).not.toBe(project.id);
     expect((await repo.list()).map((s) => s.name).sort()).toEqual(['Renamed', 'Renamed (copy)']);
   });
-
-  it('collects asset hashes referenced by projects', async () => {
-    const project = createProject({ name: 'With asset' });
-    const id = newId('asset') as AssetId;
-    const hash = 'a'.repeat(64);
-    const withAsset: Project = {
-      ...project,
-      assets: {
-        [id]: {
-          id,
-          hash,
-          name: 'art.png',
-          mime: 'image/png',
-          bytes: 10,
-          width: 1,
-          height: 1,
-          hasAlpha: true,
-          createdAt: project.createdAt,
-        },
-      },
-    };
-    await repo.save(withAsset);
-    expect(await repo.referencedAssetHashes()).toEqual(new Set([hash]));
-  });
 });
 
 describe('AssetService', () => {
@@ -137,15 +123,6 @@ describe('AssetService', () => {
     expect(await assets.usage()).toEqual({ count: 1, bytes: 4 });
   });
 
-  it('garbage-collects unreferenced assets', async () => {
-    const assets = new AssetService(db, dims);
-    const keep = await assets.put(new Blob([new Uint8Array([1])]));
-    await assets.put(new Blob([new Uint8Array([2])]));
-    expect(await assets.gc(new Set([keep.hash]))).toBe(1);
-    expect(await assets.info(keep.hash)).toBeDefined();
-    expect(await db.assets.count()).toBe(1);
-  });
-
   it('takes known dimensions and keeps thumbnails until the asset is collected', async () => {
     const assets = new AssetService(db, () => Promise.reject(new Error('not decoded')));
     const a = await assets.put(new Blob([new Uint8Array([9])], { type: 'image/png' }), {
@@ -158,8 +135,77 @@ describe('AssetService', () => {
     const thumb = await assets.getThumbnail(a.hash);
     expect(thumb?.type).toBe('image/webp');
     expect(new Uint8Array(await thumb!.arrayBuffer())).toEqual(new Uint8Array([7, 7]));
-    await assets.gc(new Set());
+    await deleteUnusedFiles(db, { minAgeMs: 0 });
     expect(await assets.getThumbnail(a.hash)).toBeUndefined();
+  });
+});
+
+describe('deleting unused files', () => {
+  const file = (n: number) => new Blob([new Uint8Array([n])]);
+  const ref = (hash: string) => {
+    const id = newId('asset');
+    const rest = { mime: 'image/png', bytes: 1, width: 1, height: 1, hasAlpha: false, createdAt: '' };
+    return { [id]: { id, hash, name: 'a.png', ...rest } };
+  };
+
+  it('keeps what comics, unsaved copies, versions, fonts and templates use', async () => {
+    const assets = new AssetService(db, async () => ({ width: 1, height: 1 }));
+    const hashes: string[] = [];
+    for (let i = 0; i < 6; i++) hashes.push((await assets.put(file(i))).hash);
+    const [image, font, unsaved, version, template, unused] = hashes as [string, ...string[]];
+
+    const saved: Project = { ...createProject({ name: 'Saved' }), assets: ref(image) };
+    saved.fonts = [
+      { id: newId('font'), family: 'Mine', source: 'user', hash: font, weight: 400, style: 'normal' },
+    ] as unknown as Project['fonts'];
+    await repo.save(saved);
+    await repo.savePending({ ...createProject({ name: 'Unsaved' }), assets: ref(unsaved!) });
+    await new SnapshotRepository(db).add({ ...saved, assets: ref(version!) }, { name: 'v1', kind: 'manual' });
+    await db.settings.put({ key: 'templates', value: [{ image: { hash: template } }] });
+
+    expect(await deleteUnusedFiles(db, { minAgeMs: 0 })).toEqual({ files: 1 });
+    expect((await db.assets.toCollection().primaryKeys()).sort()).toEqual(
+      hashes.filter((h) => h !== unused).sort(),
+    );
+  });
+
+  it('leaves files alone that were stored, or used again, a moment ago', async () => {
+    const assets = new AssetService(db, async () => ({ width: 1, height: 1 }));
+    const old = await assets.put(file(1));
+    const again = await assets.put(file(2));
+    const long = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    await db.assets.toCollection().modify({ createdAt: long });
+    await assets.put(file(2));
+    await assets.put(file(3));
+    expect(await deleteUnusedFiles(db)).toEqual({ files: 1 });
+    expect(await assets.info(old.hash)).toBeUndefined();
+    expect(await assets.info(again.hash)).toBeDefined();
+    expect(await db.assets.count()).toBe(2);
+  });
+});
+
+describe('running out of room', () => {
+  const full = () => new DOMException('No room', 'QuotaExceededError');
+
+  it('recognises the error however it is wrapped', () => {
+    expect(isQuotaError(full())).toBe(true);
+    expect(isQuotaError({ name: 'AbortError', inner: full() })).toBe(true);
+    expect(isQuotaError(new Error('Failed', { cause: full() }))).toBe(true);
+    expect(isQuotaError({ name: 'AbortError', message: 'QuotaExceededError: no room' })).toBe(true);
+    expect(isQuotaError(new Error('disk broken'))).toBe(false);
+    expect(isQuotaError(undefined)).toBe(false);
+  });
+
+  it('tells the app, and still fails the write', async () => {
+    const heard = vi.fn();
+    const stop = onStorageFull(heard);
+    await expect(watchQuota(Promise.reject(full()))).rejects.toThrow('No room');
+    await expect(watchQuota(Promise.reject(new Error('other')))).rejects.toThrow('other');
+    expect(await watchQuota(Promise.resolve(5))).toBe(5);
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    await expect(watchQuota(Promise.reject(full()))).rejects.toThrow();
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });
 

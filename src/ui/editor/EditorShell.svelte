@@ -39,6 +39,10 @@
   import AssistantPanel from '../assistant/AssistantPanel.svelte';
   import { assistantLink } from '../assistant/assistantLink.svelte';
   import { tour } from '../tour/tourState.svelte';
+  import ErrorBoundary from '../errors/ErrorBoundary.svelte';
+  import { describeComicInReports, noteChange } from '../errors/report';
+  import { saveCopy } from '../files/saveCopy';
+  import { storageFull } from '../stores/storageFull.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -58,11 +62,23 @@
   $effect(() => detach);
   $effect(() =>
     session.store.subscribe((event) => {
+      noteChange(event);
       agentLink.note(event);
       assistantLink.note(event);
     }),
   );
   $effect(() => () => assistantLink.leave());
+  const forget = describeComicInReports(() => session.store.project);
+  $effect(() => forget);
+
+  // No room left in the browser: the weight dashboard shows what to do about it.
+  $effect(() => {
+    if (!storageFull.full) return;
+    untrack(() => {
+      editor.view = 'canvas';
+      editor.weightOpen = true;
+    });
+  });
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());
@@ -227,6 +243,10 @@
     if (tour.active) tour.step = null;
   });
 
+  // Ways to go on when a part of the editor fails.
+  const undo = { label: 'Undo the last change', run: () => doc.undo() };
+  const saveFile = { label: 'Save a copy as .cbpm', run: () => saveCopy(doc.project), keep: true };
+
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || tour.active) return;
     if (handleShortcut(e, doc, editor, actions)) e.preventDefault();
@@ -248,10 +268,15 @@
   <TopBar />
   <div class="main">
     {#if editor.view === 'storyboard'}
-      <Storyboard />
+      <ErrorBoundary
+        area="storyboard"
+        actions={[{ label: 'Back to the canvas', run: () => (editor.view = 'canvas'), keep: true }]}
+      >
+        <Storyboard />
+      </ErrorBoundary>
     {:else}
       <div class="side" style:width="{editor.leftWidth}px" data-tour="pages">
-        <PageSorter />
+        <ErrorBoundary area="pages" actions={[undo]}><PageSorter /></ErrorBoundary>
       </div>
       <Resizer
         bind:size={editor.leftWidth}
@@ -262,12 +287,32 @@
         onresize={() => editor.persistLayout()}
       />
       <div class="canvas-wrap" data-tour="canvas">
-        <CanvasArea />
-        {#if editor.templatesOpen}<TemplateGallery />{/if}
-        {#if editor.assetsOpen}<AssetLibrary />{/if}
-        {#if editor.fxOpen}<FxGallery />{/if}
-        {#if editor.weightOpen}<WeightDashboard />{/if}
-        {#if editor.overviewOpen}<ChapterOverview />{/if}
+        <ErrorBoundary area="canvas" actions={[undo, saveFile]} resetKey={editor.currentPageId}>
+          <CanvasArea />
+        </ErrorBoundary>
+        {#if editor.templatesOpen}
+          <ErrorBoundary area="templates" onclose={() => (editor.templatesOpen = false)}>
+            <TemplateGallery />
+          </ErrorBoundary>
+        {/if}
+        {#if editor.assetsOpen}
+          <ErrorBoundary area="images" onclose={() => (editor.assetsOpen = false)}>
+            <AssetLibrary />
+          </ErrorBoundary>
+        {/if}
+        {#if editor.fxOpen}
+          <ErrorBoundary area="effects" onclose={() => (editor.fxOpen = false)}><FxGallery /></ErrorBoundary>
+        {/if}
+        {#if editor.weightOpen}
+          <ErrorBoundary area="weight" actions={[saveFile]} onclose={() => (editor.weightOpen = false)}>
+            <WeightDashboard />
+          </ErrorBoundary>
+        {/if}
+        {#if editor.overviewOpen}
+          <ErrorBoundary area="overview" onclose={() => (editor.overviewOpen = false)}>
+            <ChapterOverview />
+          </ErrorBoundary>
+        {/if}
       </div>
     {/if}
     <Resizer
@@ -279,7 +324,15 @@
       onresize={() => editor.persistLayout()}
     />
     <div class="side" style:width="{editor.rightWidth}px" data-tour="inspector">
-      {#if assistantLink.panelOpen}<AssistantPanel />{:else}<Inspector />{/if}
+      {#if assistantLink.panelOpen}
+        <ErrorBoundary area="assistant" onclose={() => (assistantLink.panelOpen = false)}>
+          <AssistantPanel />
+        </ErrorBoundary>
+      {:else}
+        <ErrorBoundary area="inspector" actions={[undo]} resetKey={editor.currentPageId}>
+          <Inspector />
+        </ErrorBoundary>
+      {/if}
     </div>
   </div>
   {#if editor.consoleOpen}<Console />{/if}
