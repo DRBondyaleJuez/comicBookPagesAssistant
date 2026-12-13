@@ -23,6 +23,11 @@ import Scale from '@lucide/svelte/icons/scale';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
 import Signpost from '@lucide/svelte/icons/signpost';
+import Bot from '@lucide/svelte/icons/bot';
+import { agentLink } from '../agent/agentLink.svelte';
+import { assistantLink } from '../assistant/assistantLink.svelte';
+import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
+import SquareTerminal from '@lucide/svelte/icons/square-terminal';
 import Undo2 from '@lucide/svelte/icons/undo-2';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
 import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -32,6 +37,8 @@ import type { DocumentState } from '../stores/document.svelte';
 import type { EditorState } from '../stores/editor.svelte';
 import type { ProjectSession } from '../stores/session.svelte';
 import { tr, tx } from '@ui/i18n';
+import Info from '@lucide/svelte/icons/info';
+import { about } from '../about/about.svelte';
 import { appSettings } from '../settings/settingsState.svelte';
 import { theme } from '../theme/theme.svelte';
 import { router } from '../router.svelte';
@@ -93,7 +100,7 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
   });
 
   for (const t of TOOLS) {
-    if (t.comingIn || t.id === 'shape') continue;
+    if (t.id === 'shape') continue;
     add({
       id: `tool.${t.id}`,
       label: `${t.label} tool`,
@@ -407,6 +414,30 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     },
   });
   add({
+    id: 'console.toggle',
+    label: 'Automation console',
+    group: 'View',
+    icon: SquareTerminal,
+    keywords: 'api script javascript agent developer',
+    run: () => (editor.consoleOpen = !editor.consoleOpen),
+  });
+  add({
+    id: 'assistant.toggle',
+    label: 'Assistant',
+    group: 'View',
+    icon: WandSparkles,
+    keywords: 'ai claude chat ask',
+    run: () => (assistantLink.panelOpen = !assistantLink.panelOpen),
+  });
+  add({
+    id: 'agent.connect',
+    label: agentLink.status === 'connected' ? 'AI agent' : 'Connect AI agent',
+    group: 'View',
+    icon: Bot,
+    keywords: 'mcp claude assistant pair code',
+    run: () => (agentLink.dialogOpen = true),
+  });
+  add({
     id: 'view.weight',
     label: 'Weight dashboard (comic size)',
     group: 'View',
@@ -438,6 +469,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     icon: Settings,
     keywords: 'language idioma español english theme preferences',
     run: () => (appSettings.open = true),
+  });
+  add({
+    id: 'app.about',
+    label: 'About',
+    group: 'View',
+    icon: Info,
+    keywords: 'version license help',
+    run: () => (about.open = true),
   });
   for (const [axis, label] of [
     ['horizontal', 'Add a horizontal guide'],
@@ -516,6 +555,14 @@ export function buildActions({ doc, editor, actions, session }: ActionContext): 
     icon: BookText,
     keywords: 'dialogue',
     run: () => (editor.scriptOpen = true),
+  });
+  add({
+    id: 'page.spec',
+    label: 'Paste page spec…',
+    group: 'Lettering',
+    icon: BookText,
+    keywords: 'json layout agent describe copy',
+    run: () => (editor.specOpen = true),
   });
 
   add({

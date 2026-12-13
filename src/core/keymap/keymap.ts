@@ -37,6 +37,7 @@ export const DEFAULT_SHORTCUTS: readonly ShortcutDef[] = [
   def('find.open', 'Find and replace', 'General', 'Mod+f'),
   def('export.open', 'Export', 'General', 'Mod+e'),
   def('file.saveVersion', 'Save version', 'General', 'Mod+Alt+s'),
+  def('console.toggle', 'Automation console', 'General', 'Mod+`'),
 
   def('tool.select', 'Select', 'Tools', 'v'),
   def('tool.hand', 'Hand (pan)', 'Tools', 'h'),

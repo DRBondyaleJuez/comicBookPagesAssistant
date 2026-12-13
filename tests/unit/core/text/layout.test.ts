@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   PT_TO_MM,
@@ -7,6 +8,9 @@ import {
   layoutBoxText,
   layoutText,
   nearestWeight,
+  BUNDLED_FONTS,
+  FONT_GROUPS,
+  matchesFont,
   projectFontFamilies,
   shrinkScale,
   type TextMeasurer,
@@ -176,6 +180,35 @@ describe('fitText', () => {
 });
 
 describe('fonts', () => {
+  it('lists bundled fonts by group, each with its styles, outlines and package', () => {
+    const order = FONT_GROUPS.map((g) => g.id);
+    const at = BUNDLED_FONTS.map((f) => order.indexOf(f.group!));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    const css = readFileSync('src/ui/theme/base.css', 'utf8');
+    const outlines = readFileSync('src/services/fonts/outlines.ts', 'utf8');
+    for (const f of BUNDLED_FONTS) {
+      if (f.family === 'Inter Variable') continue; // The interface font: loaded in main.ts, without outlines.
+      const slug = f.family.toLowerCase().replace(/ /g, '-');
+      for (const w of f.weights) {
+        expect(css).toContain(`@fontsource/${slug}/${w}.css`);
+        expect(outlines).toContain(`@fontsource/${slug}/files/${slug}-latin-${w}-normal.woff?url`);
+        expect(readFileSync(`node_modules/@fontsource/${slug}/${w}.css`, 'utf8')).toContain(
+          `font-family: '${f.family}'`,
+        );
+      }
+    }
+  });
+
+  it('finds fonts by name, group or use, also in the language of the interface', () => {
+    const find = (q: string, tr?: (t: string) => string) =>
+      BUNDLED_FONTS.filter((f) => matchesFont(f, q, tr)).map((f) => f.family);
+    expect(find('')).toHaveLength(BUNDLED_FONTS.length);
+    expect(find(' lacq')).toEqual(['Lacquer']);
+    expect(find('horror').length).toBeGreaterThan(20);
+    expect(find('blood')).toEqual(['Nosifer', 'Rubik Wet Paint']);
+    expect(find('terror', (t) => (t === 'Horror' ? 'Terror' : t))).toEqual(find('horror'));
+  });
+
   it('lists bundled fonts then uploaded families with their weights', () => {
     const families = projectFontFamilies({
       fonts: [

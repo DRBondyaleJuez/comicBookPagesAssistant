@@ -19,11 +19,10 @@ import {
   type Project,
   type ProjectId,
 } from '@core/model';
+import { APP_VERSION } from '@core/version';
 import { buildZip, type ZipEntry } from '../export/zip';
 import type { AssetService } from '../storage/assets';
 import type { ProjectRepository } from '../storage/projects';
-
-export const APP_VERSION = '0.1.0';
 
 export type CbpmErrorCode = 'notCbpm' | 'newer' | 'damaged';
 

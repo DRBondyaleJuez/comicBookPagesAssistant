@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { tr } from '@ui/i18n';
+  import { tr, tx } from '@ui/i18n';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Upload from '@lucide/svelte/icons/upload';
   import X from '@lucide/svelte/icons/x';
   import { addFonts, removeFonts } from '@core/commands';
-  import { BUNDLED_FONTS, fontStack, weightName } from '@core/text';
+  import { BUNDLED_FONTS, FONT_GROUPS, fontStack, weightName } from '@core/text';
   import type { FontRef } from '@core/model';
   import { getFontRegistry } from '@services/fonts';
   import { Button, IconButton, Modal, Select, Toggle, toasts } from '../components';
@@ -131,18 +131,20 @@
       </section>
     {/if}
 
-    <section>
-      <h3>{tr('Bundled')}</h3>
-      <ul class="fonts">
-        {#each BUNDLED_FONTS as font (font.family)}
-          <li>
-            <span class="sample" style:font-family={fontStack(font.family)}>{font.label}</span>
-            <span class="meta">{font.note} · {font.weights.map(weightName).join(', ')}</span>
-            <span class="preview" style:font-family={fontStack(font.family)}>{SAMPLE}</span>
-          </li>
-        {/each}
-      </ul>
-    </section>
+    {#each FONT_GROUPS as group (group.id)}
+      <section>
+        <h3>{tx(group.label)}</h3>
+        <ul class="fonts">
+          {#each BUNDLED_FONTS.filter((f) => f.group === group.id) as font (font.family)}
+            <li>
+              <span class="sample" style:font-family={fontStack(font.family)}>{font.label}</span>
+              <span class="meta">{tx(font.hint ?? '')} · {font.weights.map(weightName).join(', ')}</span>
+              <span class="preview" style:font-family={fontStack(font.family)}>{SAMPLE}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
   </div>
 </Modal>
 

@@ -1,5 +1,7 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
+// Not from base.css: the build lists the licenses of what scripts import.
+import '@fontsource-variable/inter/index.css';
 import './ui/theme/base.css';
 import './ui/theme/theme.svelte';
 import { locale } from './ui/i18n';

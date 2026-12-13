@@ -206,22 +206,20 @@ export class DocumentStore {
     this.current = immer.produce(project, () => {});
     this.past = [];
     this.future = [];
-    this.listeners.forEach((l) =>
-      l({
-        project: this.current,
-        previous,
-        origin: 'replace',
-        source,
-        label: 'Open project',
-        affected: {
-          meta: true,
-          settings: true,
-          chapters: true,
-          assets: true,
-          pages: Object.keys(project.pages) as PageId[],
-        },
-      }),
-    );
+    this.notify({
+      project: this.current,
+      previous,
+      origin: 'replace',
+      source,
+      label: 'Open project',
+      affected: {
+        meta: true,
+        settings: true,
+        chapters: true,
+        assets: true,
+        pages: Object.keys(project.pages) as PageId[],
+      },
+    });
   }
 
   /** Stops merging the next command into the previous undo step. */
@@ -290,6 +288,19 @@ export class DocumentStore {
     this.emit({ previous, origin: 'dispatch', source: meta.source, label: meta.label, patches, commandType });
   }
 
+  /** Tells every listener, even when one fails: a broken view must not stop autosave. */
+  private notify(event: ChangeEvent) {
+    const errors: unknown[] = [];
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(event);
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+    if (errors.length) throw errors[0];
+  }
+
   private emit(e: {
     previous: Project;
     origin: ChangeOrigin;
@@ -307,7 +318,7 @@ export class DocumentStore {
       ...(e.commandType ? { commandType: e.commandType } : {}),
       affected: affectedBy(e.patches),
     };
-    this.listeners.forEach((l) => l(event));
+    this.notify(event);
   }
 }
 

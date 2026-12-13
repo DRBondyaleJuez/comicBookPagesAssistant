@@ -1,5 +1,6 @@
 import { loadProject, orderedPageIds, pageCount, newId, type Project, type ProjectId } from '@core/model';
 import type { CbpmDatabase, PendingRecord, ProjectSummary } from './db';
+import { watchQuota } from './quota';
 import type { SnapshotRecord } from './snapshots';
 
 const encoder = new TextEncoder();
@@ -68,12 +69,16 @@ export class ProjectRepository {
 
   /** Saves the project and its summary atomically and clears the pending slot. */
   async save(project: Project): Promise<void> {
-    await this.db.transaction('rw', [this.db.projects, this.db.summaries, this.db.pending], async () => {
-      await this.db.projects.put({ id: project.id, project });
-      await this.db.summaries.put(summarize(project));
-      const pending = await this.db.pending.get(project.id);
-      if (pending && pending.project.updatedAt <= project.updatedAt) await this.db.pending.delete(project.id);
+    const { projects, summaries, pending } = this.db;
+    const write = this.db.transaction('rw', [projects, summaries, pending], async () => {
+      await projects.put({ id: project.id, project });
+      await summaries.put(summarize(project));
+      await pending
+        .where('[id+project.updatedAt]')
+        .between([project.id, ''], [project.id, project.updatedAt], true, true)
+        .delete();
     });
+    await watchQuota(write);
   }
 
   /** Fast write of the latest state, used between full saves for crash recovery. */
@@ -126,21 +131,5 @@ export class ProjectRepository {
     };
     await this.save(project);
     return project;
-  }
-
-  /** Every asset hash referenced by any saved project (used for garbage collection). */
-  async referencedAssetHashes(): Promise<Set<string>> {
-    const hashes = new Set<string>();
-    await this.db.projects.each((record) => {
-      for (const asset of Object.values(record.project.assets)) hashes.add(asset.hash);
-    });
-    await this.db.pending.each((record) => {
-      for (const asset of Object.values(record.project.assets)) hashes.add(asset.hash);
-    });
-    // Saved versions keep the images they show.
-    await this.db.snapshots.each((record) => {
-      for (const asset of Object.values(record.project.assets)) hashes.add(asset.hash);
-    });
-    return hashes;
   }
 }

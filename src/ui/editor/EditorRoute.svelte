@@ -12,6 +12,8 @@
   import { Button, Modal, toasts } from '../components';
   import { router } from '../router.svelte';
   import { ProjectSession, takeCleanExit } from '../stores/session.svelte';
+  import ErrorBoundary from '../errors/ErrorBoundary.svelte';
+  import { saveCopy } from '../files/saveCopy';
   import EditorShell from './EditorShell.svelte';
 
   let { id, repo }: { id: string; repo: ProjectRepository } = $props();
@@ -124,7 +126,17 @@
     {/snippet}
   </Modal>
 {:else if session}
-  <EditorShell {session} />
+  {@const open = session}
+  <ErrorBoundary
+    area="editor"
+    actions={[
+      { label: 'Undo the last change', run: () => open.store.undo() },
+      { label: 'Save a copy as .cbpm', run: () => saveCopy(open.store.project), keep: true },
+      { label: 'Reload the app', run: () => location.reload(), keep: true },
+    ]}
+  >
+    <EditorShell session={open} />
+  </ErrorBoundary>
 {:else if failed}
   <div class="state" role="alert">{tr('Could not open this project: {0}', tx(failed))}</div>
 {:else}

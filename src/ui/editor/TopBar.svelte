@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tr, tx } from '@ui/i18n';
+  import Bot from '@lucide/svelte/icons/bot';
+  import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
   import Download from '@lucide/svelte/icons/download';
   import FileStack from '@lucide/svelte/icons/file-stack';
   import FileDown from '@lucide/svelte/icons/file-down';
@@ -16,6 +18,7 @@
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Settings from '@lucide/svelte/icons/settings';
   import BookText from '@lucide/svelte/icons/book-text';
+  import SquareTerminal from '@lucide/svelte/icons/square-terminal';
   import Sun from '@lucide/svelte/icons/sun';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { clearGuides, renameProject } from '@core/commands';
@@ -25,11 +28,16 @@
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { router } from '../router.svelte';
   import { getSessionContext } from '../stores/session.svelte';
+  import Info from '@lucide/svelte/icons/info';
+  import { about } from '../about/about.svelte';
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
+  import { agentLink } from '../agent/agentLink.svelte';
+  import { assistantLink } from '../assistant/assistantLink.svelte';
   import ProjectSettingsDialog from '../project/ProjectSettingsDialog.svelte';
   import FindReplaceDialog from '../lettering/FindReplaceDialog.svelte';
   import ExportDialog from '../export/ExportDialog.svelte';
+  import PageSpecDialog from '../spec/PageSpecDialog.svelte';
   import ScriptImportDialog from '../lettering/ScriptImportDialog.svelte';
   import ImportFileDialog from '../files/ImportFileDialog.svelte';
   import { openCbpmForImport, pickCbpmFile } from '../files/open';
@@ -158,11 +166,20 @@
       run: () => (editor.shortcutsOpen = true),
     },
     {
+      label: 'Automation console',
+      icon: SquareTerminal,
+      shortcut: keymap.label('console.toggle'),
+      checked: editor.consoleOpen,
+      run: () => (editor.consoleOpen = !editor.consoleOpen),
+    },
+    {
       label: 'Take the tour',
       icon: Signpost,
       disabled: editor.view !== 'canvas',
       run: () => tour.start(),
     },
+    { kind: 'separator' },
+    { label: 'About', icon: Info, run: () => (about.open = true) },
   ]);
   let viewMenu = $state({ open: false, x: 0, y: 0 });
   let letteringMenu = $state({ open: false, x: 0, y: 0 });
@@ -220,6 +237,7 @@
   const letteringItems = $derived.by((): MenuItem[] => [
     { label: 'Find and replace…', shortcut: keymap.label('find.open'), run: () => (editor.findOpen = true) },
     { label: 'Import script…', run: () => (editor.scriptOpen = true) },
+    { label: 'Paste page spec…', run: () => (editor.specOpen = true) },
     { kind: 'separator' },
     overlayItem('Reading order numbers', 'readingOrder'),
   ]);
@@ -359,10 +377,6 @@
       },
     ];
   });
-
-  function comingSoon(what: string, phase: string) {
-    toasts.show(`${what} arrives in ${phase} of the roadmap.`);
-  }
 </script>
 
 <header class="topbar">
@@ -442,20 +456,15 @@
     {#each TOOLS as tool (tool.id)}
       <IconButton
         icon={tool.icon}
-        label={tool.comingIn
-          ? tr('{0} (coming in {1})', tx(tool.label), tool.comingIn)
-          : tool.id === 'shape'
-            ? tr('Shapes: {0}', tx(shapeLabel))
-            : tool.id === 'balloon'
-              ? tr('Balloons: {0}', tx(balloonKindLabel(editor.balloonKind)))
-              : tool.label}
+        label={tool.id === 'shape'
+          ? tr('Shapes: {0}', tx(shapeLabel))
+          : tool.id === 'balloon'
+            ? tr('Balloons: {0}', tx(balloonKindLabel(editor.balloonKind)))
+            : tool.label}
         shortcut={keymap.label(tool.id === 'shape' ? `shape.${editor.shapeKind}` : `tool.${tool.id}`)}
         active={editor.tool === tool.id}
-        aria-disabled={tool.comingIn ? 'true' : undefined}
-        class={tool.comingIn ? 'soon' : ''}
         onclick={(e) => {
-          if (tool.comingIn) comingSoon(tool.label, tool.comingIn);
-          else if (tool.id === 'shape') {
+          if (tool.id === 'shape') {
             const r = e.currentTarget.getBoundingClientRect();
             editor.tool = 'shape';
             shapeMenu = { open: true, x: r.left, y: r.bottom + 6 };
@@ -555,6 +564,19 @@
       />
     </div>
     <IconButton
+      icon={WandSparkles}
+      label={tr('Assistant')}
+      active={assistantLink.panelOpen}
+      aria-pressed={assistantLink.panelOpen}
+      onclick={() => (assistantLink.panelOpen = !assistantLink.panelOpen)}
+    />
+    <IconButton
+      icon={Bot}
+      label={agentLink.status === 'connected' ? tr('AI agent') : tr('Connect AI agent')}
+      active={agentLink.status === 'connected'}
+      onclick={() => (agentLink.dialogOpen = true)}
+    />
+    <IconButton
       icon={theme.current === 'light' ? Moon : Sun}
       label={theme.current === 'light' ? tr('Dark theme') : tr('Light theme')}
       onclick={() => theme.toggle()}
@@ -585,6 +607,7 @@
 <FindReplaceDialog bind:open={editor.findOpen} />
 <ExportDialog bind:open={editor.exportOpen} />
 <ScriptImportDialog bind:open={editor.scriptOpen} />
+<PageSpecDialog bind:open={editor.specOpen} />
 <ImportFileDialog />
 <ContextMenu bind:open={fileMenu.open} x={fileMenu.x} y={fileMenu.y} items={fileItems} label={tr('File')} />
 <ContextMenu
@@ -687,9 +710,6 @@
     padding: var(--space-1);
     border-radius: var(--radius-lg);
     background: var(--color-surface-2);
-  }
-  .tools :global(.soon) {
-    opacity: 0.45;
   }
   .zoom {
     display: flex;

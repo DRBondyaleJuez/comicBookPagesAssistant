@@ -5,6 +5,7 @@
   import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import ErrorBoundary from '../errors/ErrorBoundary.svelte';
   import {
     Button,
     ColorPicker,
@@ -34,6 +35,11 @@
   let tags = $state(['Ana', 'Rook']);
   let tab = $state<'design' | 'page' | 'layers'>('design');
   let modalOpen = $state(false);
+  let broken = $state(false);
+  let modalBroken = $state(false);
+  const fail = (): string => {
+    throw new Error('A failure made on purpose');
+  };
   let menu = $state({ open: false, x: 0, y: 0 });
 
   const menuItems: MenuItem[] = [
@@ -130,12 +136,24 @@
         </Button>
         <Button onclick={() => toasts.show('Saved', { kind: 'success' })}>Success toast</Button>
       </div>
+
+      <h2>Errors</h2>
+      <div class="card">
+        <ErrorBoundary area="demo-{t}" actions={[{ label: 'Fix it', run: () => (broken = false) }]}>
+          <div class="row demo">
+            {broken ? fail() : 'This part works.'}
+            <Button size="sm" onclick={() => (broken = true)}>Break it</Button>
+          </div>
+        </ErrorBoundary>
+      </div>
     </section>
   {/each}
 </div>
 
 <Modal bind:open={modalOpen} title="New comic">
   <p>Modals use the native dialog element, so focus and Escape work out of the box.</p>
+  <p>{modalBroken ? fail() : ''}</p>
+  <Button size="sm" onclick={() => (modalBroken = true)}>Break this dialog</Button>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => (modalOpen = false)}>Cancel</Button>
     <Button variant="primary" onclick={() => (modalOpen = false)}>Create</Button>
@@ -174,6 +192,9 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-5);
+  }
+  .demo {
+    padding: var(--space-5);
   }
   .card {
     border: 1px solid var(--color-border);

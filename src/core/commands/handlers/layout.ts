@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Draft } from 'immer';
 import {
+  LayoutError,
   addPath,
   horizontalEdges,
   deleteNode,
@@ -19,16 +20,20 @@ import {
 import {
   BorderEffectSchema,
   EdgeIdSchema,
+  ElementSchema,
   FillSchema,
   ShadowSchema,
+  LayoutGraphSchema,
   NodeIdSchema,
   PageIdSchema,
   PanelIdSchema,
   PanelSideExtentSchema,
   PointSchema,
   StrokeSchema,
+  allElementIds,
   liveArea,
   type EdgeId,
+  type Element,
   type LayoutGraph,
   type NodeId,
   type PanelId,
@@ -63,10 +68,19 @@ function ensureValid(layout: LayoutGraph, live: Rect) {
 
 function edit<R>(layout: LayoutGraph, live: Rect, change: (before: OldPanel[]) => R): R {
   const before = snapshotPanels(layout, live);
-  const result = change(before);
-  relayout(layout, live, before);
-  ensureValid(layout, live);
-  return result;
+  try {
+    const result = change(before);
+    relayout(layout, live, before);
+    ensureValid(layout, live);
+    return result;
+  } catch (err) {
+    if (!(err instanceof LayoutError)) throw err;
+    throw new CommandError(
+      'invalid-layout',
+      'That would leave dividers that rest on each other in a loop',
+      'Move one of their ends to another divider first.',
+    );
+  }
 }
 
 const direction = PointSchema.refine((d) => Math.hypot(d.x, d.y) > 1e-9, 'Direction must not be zero');
@@ -188,29 +202,32 @@ export const mergePanels = defineCommand({
   },
 });
 
+/** What can be restyled on a panel. Fields left out keep their value. */
+export const PanelPatchSchema = z.object({
+  border: StrokeSchema.partial().optional(),
+  borderEffect: BorderEffectSchema.partial().optional(),
+  /** Outer sides that reach past the live area, to the trim or the bleed. */
+  extent: z
+    .object({
+      top: PanelSideExtentSchema,
+      right: PanelSideExtentSchema,
+      bottom: PanelSideExtentSchema,
+      left: PanelSideExtentSchema,
+    })
+    .partial()
+    .optional(),
+  cornerRadius: z.number().finite().nonnegative().optional(),
+  fill: FillSchema.optional(),
+  shadow: ShadowSchema.nullable().optional(),
+  notes: z.string().optional(),
+});
+
 export const updatePanels = defineCommand({
   type: 'layout.updatePanels',
   payload: z.object({
     pageId: PageIdSchema,
     panelIds: z.array(PanelIdSchema).min(1),
-    patch: z.object({
-      border: StrokeSchema.partial().optional(),
-      borderEffect: BorderEffectSchema.partial().optional(),
-      /** Outer sides that reach past the live area, to the trim or the bleed. */
-      extent: z
-        .object({
-          top: PanelSideExtentSchema,
-          right: PanelSideExtentSchema,
-          bottom: PanelSideExtentSchema,
-          left: PanelSideExtentSchema,
-        })
-        .partial()
-        .optional(),
-      cornerRadius: z.number().finite().nonnegative().optional(),
-      fill: FillSchema.optional(),
-      shadow: ShadowSchema.nullable().optional(),
-      notes: z.string().optional(),
-    }),
+    patch: PanelPatchSchema,
     merge: z.string().optional(),
   }),
   label: (p) => (p.panelIds.length > 1 ? 'Style panels' : 'Style panel'),
@@ -228,6 +245,28 @@ export const updatePanels = defineCommand({
       if (patch.shadow !== undefined) panel.shadow = patch.shadow;
       if (patch.notes !== undefined) panel.notes = patch.notes;
     }
+  },
+});
+
+export const replacePageContent = defineCommand({
+  type: 'page.applySpec',
+  payload: z.object({
+    pageId: PageIdSchema,
+    /** The whole new layout, in page mm. */
+    layout: LayoutGraphSchema,
+    /** Every element the page keeps or gets, bottom to top. */
+    elements: z.array(ElementSchema),
+  }),
+  label: () => 'Apply page spec',
+  apply: (draft, { pageId, layout, elements }) => {
+    const page = requirePage(draft, pageId);
+    const ids = allElementIds(elements);
+    if (new Set(ids).size < ids.length) {
+      throw new CommandError('duplicate-id', 'Two elements have the same id');
+    }
+    ensureValid(layout, liveArea(draft.settings));
+    page.layout = layout;
+    page.elements = elements as Draft<Element>[];
   },
 });
 
@@ -341,6 +380,7 @@ export const deleteLayoutNode = defineCommand({
 });
 
 export const layoutCommands = [
+  replacePageContent,
   addDividerPath,
   setNodeLock,
   detachLayoutNode,

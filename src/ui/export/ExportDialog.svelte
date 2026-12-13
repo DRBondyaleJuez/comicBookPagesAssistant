@@ -85,12 +85,15 @@
     phase = 'setup';
     native = editor.exportNative;
     editor.exportNative = false;
+    const chapterId = editor.exportChapterId;
+    editor.exportChapterId = null;
     canUseFolders = folders.supported();
-    chapterIds = doc.project.chapters.map((c) => c.id as ChapterId);
+    chapterIds = chapterId ? [chapterId] : doc.project.chapters.map((c) => c.id as ChapterId);
+    if (chapterId) scopeKind = 'chapters';
     void folders.prefs(projectId).then((prefs) => {
       if (!prefs) return;
       settings = { ...prefs.settings };
-      scopeKind = prefs.scope;
+      if (!chapterId) scopeKind = prefs.scope;
       destination = prefs.destination;
     });
     if (canUseFolders) void folders.remembered(projectId).then((h) => (folder = h));

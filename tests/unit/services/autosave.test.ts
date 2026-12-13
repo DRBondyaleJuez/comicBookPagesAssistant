@@ -60,6 +60,24 @@ describe('Autosaver', () => {
     expect(saved.at(-1)?.name).toBe('Name 24');
   });
 
+  it('writes recovery copies one at a time, ending with the latest state', async () => {
+    const { edit, pending, target, store } = setup();
+    target.savePending.mockImplementation(async (p) => {
+      await new Promise((done) => setTimeout(done, 30));
+      pending.push(p);
+    });
+    // A slider: 50 changes in 800 ms. Each copy is followed by a rest of nine times as long.
+    for (let i = 0; i < 50; i++) {
+      edit();
+      await vi.advanceTimersByTimeAsync(16);
+    }
+    expect(pending).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(330);
+    expect(pending).toHaveLength(4);
+    expect(pending.at(-1)).toBe(store.project);
+    expect(target.save).not.toHaveBeenCalled();
+  });
+
   it('flush saves immediately and is a no-op when clean', async () => {
     const { edit, saved, autosaver, target } = setup();
     await autosaver.flush();

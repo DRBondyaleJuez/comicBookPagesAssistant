@@ -139,6 +139,17 @@
         <dd>{formatNumber(metrics.pageShare * 100, 1)} %</dd>
       </dl>
     {/if}
+    {#if panels.length === 1}
+      <label class="text-field">
+        <span>{tr('Description')}</span>
+        <textarea
+          rows="2"
+          placeholder={tr('What should this panel show?')}
+          value={first.notes}
+          oninput={(e) => patch({ notes: e.currentTarget.value }, `panel-notes-${first.id}`)}
+          onblur={() => doc.store.breakMerge()}></textarea>
+      </label>
+    {/if}
     <div class="grid">
       <Select label={tr('Border')} value={borderStyle} options={STYLES} onchange={setStyle} />
       <NumberField
@@ -297,16 +308,22 @@
     font-size: var(--text-sm);
     color: var(--color-text-muted);
   }
+  .text-field textarea {
+    padding: var(--space-3) var(--space-4);
+    resize: vertical;
+  }
   .text-field input {
     height: var(--control-h-md);
     padding: 0 var(--space-4);
+  }
+  .text-field :is(input, textarea) {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-2);
     font-size: var(--text-md);
     color: var(--color-text);
   }
-  .text-field input:focus {
+  .text-field :is(input, textarea):focus {
     outline: none;
     border-color: var(--color-accent);
     box-shadow: 0 0 0 3px var(--color-accent-soft);

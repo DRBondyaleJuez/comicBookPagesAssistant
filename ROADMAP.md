@@ -8,7 +8,7 @@ This document is the build plan. Each **phase** ends in something you can use. E
 - **Prompt**: text you can paste into Claude Code (or another coding agent) to build that step
 - **Commit**: the commit message to use when the step is done
 
-**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 (AI agent interface) is next. The document schema is at version 15.
+**Status (December 2026):** Phases 0–5 are done (subtasks 0.1–5.4 ticked below) and the ★ MVP milestone is reached. Phase 6 is done (6.1–6.5). Phase 7 is done (7.1–7.5) and the ★ v1.0 milestone is reached. Phase 8 is done (8.1–8.8): command palette and shortcuts, spread view and reader mode, comic FX, history and snapshots, PWA, Spanish and accessibility, and gradient and transparency fills. Phase 9 is done (9.1–9.5): automation API and console, command line tool, MCP server with a live connection to the app, page specs, and an optional in-app assistant. Phase 10 is done (10.1–10.4): end-to-end and visual tests, performance and robustness, documentation, and versioned releases. The app is used locally, so it is not deployed. The document schema is at version 15.
 
 ---
 
@@ -1036,7 +1036,7 @@ Add a transparency mask to image fills.
 > Because every action is already a command (0.4), this phase only exposes what exists. An agent works on the same document you see, its changes appear live, and you can undo them like any other edit.
 
 ### 9.1 Typed automation API and scripting console
-- [ ] **What it does:** A documented `window.cbpm` API (queries and actions) over the command engine, JSON Schema of the document, and an in-app scripting console.
+- [x] **What it does:** A documented `window.cbpm` API (queries and actions) over the command engine, JSON Schema of the document, and an in-app scripting console.
 
 **Prompt**
 ```
@@ -1050,8 +1050,10 @@ Build src/core/api: a typed facade used by the UI, a console, and the MCP bridge
 ```
 **Commit:** `feat(api): add typed automation API with JSON Schema docs and in-app scripting console`
 
+**Notes:** The API is one registry of methods (`src/core/api/methods`): each has a Zod input, a summary and a `query`, `action` or `app` kind. `createApi(host)` turns it into typed calls, and the host supplies what depends on where it runs (the open document, storing images, drawing, exporting), so the console, CLI, MCP server and assistant share the same methods. Actions run in a transaction, so each is one undo step; `api.batch` runs several as one step, and a step can use an earlier one's result as `"$name.path"`. Ids are enough to find things: no method asks for both a page and a panel. Beyond the list above there are `updatePanels`, `setFill`, `addSfx`, `addShape`, `addImage`, `updateElement`, `updateSettings`, undo/redo, and `runCommand` + `describeCommand` for any low-level command. Balloons and text given a panel are placed in the next free spot in reading order (`@core/lettering/place.ts`). `npm run docs:api` (part of the build) writes `docs/agent/REFERENCE.md`, `api.schema.json` and `document.schema.json` with Zod's own JSON Schema export; a unit test fails when they are out of date and runs every example in the guide and the console. The console opens with Ctrl+` (the key above Tab on any layout), Help or the palette; variables and `_` (the last result) stay between runs.
+
 ### 9.2 Headless CLI
-- [ ] **What it does:** A Node command-line tool that uses the same core to inspect, validate and modify `.cbpm` files without opening the browser.
+- [x] **What it does:** A Node command-line tool that uses the same core to inspect, validate and modify `.cbpm` files without opening the browser.
 
 **Prompt**
 ```
@@ -1062,8 +1064,10 @@ Create tools/cli (Node, TypeScript, built with tsup), reusing src/core (no DOM).
 ```
 **Commit:** `feat(cli): add headless CLI to inspect, validate and modify .cbpm files using the shared core`
 
+**Notes:** The program is `comic` (`npm run build:tools`, then `node tools/cli/dist/index.js` or `npm link`): `info`, `validate`, `apply`, `query`, `new`, `add-asset`, `templates`, `methods`, and `render`, which only explains that drawing needs the browser. `apply` runs the list through `api.batch`, so it is all or nothing, and writes `<name>-edited.cbpm` unless told otherwise; files are written beside the target and renamed when complete. `validate` checks references, layouts, and that every stored file is there and matches its hash. `tools/shared` holds what the MCP server's file mode also needs: `CbpmDocument` (a `.cbpm` opened in Node with the API on top) and an image header reader for PNG, JPG, GIF and WebP (no SVG: it has to be drawn). Node has no font metrics, so text is measured with the approximate widths; with Comic Neue that comes out a few percent wide, up to about 15 % for bold capitals. Tests run the commands on `tests/fixtures/sample.cbpm` and once as the bundled program. tsup bundles everything into one file per tool; `npm run check` also type-checks `tools/`.
+
 ### 9.3 MCP server and live bridge
-- [ ] **What it does:** A local MCP server that any MCP-capable AI agent can connect to. In **live mode** it drives the open app through a paired WebSocket, so you watch changes happen and can undo them. In **file mode** it edits `.cbpm` files on disk.
+- [x] **What it does:** A local MCP server that any MCP-capable AI agent can connect to. In **live mode** it drives the open app through a paired WebSocket, so you watch changes happen and can undo them. In **file mode** it edits `.cbpm` files on disk.
 
 **Prompt**
 ```
@@ -1078,8 +1082,10 @@ Create tools/mcp-server with @modelcontextprotocol/sdk (stdio transport) in Type
 ```
 **Commit:** `feat(mcp): add MCP server with paired live bridge to the app and headless file mode`
 
+**Notes:** `tools/mcp-server` offers 52 tools: one per API method under a snake_case name (`tools.ts` maps them, and renames methods inside descriptions and errors), plus `connect_app`, `connection_status`, `open_project`, `create_project`, `run_batch` and `export`. Input schemas are the API's own JSON Schemas. `src/core/bridge` has what both sides share: the message schemas, the pairing and `pageChanges` (which panels and elements a change touched). **Pairing:** the server listens on the first free port of 17870–17874 and the app tries them all while its dialog is open; each side proves it knows the code with an HMAC over both nonces, so the code is never sent, and five wrong tries make a new one. Only `localhost` origins (or `--origin`) are accepted. After a reload the app comes back with a key from `sessionStorage`. **App:** `src/ui/agent` (`AgentLink`, dialog, status bar chip with Pause, outlines that fade), and it opens the page the agent changes unless you turn that off or are typing or cropping. The agent's `undo` stops at a step somebody else made (`undo({ onlyMine })` in the API). Images given as paths are sent as `data:` URLs. **File mode** saves after every change, keeps a copy from before the session beside the file, and refuses to overwrite a file another program changed. There, a "version" is that copy, because versions live in the browser and not in `.cbpm` files. Tests: the built server over stdio in file mode, a fake app for the protocol, and an e2e test that pairs the real server with the real app.
+
 ### 9.4 Declarative page spec (page DSL)
-- [ ] **What it does:** A compact JSON format describing a page (rows, columns, ratios, panel contents, balloons with speakers) that compiles into a real layout. Agents and power users can produce whole pages in one call.
+- [x] **What it does:** A compact JSON format describing a page (rows, columns, ratios, panel contents, balloons with speakers) that compiles into a real layout. Agents and power users can produce whole pages in one call.
 
 **Prompt**
 ```
@@ -1092,8 +1098,10 @@ Add a declarative page spec.
 ```
 **Commit:** `feat(api): add declarative page spec that compiles to layouts, balloons and panel notes`
 
+**Notes:** The format lives in `src/core/spec` and compiles to one command (`page.applySpec`), so a whole page is one undo step. A page is described by `rows` with height and width ratios, a `template`, or `dividers` for slanted layouts; a spec with only `panels` keeps the layout. Whatever an entry leaves out stays as the panel in that place had it, and `image: null` empties a panel. Decompiling picks rows when the layout is a grid of rows and dividers otherwise; all 20 templates and random layouts come back the same in both reading directions. Divider ends are matched exactly first and loosely (up to 2% of the page) only when nothing fits, so lines written by eye still join. Descriptions are the panels' notes, editable in the panel inspector and shown in empty panels on the canvas, never in exports. Styling and exact balloon positions are not part of a spec. MCP tools: `get_page_spec` and `apply_page_spec`. In the app: Lettering tools → Paste page spec…
+
 ### 9.5 Optional: in-app AI assistant
-- [ ] **What it does:** A chat panel inside the app ("lay out page 3 as a five-panel action sequence", "letter this script"). It runs through the local bridge so your API key never reaches the browser.
+- [x] **What it does:** A chat panel inside the app ("lay out page 3 as a five-panel action sequence", "letter this script"). It runs through the local bridge so your API key never reaches the browser.
 
 **Prompt**
 ```
@@ -1106,12 +1114,14 @@ Add an optional assistant panel that talks to Claude through the local bridge fr
 ```
 **Commit:** `feat(assistant): add optional in-app AI assistant through the local bridge using the shared tool API`
 
+**Notes:** The assistant is a second mode of the 9.3 program: `npm run assistant` builds it and runs `--assistant`, with the SDK's beta Tool Runner and `betaZodTool` tools made from the same registry (43 methods plus `run_batch`). It stays inside the open comic: no other comics, exports, file or web images, or raw commands; the app checks this again on its side. Pairing is reversed: the terminal shows the one-time code and the person types it in the app. Every request sends the page on screen and the selection; `render_page_preview` pictures are limited to 1500 px. The panel takes the inspector's place: streamed text, a line for each change that shows it on the page, Stop, New chat and "Undo all assistant changes" (one undoable step back to before its first change; it asks first if you changed something since). Refusals use the API's server-side fallback, and a request the API did not take goes back in the box. Changes are marked "Assistant" in the history. Tested against a stand-in for the Claude API, not the real one. Left out: chats are not saved, and there is no model picker.
+
 ---
 
 ## Phase 10: Quality and release
 
 ### 10.1 End-to-end and visual regression tests
-- [ ] **What it does:** Playwright tests for the main workflows and screenshot comparisons of rendered pages, run in CI.
+- [x] **What it does:** Playwright tests for the main workflows and screenshot comparisons of rendered pages, run in CI.
 
 **Prompt**
 ```
@@ -1122,8 +1132,10 @@ Strengthen automated testing.
 ```
 **Commit:** `test: add end-to-end golden paths, visual regression suite and CI workflow`
 
+**Notes:** `tests/e2e/golden.spec.ts` makes a comic through the interface (chapter, pages, template, split, divider, dropped image, crop, contained balloon, smaller panel), exports it as a ZIP without folder access, and checks that its `.cbpm` opens as the same document and renders the same picture. `npm run visual` draws the 20 templates, 8 balloon kinds, 18 adjustments and the sample comic with the export renderer and compares them with `tests/visual/baselines`; line art may differ by 40 pixels, so a balloon moved by 1 mm fails. The baselines come from Edge on Windows and CI compares them on a Windows runner. `.github/workflows/ci.yml` runs everything on pull requests and on `main`. Firefox covers the main workflows but has not been run yet, so its job reports without blocking. The suite found a bug, now fixed: a balloon added before its comic font had loaded was sized for a fallback font.
+
 ### 10.2 Performance and robustness pass
-- [ ] **What it does:** Stress tests, memory checks, error boundaries and graceful handling when storage runs out.
+- [x] **What it does:** Stress tests, memory checks, error boundaries and graceful handling when storage runs out.
 
 **Prompt**
 ```
@@ -1135,8 +1147,10 @@ Do a robustness pass.
 ```
 **Commit:** `perf: profile large projects, add error boundaries, quota handling and layout fuzzing`
 
+**Notes:** `npm run perf` now also measures editing once per frame, saves and loads; `docs/perf.md` has the results and what changed. Recovery copies no longer queue up (1.7 s of blocking in 3 s of slider movement down to 0.2 s) and a save no longer reads the old copy back. Every part of the editor and every dialog has an error boundary (`src/ui/errors`) with Try again, undo or save-a-copy buttons, and report details to copy; failures in the background show a message with the same details. When the browser refuses to store more, the weight dashboard opens with a notice, a one-click `.cbpm` copy that does not touch storage, and the suggestions; leaving the page asks first. Files nothing uses are now deleted from the home screen (before, deleting a comic freed no space). The layout fuzz test makes 10,000 random edits and found one bug, fixed. A failing view no longer stops autosave from hearing about a change.
+
 ### 10.3 Documentation
-- [ ] **What it does:** User guide, agent guide and a polished README with screenshots and GIFs.
+- [x] **What it does:** User guide, agent guide and a polished README with screenshots and GIFs.
 
 **Prompt**
 ```
@@ -1148,8 +1162,10 @@ Write documentation.
 ```
 **Commit:** `docs: add user guide, agent guide and README with screenshots`
 
+**Notes:** `docs/user-guide.md` and `README.md` use 14 pictures that `npm run docs:images` takes from the app (`tests/docs`, with art drawn for this project in `art.ts`, so it can be published). The moving one is an animated PNG rather than a GIF: it keeps the colors, and every current browser and GitHub play it. `tests/unit/docs.test.ts` checks that links, headings and pictures exist, that every picture is used, and that the guide's shortcut tables match the keymap; the examples in the agent guide were already run by a test. The license is GPL-3.0 (`LICENSE`). Only Chrome and Edge are marked as tested in the README, because Firefox and Safari have not been tried. Writing the guide turned up three menu entries still marked as coming in a later phase (starting a comic from a layout template, exporting a chapter from its menu, saving a comic as `.cbpm` from its card); they work now, in a commit of their own.
+
 ### 10.4 Deployment and release
-- [ ] **What it does:** Publishes the static app (for example on GitHub Pages), versions releases and adds a changelog.
+- [x] **What it does:** Publishes the static app (for example on GitHub Pages), versions releases and adds a changelog.
 
 **Prompt**
 ```
@@ -1159,6 +1175,10 @@ Set up releases.
 - Package the MCP server as an npm-runnable bin (npx) with its own README.
 ```
 **Commit:** `ci: add GitHub Pages deployment, versioned releases and changelog`
+
+**Notes:** The app is used locally, so there is no GitHub Pages deployment or release workflow. The build can still be served from a folder of a site (`BASE_PATH`), and `npm run e2e:dist` tests that build: it loads, installs and works offline. The version lives in `package.json`; `src/core/version.ts` passes it to the About dialog, `.cbpm` manifests, error reports and the MCP server. `npm run release` (commit-and-tag-version, the maintained successor of standard-version) raises it in the three package files, writes `CHANGELOG.md` and tags; the first version has not been made yet (`docs/releasing.md`). `npm run pack:mcp` packs the MCP server for `npx`; it is not published to npm. The licenses of the bundled libraries and fonts travel with the app (`licenses.txt`) and the tools (`THIRD-PARTY-LICENSES.txt`).
+
+Added afterwards on request: 33 more fonts (44 in all, 24 for horror), grouped and searchable by mood in the font list.
 
 ---
 

@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@core/*": ["../src/core/*"],
+      "@services/*": ["../src/services/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["*/dist"]
+}

@@ -1,4 +1,12 @@
+<script module lang="ts">
+  /** How long a deleted comic can be brought back. */
+  const UNDO_MS = 10_000;
+  let undoableUntil = 0;
+</script>
+
 <script lang="ts">
+  import Bot from '@lucide/svelte/icons/bot';
+  import { agentLink } from '../agent/agentLink.svelte';
   import { tr } from '@ui/i18n';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Moon from '@lucide/svelte/icons/moon';
@@ -9,12 +17,22 @@
   import { tour } from '../tour/tourState.svelte';
   import Sun from '@lucide/svelte/icons/sun';
   import type { Project } from '@core/model';
-  import { requestPersistence, type ProjectRepository, type ProjectSummary } from '@services/storage';
+  import {
+    cleanUpFiles,
+    getDatabase,
+    requestPersistence,
+    type ProjectRepository,
+    type ProjectSummary,
+  } from '@services/storage';
+  import { storageFull } from '../stores/storageFull.svelte';
   import { Button, IconButton, Modal, Select, toasts } from '../components';
   import { router } from '../router.svelte';
   import Settings from '@lucide/svelte/icons/settings';
+  import Info from '@lucide/svelte/icons/info';
+  import { about } from '../about/about.svelte';
   import { appSettings } from '../settings/settingsState.svelte';
   import { theme } from '../theme/theme.svelte';
+  import { saveCopy } from '../files/saveCopy';
   import NewProjectWizard from './NewProjectWizard.svelte';
   import { isCbpmFile } from '@services/files';
   import { openCbpmFile, pickCbpmFile } from '../files/open';
@@ -54,6 +72,21 @@
     projects = await repo.list();
   }
   void refresh();
+
+  // Files that nothing uses any more are deleted from here, where no comic is open,
+  // but not while a deleted comic can still be brought back.
+  const cleanUp = () => void cleanUpFiles(getDatabase()).catch(() => {});
+  let cleanUpTimer = setTimeout(cleanUp, Math.max(3000, undoableUntil - Date.now()));
+  $effect(() => () => clearTimeout(cleanUpTimer));
+
+  $effect(() => {
+    if (!storageFull.full) return;
+    storageFull.full = false;
+    toasts.show('There is no room left in this browser. Delete comics you no longer need to make some.', {
+      kind: 'error',
+      timeoutMs: 10_000,
+    });
+  });
 
   async function create(project: Project) {
     await repo.save(project);
@@ -110,13 +143,22 @@
     if (copy) toasts.show(`Created “${copy.name}”`, { kind: 'success' });
   }
 
+  async function exportCopy(summary: ProjectSummary) {
+    const loaded = await repo.load(summary.id);
+    // Changes a crash left unsaved are the newest ones.
+    if (loaded) await saveCopy(loaded.pending?.project ?? loaded.project);
+  }
+
   async function remove(summary: ProjectSummary) {
     confirmDelete = null;
+    clearTimeout(cleanUpTimer);
     const deleted = await repo.delete(summary.id);
+    undoableUntil = Date.now() + UNDO_MS + 1000;
+    cleanUpTimer = setTimeout(cleanUp, UNDO_MS + 1000);
     await refresh();
     if (!deleted) return;
     toasts.show(`Deleted “${summary.name}”`, {
-      timeoutMs: 10_000,
+      timeoutMs: UNDO_MS,
       action: {
         label: 'Undo',
         run: async () => {
@@ -164,7 +206,14 @@
       </svg>
       <span>{tr('Comic Book Panel Manager')}</span>
     </div>
+    <IconButton
+      icon={Bot}
+      label={agentLink.status === 'connected' ? tr('AI agent') : tr('Connect AI agent')}
+      active={agentLink.status === 'connected'}
+      onclick={() => (agentLink.dialogOpen = true)}
+    />
     <IconButton icon={Settings} label={tr('App settings')} onclick={() => (appSettings.open = true)} />
+    <IconButton icon={Info} label={tr('About')} onclick={() => (about.open = true)} />
     <IconButton
       icon={theme.current === 'light' ? Moon : Sun}
       label={theme.current === 'light' ? tr('Dark theme') : tr('Light theme')}
@@ -220,6 +269,7 @@
             onopen={() => router.go({ name: 'project', id: summary.id })}
             onrename={(name) => void rename(summary, name)}
             onduplicate={() => void duplicate(summary)}
+            onexport={() => void exportCopy(summary)}
             ondelete={() => (confirmDelete = summary)}
           />
         {:else}

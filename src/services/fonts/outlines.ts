@@ -23,6 +23,39 @@ import nosifer from '@fontsource/nosifer/files/nosifer-latin-400-normal.woff?url
 import eater from '@fontsource/eater/files/eater-latin-400-normal.woff?url';
 import butcherman from '@fontsource/butcherman/files/butcherman-latin-400-normal.woff?url';
 import rubikGlitch from '@fontsource/rubik-glitch/files/rubik-glitch-latin-400-normal.woff?url';
+import gloriaHallelujah from '@fontsource/gloria-hallelujah/files/gloria-hallelujah-latin-400-normal.woff?url';
+import shadowsIntoLight from '@fontsource/shadows-into-light/files/shadows-into-light-latin-400-normal.woff?url';
+import permanentMarker from '@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff?url';
+import carterOne from '@fontsource/carter-one/files/carter-one-latin-400-normal.woff?url';
+import boogaloo from '@fontsource/boogaloo/files/boogaloo-latin-400-normal.woff?url';
+import anton from '@fontsource/anton/files/anton-latin-400-normal.woff?url';
+import bungee from '@fontsource/bungee/files/bungee-latin-400-normal.woff?url';
+import blackOpsOne from '@fontsource/black-ops-one/files/black-ops-one-latin-400-normal.woff?url';
+import fasterOne from '@fontsource/faster-one/files/faster-one-latin-400-normal.woff?url';
+import lacquer from '@fontsource/lacquer/files/lacquer-latin-400-normal.woff?url';
+import rubikWetPaint from '@fontsource/rubik-wet-paint/files/rubik-wet-paint-latin-400-normal.woff?url';
+import rubikBeastly from '@fontsource/rubik-beastly/files/rubik-beastly-latin-400-normal.woff?url';
+import rubikBurned from '@fontsource/rubik-burned/files/rubik-burned-latin-400-normal.woff?url';
+import rubikDistressed from '@fontsource/rubik-distressed/files/rubik-distressed-latin-400-normal.woff?url';
+import metalMania from '@fontsource/metal-mania/files/metal-mania-latin-400-normal.woff?url';
+import newRocker from '@fontsource/new-rocker/files/new-rocker-latin-400-normal.woff?url';
+import jollyLodger from '@fontsource/jolly-lodger/files/jolly-lodger-latin-400-normal.woff?url';
+import griffy from '@fontsource/griffy/files/griffy-latin-400-normal.woff?url';
+import mysteryQuest from '@fontsource/mystery-quest/files/mystery-quest-latin-400-normal.woff?url';
+import frijole from '@fontsource/frijole/files/frijole-latin-400-normal.woff?url';
+import piedra from '@fontsource/piedra/files/piedra-latin-400-normal.woff?url';
+import tradeWinds from '@fontsource/trade-winds/files/trade-winds-latin-400-normal.woff?url';
+import pirataOne from '@fontsource/pirata-one/files/pirata-one-latin-400-normal.woff?url';
+import unifrakturmaguntia from '@fontsource/unifrakturmaguntia/files/unifrakturmaguntia-latin-400-normal.woff?url';
+import caesarDressing from '@fontsource/caesar-dressing/files/caesar-dressing-latin-400-normal.woff?url';
+import rockSalt from '@fontsource/rock-salt/files/rock-salt-latin-400-normal.woff?url';
+import reenieBeanie from '@fontsource/reenie-beanie/files/reenie-beanie-latin-400-normal.woff?url';
+import specialElite from '@fontsource/special-elite/files/special-elite-latin-400-normal.woff?url';
+import pressStart2P from '@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff?url';
+import vt323 from '@fontsource/vt323/files/vt323-latin-400-normal.woff?url';
+import orbitron from '@fontsource/orbitron/files/orbitron-latin-400-normal.woff?url';
+import rye from '@fontsource/rye/files/rye-latin-400-normal.woff?url';
+import medievalsharp from '@fontsource/medievalsharp/files/medievalsharp-latin-400-normal.woff?url';
 import kalam300 from '@fontsource/kalam/files/kalam-latin-300-normal.woff?url';
 import kalam400 from '@fontsource/kalam/files/kalam-latin-400-normal.woff?url';
 import kalam700 from '@fontsource/kalam/files/kalam-latin-700-normal.woff?url';
@@ -48,6 +81,39 @@ const BUNDLED: Record<string, Record<number, [string, string?]>> = {
   Eater: { 400: [eater] },
   Butcherman: { 400: [butcherman] },
   'Rubik Glitch': { 400: [rubikGlitch] },
+  'Gloria Hallelujah': { 400: [gloriaHallelujah] },
+  'Shadows Into Light': { 400: [shadowsIntoLight] },
+  'Permanent Marker': { 400: [permanentMarker] },
+  'Carter One': { 400: [carterOne] },
+  Boogaloo: { 400: [boogaloo] },
+  Anton: { 400: [anton] },
+  Bungee: { 400: [bungee] },
+  'Black Ops One': { 400: [blackOpsOne] },
+  'Faster One': { 400: [fasterOne] },
+  Lacquer: { 400: [lacquer] },
+  'Rubik Wet Paint': { 400: [rubikWetPaint] },
+  'Rubik Beastly': { 400: [rubikBeastly] },
+  'Rubik Burned': { 400: [rubikBurned] },
+  'Rubik Distressed': { 400: [rubikDistressed] },
+  'Metal Mania': { 400: [metalMania] },
+  'New Rocker': { 400: [newRocker] },
+  'Jolly Lodger': { 400: [jollyLodger] },
+  Griffy: { 400: [griffy] },
+  'Mystery Quest': { 400: [mysteryQuest] },
+  Frijole: { 400: [frijole] },
+  Piedra: { 400: [piedra] },
+  'Trade Winds': { 400: [tradeWinds] },
+  'Pirata One': { 400: [pirataOne] },
+  UnifrakturMaguntia: { 400: [unifrakturmaguntia] },
+  'Caesar Dressing': { 400: [caesarDressing] },
+  'Rock Salt': { 400: [rockSalt] },
+  'Reenie Beanie': { 400: [reenieBeanie] },
+  'Special Elite': { 400: [specialElite] },
+  'Press Start 2P': { 400: [pressStart2P] },
+  VT323: { 400: [vt323] },
+  Orbitron: { 400: [orbitron] },
+  Rye: { 400: [rye] },
+  MedievalSharp: { 400: [medievalsharp] },
   Kalam: { 300: [kalam300], 400: [kalam400], 700: [kalam700] },
 };
 

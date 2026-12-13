@@ -33,9 +33,10 @@ const CALLS = new Map(
     def: [1, 2],
     announce: [0],
     setHint: [0],
+    bundled: [2],
   }),
 );
-const SKIP = [/[\\/](dev|perf|i18n|sample|api)[\\/]/, /shaders\.ts$/, /perf[\\/]/];
+const SKIP = [/[\\/](dev|perf|i18n|sample|api|bridge)[\\/]/, /shaders\.ts$/, /perf[\\/]/];
 
 const walk = (d) =>
   readdirSync(d, { withFileTypes: true }).flatMap((e) =>

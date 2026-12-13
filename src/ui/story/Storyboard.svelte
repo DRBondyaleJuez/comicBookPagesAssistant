@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, tx } from '@ui/i18n';
+  import { pagesText } from '../lib/format';
   import ChartColumn from '@lucide/svelte/icons/chart-column';
   import { movePages, setChapterSynopsis } from '@core/commands';
   import {
@@ -202,7 +203,7 @@
         <header>
           <span class="chapter-dot" style:background={chapter.color}></span>
           <h3 id="{uid}-{chapter.id}">{chapter.title || tr('Untitled chapter')}</h3>
-          <span class="meta">{tr('{0} pages', chapter.pageIds.length)}</span>
+          <span class="meta">{pagesText(chapter.pageIds.length)}</span>
         </header>
 
         <div class="outline">

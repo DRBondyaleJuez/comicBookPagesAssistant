@@ -8,16 +8,18 @@
   import Scale from '@lucide/svelte/icons/scale';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { weightLevel } from '@core/metrics';
-  import { formatBytes } from '../lib/format';
+  import { chaptersText, formatBytes, pagesText, wordsText } from '../lib/format';
   import { getWeightContext } from '../stores/weight.svelte';
   import { fromMm, pageCount } from '@core/model';
   import { pageWords } from '@core/lettering';
+  import AgentChip from '../agent/AgentChip.svelte';
   import { Kbd, tooltip } from '../components';
   import { isMac } from '../stores/keymap.svelte';
   import { TOOL_HINTS } from './tools';
   import { getDocumentContext } from '../stores/document.svelte';
   import { PX_PER_MM_AT_100, getEditorContext } from '../stores/editor.svelte';
   import { getSessionContext } from '../stores/session.svelte';
+  import { storageFull } from '../stores/storageFull.svelte';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
@@ -82,7 +84,7 @@
 </script>
 
 <footer class="statusbar">
-  <span>{tr('{0} pages · {1} chapters', pageCount(doc.project), doc.project.chapters.length)}</span>
+  <span>{pagesText(pageCount(doc.project))} · {chaptersText(doc.project.chapters.length)}</span>
   <span class="sep"></span>
   <span class="mono" aria-label={tr('Cursor position')}>{cursorText}</span>
   <span class="sep"></span>
@@ -100,7 +102,7 @@
         placement: 'top',
       }}
     >
-      {tr('{0} words', words.total)}
+      {wordsText(words.total)}
     </span>
   {/if}
   {#if hints.length}
@@ -112,6 +114,7 @@
     </span>
   {/if}
   <span class="spacer"></span>
+  <AgentChip />
   <button
     type="button"
     class="chip"
@@ -151,15 +154,29 @@
       {tx(linkText)}
     </button>
   {/if}
-  <span
-    class="save"
-    class:warn={session.saveState === 'error'}
-    use:tooltip={session.saveError ? { text: tx(session.saveError), placement: 'top' } : undefined}
-    data-testid="save-state"
-  >
-    <SaveIcon size={12} aria-hidden="true" />
-    {tx(saveText[session.saveState])}
-  </span>
+  {#if session.saveState === 'error'}
+    <button
+      type="button"
+      class="link save warn"
+      use:tooltip={{
+        text: `${tx(session.saveError ?? '')}. ${tr('Click to try again.')}`,
+        placement: 'top',
+      }}
+      onclick={() => {
+        if (storageFull.full) editor.weightOpen = true;
+        void session.flush();
+      }}
+      data-testid="save-state"
+    >
+      <SaveIcon size={12} aria-hidden="true" />
+      {tx(saveText.error)}
+    </button>
+  {:else}
+    <span class="save" data-testid="save-state">
+      <SaveIcon size={12} aria-hidden="true" />
+      {tx(saveText[session.saveState])}
+    </span>
+  {/if}
 </footer>
 
 <style>

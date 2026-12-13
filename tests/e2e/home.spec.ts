@@ -59,3 +59,56 @@ test('search filters projects', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Blue Sea' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Red Sky' })).toHaveCount(0);
 });
+
+test('the wizard starts every page from a layout template', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New comic' }).first().click();
+  await page.getByLabel('Title').fill('Nine panels');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('radio', { name: 'Layout template' }).check();
+  await page.getByLabel('Pages per chapter').fill('3');
+  await page.getByLabel('Pages per chapter').press('Tab');
+  const pick = page.getByRole('button', { name: /3 × 3/ });
+  await pick.click();
+  await expect(pick).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Create comic' }).click();
+  await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
+  const panels = await page.evaluate(() => {
+    const { pages } = (
+      window as unknown as { cbpmStore: { project: { pages: Record<string, { layout: { panels: [] } }> } } }
+    ).cbpmStore.project;
+    return Object.values(pages).map((p) => p.layout.panels.length);
+  });
+  expect(panels).toEqual([9, 9, 9]);
+});
+
+test('a comic is saved as a file from its card, and a chapter exported from its menu', async ({ page }) => {
+  await createComic(page, { name: 'Moon Harbor', chapters: 2, pages: 2 });
+  await page.getByRole('button', { name: 'Actions for Chapter 2' }).click();
+  await page.getByRole('menuitem', { name: 'Export chapter…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await expect(dialog.getByRole('button', { name: 'Export 2 pages' })).toBeVisible();
+  await expect(dialog.getByRole('switch', { name: /Chapter 1/ })).not.toBeChecked();
+  await expect(dialog.getByRole('switch', { name: /Chapter 2/ })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'All comics' }).click();
+  await page.getByRole('button', { name: 'More actions for Moon Harbor' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Save a copy as .cbpm' }).click();
+  expect((await download).suggestedFilename()).toBe('Moon Harbor.cbpm');
+});
+
+test('About shows the version, from the home screen and the editor', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'About' }).click();
+  await expect(page.getByTestId('app-version')).toHaveText(/^Version \d+\.\d+\.\d+$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('app-version')).toBeHidden();
+
+  await createComic(page);
+  await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('menuitem', { name: 'About' }).click();
+  await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import type { PageChange } from '@core/bridge';
 import type { CbpmContents } from '@services/files';
 import { getContext, setContext } from 'svelte';
 import type { FillTarget } from '@core/commands';
@@ -8,6 +9,7 @@ import { clampZoom, constrainPan, fitRect, fitWidth, zoomAt, type Size, type Vie
 import type {
   Adjustment,
   BalloonElement,
+  ChapterId,
   EdgeId,
   Element,
   ElementId,
@@ -201,12 +203,20 @@ export class EditorState {
   findOpen = $state(false);
   /** The script import dialog. */
   scriptOpen = $state(false);
+  /** The page spec dialog. */
+  specOpen = $state(false);
   /** The Export dialog. */
   exportOpen = $state(false);
   /** Open the Export dialog on its .cbpm tab (File > Save a copy). */
   exportNative = $state(false);
+  /** Open the Export dialog on this chapter (Export chapter…). */
+  exportChapterId = $state<ChapterId | null>(null);
   /** The weight dashboard drawer (status bar size chip). */
   weightOpen = $state(false);
+  /** The automation console under the canvas (Ctrl+`). */
+  consoleOpen = $state(false);
+  /** What an AI agent just changed, outlined on the canvas for a moment. */
+  agentFlash = $state.raw<{ key: number; changes: PageChange[] } | null>(null);
   /** The command palette (Ctrl+K). */
   paletteOpen = $state(false);
   /** Bumped to show or hide the pointer moved with the arrow keys (C). */

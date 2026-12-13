@@ -21,6 +21,7 @@
   import { getAssetManager, imageFiles } from '../stores/assets.svelte';
   import { ElementActions, setElementActionsContext } from './elementActions';
   import { handleShortcut } from './shortcuts';
+  import { loadFonts, styleFonts } from '@canvas/text';
   import { getFontOutlines, getFontRegistry } from '@services/fonts';
   import { PageRenderer, type EncodeOptions } from '@services/export';
   import { ThumbnailState, setThumbnailContext } from '../stores/thumbnails.svelte';
@@ -32,7 +33,16 @@
   import CommandPalette from '../palette/CommandPalette.svelte';
   import ShortcutSheet from '../palette/ShortcutSheet.svelte';
   import Tour from '../tour/Tour.svelte';
+  import Console from '../console/Console.svelte';
+  import { attachEditor } from '../api/appApi';
+  import { agentLink } from '../agent/agentLink.svelte';
+  import AssistantPanel from '../assistant/AssistantPanel.svelte';
+  import { assistantLink } from '../assistant/assistantLink.svelte';
   import { tour } from '../tour/tourState.svelte';
+  import ErrorBoundary from '../errors/ErrorBoundary.svelte';
+  import { describeComicInReports, noteChange } from '../errors/report';
+  import { saveCopy } from '../files/saveCopy';
+  import { storageFull } from '../stores/storageFull.svelte';
 
   let { session }: { session: ProjectSession } = $props();
 
@@ -46,6 +56,29 @@
   setWeightContext(new WeightState(doc));
   // Tests read the view and selection through this hook.
   if (import.meta.env.DEV) (window as unknown as { cbpmEditor?: EditorState }).cbpmEditor = editor;
+  // The automation API (window.cbpm, the console) works on this editor while it is open.
+  // svelte-ignore state_referenced_locally
+  const detach = attachEditor({ store: session.store, editor });
+  $effect(() => detach);
+  $effect(() =>
+    session.store.subscribe((event) => {
+      noteChange(event);
+      agentLink.note(event);
+      assistantLink.note(event);
+    }),
+  );
+  $effect(() => () => assistantLink.leave());
+  const forget = describeComicInReports(() => session.store.project);
+  $effect(() => forget);
+
+  // No room left in the browser: the weight dashboard shows what to do about it.
+  $effect(() => {
+    if (!storageFull.full) return;
+    untrack(() => {
+      editor.view = 'canvas';
+      editor.weightOpen = true;
+    });
+  });
   // Raster page thumbnails, drawn by the export renderer.
   const thumbnails = setThumbnailContext(new ThumbnailState(doc, (hash) => getAssetManager().imageUrl(hash)));
   $effect(() => () => thumbnails.dispose());
@@ -63,11 +96,20 @@
       try {
         const blob = await renderer.renderPage(doc.project, pageId, options);
         const bitmap = await createImageBitmap(blob);
-        const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-        const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(bitmap, 0, 0);
+        // How far the colors are from the last render of this size (0 to 255). Not compared
+        // byte for byte: GPUs may round an edge's color differently from one draw to the next.
+        const image = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        const kept = window as unknown as { cbpmLastRender?: ImageData };
+        const last = kept.cbpmLastRender;
+        kept.cbpmLastRender = image;
+        let change = 0;
+        if (last?.width !== image.width || last.height !== image.height) change = 255;
+        else
+          for (let i = 0; i < image.data.length; i++)
+            change = Math.max(change, Math.abs(image.data[i]! - last.data[i]!));
         const pixels = sample?.map(([x, y]) => [
           ...ctx.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1).data,
         ]);
@@ -76,7 +118,7 @@
           height: bitmap.height,
           type: blob.type,
           bytes: blob.size,
-          hash,
+          change,
           pixels,
         };
       } finally {
@@ -147,7 +189,9 @@
   const fontRegistry = getFontRegistry();
   const fontOutlines = getFontOutlines();
   $effect(() => {
-    void fontRegistry.sync({ fonts: doc.project.fonts });
+    const styles = { textStyles: doc.project.textStyles };
+    // Text styles' faces are loaded ahead, so the first balloon is measured with its own font.
+    void fontRegistry.sync({ fonts: doc.project.fonts }).then(() => loadFonts(styleFonts(styles)));
     fontOutlines.sync({ fonts: doc.project.fonts });
   });
 
@@ -208,6 +252,10 @@
     if (tour.active) tour.step = null;
   });
 
+  // Ways to go on when a part of the editor fails.
+  const undo = { label: 'Undo the last change', run: () => doc.undo() };
+  const saveFile = { label: 'Save a copy as .cbpm', run: () => saveCopy(doc.project), keep: true };
+
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || tour.active) return;
     if (handleShortcut(e, doc, editor, actions)) e.preventDefault();
@@ -229,10 +277,15 @@
   <TopBar />
   <div class="main">
     {#if editor.view === 'storyboard'}
-      <Storyboard />
+      <ErrorBoundary
+        area="storyboard"
+        actions={[{ label: 'Back to the canvas', run: () => (editor.view = 'canvas'), keep: true }]}
+      >
+        <Storyboard />
+      </ErrorBoundary>
     {:else}
       <div class="side" style:width="{editor.leftWidth}px" data-tour="pages">
-        <PageSorter />
+        <ErrorBoundary area="pages" actions={[undo]}><PageSorter /></ErrorBoundary>
       </div>
       <Resizer
         bind:size={editor.leftWidth}
@@ -243,12 +296,32 @@
         onresize={() => editor.persistLayout()}
       />
       <div class="canvas-wrap" data-tour="canvas">
-        <CanvasArea />
-        {#if editor.templatesOpen}<TemplateGallery />{/if}
-        {#if editor.assetsOpen}<AssetLibrary />{/if}
-        {#if editor.fxOpen}<FxGallery />{/if}
-        {#if editor.weightOpen}<WeightDashboard />{/if}
-        {#if editor.overviewOpen}<ChapterOverview />{/if}
+        <ErrorBoundary area="canvas" actions={[undo, saveFile]} resetKey={editor.currentPageId}>
+          <CanvasArea />
+        </ErrorBoundary>
+        {#if editor.templatesOpen}
+          <ErrorBoundary area="templates" onclose={() => (editor.templatesOpen = false)}>
+            <TemplateGallery />
+          </ErrorBoundary>
+        {/if}
+        {#if editor.assetsOpen}
+          <ErrorBoundary area="images" onclose={() => (editor.assetsOpen = false)}>
+            <AssetLibrary />
+          </ErrorBoundary>
+        {/if}
+        {#if editor.fxOpen}
+          <ErrorBoundary area="effects" onclose={() => (editor.fxOpen = false)}><FxGallery /></ErrorBoundary>
+        {/if}
+        {#if editor.weightOpen}
+          <ErrorBoundary area="weight" actions={[saveFile]} onclose={() => (editor.weightOpen = false)}>
+            <WeightDashboard />
+          </ErrorBoundary>
+        {/if}
+        {#if editor.overviewOpen}
+          <ErrorBoundary area="overview" onclose={() => (editor.overviewOpen = false)}>
+            <ChapterOverview />
+          </ErrorBoundary>
+        {/if}
       </div>
     {/if}
     <Resizer
@@ -256,13 +329,22 @@
       side="right"
       min={240}
       max={480}
-      label={tr('Resize inspector')}
+      label={assistantLink.panelOpen ? tr('Resize assistant') : tr('Resize inspector')}
       onresize={() => editor.persistLayout()}
     />
     <div class="side" style:width="{editor.rightWidth}px" data-tour="inspector">
-      <Inspector />
+      {#if assistantLink.panelOpen}
+        <ErrorBoundary area="assistant" onclose={() => (assistantLink.panelOpen = false)}>
+          <AssistantPanel />
+        </ErrorBoundary>
+      {:else}
+        <ErrorBoundary area="inspector" actions={[undo]} resetKey={editor.currentPageId}>
+          <Inspector />
+        </ErrorBoundary>
+      {/if}
     </div>
   </div>
+  {#if editor.consoleOpen}<Console />{/if}
   <StatusBar />
   {#if editor.readerOpen}<Reader />{/if}
   <CommandPalette />

@@ -118,6 +118,8 @@ export function chordFromEvent(e: KeyEventLike): string | null {
   // Brackets by position only where the key prints a bracket (so "+" on a Spanish keyboard stays "+").
   else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && '[]{}'.includes(e.key))
     key = e.code === 'BracketLeft' ? '[' : ']';
+  // The key above Tab prints º, ^ or a dead accent on other layouts; Ctrl with it is always Ctrl+`.
+  else if (e.code === 'Backquote' && mod) key = '`';
   else key = canonicalKey(e.key);
   if (!key) return null;
   return chordToString({ mod, alt: e.altKey, shift: e.shiftKey && shiftMatters(key), key });

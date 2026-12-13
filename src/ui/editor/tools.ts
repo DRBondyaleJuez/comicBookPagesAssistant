@@ -30,8 +30,6 @@ export interface ToolInfo {
   label: string;
   key: string;
   icon: LucideIcon;
-  /** Roadmap phase that implements the tool; undefined when available now. */
-  comingIn?: string;
 }
 
 export const TOOLS: readonly ToolInfo[] = [

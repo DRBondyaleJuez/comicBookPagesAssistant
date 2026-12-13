@@ -2,6 +2,7 @@
   import { tr, tx } from '@ui/i18n';
   import X from '@lucide/svelte/icons/x';
   import type { Snippet } from 'svelte';
+  import ErrorBoundary from '../errors/ErrorBoundary.svelte';
   import IconButton from './IconButton.svelte';
 
   interface Props {
@@ -59,7 +60,9 @@
         <h2 id={titleId}>{title}</h2>
         <IconButton icon={X} label={tr('Close')} size="sm" onclick={close} />
       </header>
-      <div class="content">{@render children()}</div>
+      <div class="content">
+        <ErrorBoundary area="dialog" onclose={close}>{@render children()}</ErrorBoundary>
+      </div>
       {#if footer}<footer>{@render footer()}</footer>{/if}
     </div>
   {/if}

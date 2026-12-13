@@ -161,6 +161,18 @@ describe('DocumentStore', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it('tells every listener even when one of them fails', () => {
+    const { store } = setup();
+    store.subscribe(() => {
+      throw new Error('broken view');
+    });
+    const autosave = vi.fn();
+    store.subscribe(autosave);
+    expect(() => store.run(renameProject, { name: 'Kept' })).toThrow('broken view');
+    expect(store.project.name).toBe('Kept');
+    expect(autosave).toHaveBeenCalledTimes(1);
+  });
+
   it('caps history length', () => {
     const project = createProject({ name: 'Cap' });
     const store = new DocumentStore(project, { historyLimit: 3 });

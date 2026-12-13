@@ -3,6 +3,7 @@
   import X from '@lucide/svelte/icons/x';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Download from '@lucide/svelte/icons/download';
   import Shrink from '@lucide/svelte/icons/shrink';
   import FileImage from '@lucide/svelte/icons/file-image';
   import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
@@ -38,12 +39,16 @@
   import { getAssetManager } from '../stores/assets.svelte';
   import { getDocumentContext } from '../stores/document.svelte';
   import { getEditorContext } from '../stores/editor.svelte';
+  import { getSessionContext } from '../stores/session.svelte';
+  import { storageFull } from '../stores/storageFull.svelte';
   import { getWeightContext } from '../stores/weight.svelte';
+  import { saveCopy } from '../files/saveCopy';
 
   const doc = getDocumentContext();
   const editor = getEditorContext();
   const weights = getWeightContext();
   const manager = getAssetManager();
+  const session = getSessionContext();
   const uid = $props.id();
 
   const w = $derived(weights.weight);
@@ -166,6 +171,19 @@
     persisted = await requestPersistence();
   }
 
+  // ---------- no room left ----------
+  const unsaved = $derived(session.saveError !== null);
+  let saving = $state(false);
+  async function saveFile() {
+    saving = true;
+    await saveCopy(doc.project);
+    saving = false;
+  }
+  function close() {
+    editor.weightOpen = false;
+    if (!unsaved) storageFull.full = false;
+  }
+
   // ---------- suggestions ----------
   const suggestions = $derived(w ? weightSuggestions(doc.project, w) : []);
   let busy = $state(false);
@@ -229,13 +247,31 @@
 <aside class="drawer" aria-label={tr('Comic weight')}>
   <header>
     <h2>{tr('Comic weight')}</h2>
-    <IconButton
-      icon={X}
-      label={tr('Close comic weight')}
-      size="sm"
-      onclick={() => (editor.weightOpen = false)}
-    />
+    <IconButton icon={X} label={tr('Close comic weight')} size="sm" onclick={close} />
   </header>
+  {#if storageFull.full}
+    <div class="full" role="alert" data-testid="storage-full">
+      <h3><TriangleAlert size={16} aria-hidden="true" /> {tr('There is no room left in this browser')}</h3>
+      <p>
+        {unsaved
+          ? tr('Your latest changes are not saved yet. Save a copy as a file now, then make room.')
+          : tr('The last files could not be stored. Make room and add them again.')}
+      </p>
+      <p>
+        {tr(
+          'To make room, use the suggestions below, delete old versions in History or comics you no longer need, or free space on the disk.',
+        )}
+      </p>
+      <div class="actions">
+        <Button variant="primary" size="sm" disabled={saving} icon={Download} onclick={saveFile}>
+          {tr('Save a copy as .cbpm')}
+        </Button>
+        {#if unsaved}
+          <Button size="sm" onclick={() => void session.flush()}>{tr('Try saving again')}</Button>
+        {/if}
+      </div>
+    </div>
+  {/if}
 
   {#if w}
     <div class="scroll">
@@ -702,6 +738,31 @@
   .estimates .preset th,
   .estimates .preset td {
     font-weight: var(--weight-medium);
+  }
+
+  .full {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
+  .full h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-danger);
+    font-size: var(--text-md);
+  }
+  .full p {
+    margin: 0;
+  }
+  .full .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
   }
 
   .meter {

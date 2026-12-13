@@ -1,4 +1,3 @@
-@import '@fontsource-variable/inter/index.css';
 /* Lettering fonts (downloaded only when a text uses them). */
 @import '@fontsource/comic-neue/300.css';
 @import '@fontsource/comic-neue/300-italic.css';
@@ -17,6 +16,39 @@
 @import '@fontsource/kalam/300.css';
 @import '@fontsource/kalam/400.css';
 @import '@fontsource/kalam/700.css';
+@import '@fontsource/gloria-hallelujah/400.css';
+@import '@fontsource/shadows-into-light/400.css';
+@import '@fontsource/permanent-marker/400.css';
+@import '@fontsource/carter-one/400.css';
+@import '@fontsource/boogaloo/400.css';
+@import '@fontsource/anton/400.css';
+@import '@fontsource/bungee/400.css';
+@import '@fontsource/black-ops-one/400.css';
+@import '@fontsource/faster-one/400.css';
+@import '@fontsource/lacquer/400.css';
+@import '@fontsource/rubik-wet-paint/400.css';
+@import '@fontsource/rubik-beastly/400.css';
+@import '@fontsource/rubik-burned/400.css';
+@import '@fontsource/rubik-distressed/400.css';
+@import '@fontsource/metal-mania/400.css';
+@import '@fontsource/new-rocker/400.css';
+@import '@fontsource/jolly-lodger/400.css';
+@import '@fontsource/griffy/400.css';
+@import '@fontsource/mystery-quest/400.css';
+@import '@fontsource/frijole/400.css';
+@import '@fontsource/piedra/400.css';
+@import '@fontsource/trade-winds/400.css';
+@import '@fontsource/pirata-one/400.css';
+@import '@fontsource/unifrakturmaguntia/400.css';
+@import '@fontsource/caesar-dressing/400.css';
+@import '@fontsource/rock-salt/400.css';
+@import '@fontsource/reenie-beanie/400.css';
+@import '@fontsource/special-elite/400.css';
+@import '@fontsource/press-start-2p/400.css';
+@import '@fontsource/vt323/400.css';
+@import '@fontsource/orbitron/400.css';
+@import '@fontsource/rye/400.css';
+@import '@fontsource/medievalsharp/400.css';
 @import './tokens.css';
 
 *,

@@ -74,6 +74,8 @@ export class CbpmDatabase extends Dexie {
     });
     this.version(2).stores({ thumbnails: 'hash' });
     this.version(3).stores({ snapshots: 'id, projectId, createdAt' });
+    // Lets a save drop an older unsaved copy without reading the whole project back.
+    this.version(4).stores({ pending: 'id, [id+project.updatedAt]' });
   }
 }
 

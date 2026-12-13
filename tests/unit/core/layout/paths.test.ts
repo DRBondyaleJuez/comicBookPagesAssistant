@@ -6,6 +6,7 @@ import {
   deleteLayoutNode,
   detachLayoutNode,
   moveLayoutNodes,
+  removeDividers,
   setNodeLock,
 } from '@core/commands';
 import { attachmentAt, extractFaces, solveNodes, validateLayout } from '@core/layout';
@@ -152,6 +153,19 @@ describe('node editing', () => {
     expect(pos(t1).x).toBeCloseTo(p.x - 10);
     expect(validateLayout(layout(), live)).toEqual([]);
     expect(() => store.run(detachLayoutNode, { pageId, nodeId: t1 })).toThrow(/divider/);
+  });
+
+  it('refuses to straighten a line into one that rests on itself', () => {
+    const s = setup();
+    const line = s.draw(s.at(0, 0.3), s.at(0.5, 0.3), s.at(1, 0.3));
+    const corner = line.nodeIds[1]!;
+    // A divider hangs from the left half, and the corner's other leg ends on that divider.
+    s.draw(s.at(0.25, 0.3), s.at(0.25, 1));
+    s.draw(s.at(0.5, 0.3), s.at(0.25, 0.6));
+    s.store.run(removeDividers, { pageId: s.pageId, edgeIds: [line.edgeIds[1]!] });
+    const before = s.layout();
+    expect(() => s.store.run(deleteLayoutNode, { pageId: s.pageId, nodeId: corner })).toThrow(/in a loop/);
+    expect(s.layout()).toBe(before);
   });
 
   it('deleting a corner straightens the line; deleting a T-junction merges panels', () => {

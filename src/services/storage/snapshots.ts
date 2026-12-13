@@ -106,13 +106,4 @@ export class SnapshotRepository {
   async setRetention(policy: RetentionPolicy): Promise<void> {
     await this.db.settings.put({ key: RETENTION_KEY, value: policy });
   }
-
-  /** Asset hashes the stored versions use, so the asset cleanup keeps them. */
-  async referencedAssetHashes(): Promise<Set<string>> {
-    const hashes = new Set<string>();
-    await this.db.snapshots.each((record) => {
-      for (const asset of Object.values(record.project.assets)) hashes.add(asset.hash);
-    });
-    return hashes;
-  }
 }

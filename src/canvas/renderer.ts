@@ -25,7 +25,15 @@ import {
 import { FadeCache } from './fade';
 import { cropHandles, type CropView } from './cropHandles';
 import { buildElement, traceShape } from './elements';
-import { addBridges, applyPanelClip, pageLook, panelNodes, panelPolygons, sheetNodes } from './page';
+import {
+  addBridges,
+  applyPanelClip,
+  pageLook,
+  panelNodes,
+  panelNoteNodes,
+  panelPolygons,
+  sheetNodes,
+} from './page';
 import {
   ImageLoader,
   nativeContext,
@@ -68,6 +76,8 @@ export interface CanvasColors {
   guide: string;
   projectGuide: string;
   shadow: string;
+  /** What an empty panel should show, written on the paper. */
+  note: string;
   /** Selection handles, marquee and smart guides. */
   selection: string;
   smartGuide: string;
@@ -152,6 +162,8 @@ export interface SplitPreview {
 }
 
 export interface RendererOptions {
+  /** Drawing failed outside a call from the app, after a change of the document or a loaded font. */
+  onError?: (error: unknown) => void;
   /** Called when the user finishes dragging a guide. */
   onGuideChange?: (change: GuideChange) => void;
   /** Called once when a resize or rotation with the handles ends. */
@@ -288,6 +300,7 @@ export class Renderer {
     guide: '#19d3ff',
     projectGuide: '#d066ff',
     shadow: 'rgba(0,0,0,0.5)',
+    note: '#17161c',
     selection: '#ff6a45',
     smartGuide: '#ff3d8b',
   };
@@ -347,18 +360,28 @@ export class Renderer {
     this.stage.add(this.interaction);
     this.applyColors();
     this.measureDraws();
-    this.unsubscribe = store.subscribe(() => this.update());
+    this.unsubscribe = store.subscribe(() => this.guard(() => this.update()));
     installTextMeasurer();
     // New font metrics: rebuild every text node.
     const unsubscribeWebFonts = onFontsLoaded(() => {
       resetSfxFallbacks();
-      this.redrawText();
+      this.guard(() => this.redrawText());
     });
-    const unsubscribeOutlines = getFontOutlines().onLoad(() => this.redrawText());
+    const unsubscribeOutlines = getFontOutlines().onLoad(() => this.guard(() => this.redrawText()));
     this.unsubscribeFonts = () => {
       unsubscribeWebFonts();
       unsubscribeOutlines();
     };
+  }
+
+  /** Hands an error to the app when it wants them, so one bad page does not break the change itself. */
+  private guard(draw: () => void) {
+    try {
+      draw();
+    } catch (err) {
+      if (!this.options.onError) throw err;
+      this.options.onError(err);
+    }
   }
 
   destroy() {
@@ -1318,8 +1341,9 @@ export class Renderer {
   private drawPanels(project: Project, page: Page) {
     const layer = this.layers.panels;
     layer.destroyChildren();
-    for (const node of panelNodes(this.layoutPreview ?? page.layout, project.settings, this.images))
-      layer.add(node);
+    const layout = this.layoutPreview ?? page.layout;
+    for (const node of panelNodes(layout, project.settings, this.images)) layer.add(node);
+    for (const node of panelNoteNodes(layout, project.settings, this.colors.note)) layer.add(node);
   }
 
   private clearElements() {

@@ -168,25 +168,42 @@ const REF: Rect = { x: 0, y: 0, width: 1000, height: 1000 };
 
 type P = readonly [number, number];
 
-function draw(...lines: P[][]): LayoutGraph {
+export interface DrawnLine {
+  points: readonly P[];
+  /** Its own gutter, in the units of the layout's. */
+  gutter?: number | undefined;
+  /** Its own `snap`. */
+  snap?: number | undefined;
+}
+
+/**
+ * A layout in template space from lines given in shares of the live area, each
+ * ending on the border or on an earlier line (within `snap`).
+ */
+export function drawLayout(lines: readonly DrawnLine[], snap = 0.001, gutter = 0): LayoutGraph {
   const layout: LayoutGraph = {
-    gutter: 0,
+    gutter,
     nodes: [],
     edges: [],
     panels: [createPanel({ x: 500, y: 500 })],
   };
   for (const line of lines) {
     const before = snapshotPanels(layout, REF);
-    addPath(
+    const { edgeIds } = addPath(
       layout,
       REF,
-      line.map(([x, y]) => ({ x: x * REF.width, y: y * REF.height })),
-      1,
+      line.points.map(([x, y]) => ({ x: x * REF.width, y: y * REF.height })),
+      (line.snap ?? snap) * REF.width,
     );
+    if (line.gutter !== undefined) {
+      for (const e of layout.edges) if (edgeIds.includes(e.id)) e.gutter = line.gutter;
+    }
     relayout(layout, REF, before);
   }
   return normalizeLayout(layout, REF);
 }
+
+const draw = (...lines: P[][]) => drawLayout(lines.map((points) => ({ points })));
 
 const h = (y: number, x0 = 0, x1 = 1): P[] => [
   [x0, y],
@@ -327,6 +344,17 @@ export function builtinTemplates(): LayoutTemplate[] {
     layout: draw(...lines()),
   }));
   return builtins;
+}
+
+/** A template by id, by its short id ("grid-2x3") or by name, among the built-ins and `own`. */
+export function findTemplate(own: readonly LayoutTemplate[], ref: string): LayoutTemplate | undefined {
+  const all = [...builtinTemplates(), ...own];
+  const wanted = ref.trim().toLowerCase();
+  return (
+    all.find((t) => t.id === ref) ??
+    all.find((t) => t.id.toLowerCase() === `tpl_builtin-${wanted}`) ??
+    all.find((t) => t.name.toLowerCase() === wanted)
+  );
 }
 
 export const isBuiltinTemplate = (id: TemplateId) => id.startsWith('tpl_builtin-');
