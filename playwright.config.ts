@@ -32,10 +32,18 @@ export default defineConfig({
     },
     {
       // The baselines were drawn by Edge on Windows, so they are compared there, in CI too.
+      // It draws without the graphics card: CI machines have none, and a card's
+      // antialiasing differs from software drawing by hundreds of pixels per page.
       name: 'visual',
       testDir: './tests/visual',
       timeout: 120_000,
-      use: { ...devices['Desktop Chrome'], channel: 'msedge' },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'msedge',
+        launchOptions: {
+          args: ['--disable-gpu', '--disable-accelerated-2d-canvas', '--force-color-profile=srgb'],
+        },
+      },
     },
     {
       // Not tests: they take the pictures in docs/images (npm run docs:images).
