@@ -47,7 +47,7 @@ Other MCP clients take the same command in their configuration file:
 }
 ```
 
-If you use the app from a website instead of your own computer, add `--origin` and the site's address at the end of the command, such as `--origin https://someone.github.io`.
+If you use the app from a website instead of your own computer, add `--origin` and the site's address at the end of the command, such as `--origin https://drbondyalejuez.github.io` for the test site.
 
 ## Work live
 
