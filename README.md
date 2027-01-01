@@ -6,6 +6,8 @@ Plan, lay out and letter comic pages in your browser. Cut a page into panels, dr
 
 No account and no server: your comics stay on your computer.
 
+**[Try it in your browser](https://drbondyalejuez.github.io/comicBookPagesAssistant/)**, with nothing to install. Use Chrome or Edge. What you make is kept only in that browser: use **File → Save a copy as .cbpm…** to keep a comic.
+
 ## What it does
 
 - **Panels that stay tidy.** Split panels or draw divider lines, straight or slanted. Gutters stay even, and neighbours adapt when you drag one. 20 layout templates, plus your own.

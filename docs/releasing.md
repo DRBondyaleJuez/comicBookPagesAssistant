@@ -1,6 +1,6 @@
 # Versions and releases
 
-The app is used locally, so a release is a version number, a changelog entry and a git tag. Nothing is published.
+A release is a version number, a changelog entry and a git tag. The test site follows `main` and does not wait for releases.
 
 ## Make a version
 
@@ -24,6 +24,10 @@ The app takes its version from `package.json`. It shows it under **Help → Abou
 
 `npm run pack:mcp` makes `comic-panels-mcp-<version>.tgz`, which `npx` can run without the rest of the project, on this computer or another.
 
-## If it is ever put on a website
+## The test site
 
-`npm run build` makes a static site in `dist`. Set `BASE_PATH`, such as `/comics/`, to build it for a folder of a site. `npm run e2e:dist` builds it that way and checks that it loads, installs and works offline. To connect an AI agent to it, start the MCP server with `--origin` and the site's address.
+`.github/workflows/pages.yml` publishes the app on GitHub Pages, at https://drbondyalejuez.github.io/comicBookPagesAssistant/, each time `main` changes. It can also be started by hand from the **Actions** tab. Before the first run, set **Settings → Pages → Source** to **GitHub Actions**. On a free GitHub account, Pages needs the repository to be public. The site itself is public either way.
+
+The site only serves the app's files. What people make stays in their own browser, and nothing is sent anywhere.
+
+The workflow builds the site for its folder (`BASE_PATH`) and runs `npm run e2e:dist` on that build, which checks that it loads, installs and works offline from there. Set `BASE_PATH`, such as `/comics/`, to build it for another site. To connect an AI agent to the app on a website, start the MCP server with `--origin` and the site's address, such as `--origin https://drbondyalejuez.github.io`.
