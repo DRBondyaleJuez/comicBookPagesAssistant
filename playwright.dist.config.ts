@@ -8,7 +8,7 @@ const PORT = 5198;
 const base = `${(process.env.BASE_PATH ?? '/comic-panels').replace(/\/+$/, '')}/`;
 
 export default defineConfig({
-  testDir: './tests/dist',
+  testDir: './tests/site',
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
